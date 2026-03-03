@@ -157,6 +157,8 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
     "preferredTab": "ioTab",
     "traceEnabledOnLoad": false,
     "preferredBackend": "compiler",
+    "arcilatorWasmPath": "./assets/pkg/apple2_arcilator.wasm",
+    "verilatorWasmPath": "./assets/pkg/apple2_verilator.wasm",
     "enableApple2Ui": true,
     "usesManualIr": false,
     "autoLoadOnBoot": true,
@@ -249,18 +251,18 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
     "enableApple2Ui": false,
     "usesManualIr": false,
     "defaultBin": {
-      "path": "./assets/fixtures/riscv/software/bin/kernel.bin",
+      "path": "./assets/fixtures/riscv/software/bin/xv6_kernel.bin",
       "offset": 2147483648,
       "space": "main",
       "startPc": "0x80000000",
-      "fastBoot": "moderate",
+      "fastBoot": "aggressive",
       "resetAfterLoad": true
     },
     "defaultSrcmap": {
-      "path": "./assets/fixtures/riscv/software/bin/kernel_srcmap.json"
+      "path": "./assets/fixtures/riscv/software/bin/xv6_kernel_srcmap.json"
     },
     "defaultDisk": {
-      "path": "./assets/fixtures/riscv/software/bin/fs.img",
+      "path": "./assets/fixtures/riscv/software/bin/xv6_fs.img",
       "offset": 0
     },
     "timing": {
@@ -272,6 +274,8 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
     },
     "preferredBackend": "compiler",
     "compilerWasmPath": "./assets/pkg/ir_compiler_riscv.wasm",
+    "arcilatorWasmPath": "./assets/pkg/riscv_arcilator.wasm",
+    "verilatorWasmPath": "./assets/pkg/riscv_verilator.wasm",
     "io": {
       "enabled": true,
       "api": "generic",
@@ -341,7 +345,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       },
       {
         "kind": "main",
-        "path": "./assets/fixtures/riscv/software/bin/rhdl_riscv_virt.dtb",
+        "path": "./assets/fixtures/riscv/software/bin/linux_virt.dtb",
         "offset": "0x87f00000"
       },
       {
@@ -361,6 +365,8 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
     },
     "preferredBackend": "compiler",
     "compilerWasmPath": "./assets/pkg/ir_compiler_riscv.wasm",
+    "arcilatorWasmPath": "./assets/pkg/riscv_arcilator.wasm",
+    "verilatorWasmPath": "./assets/pkg/riscv_verilator.wasm",
     "io": {
       "enabled": true,
       "api": "generic",
