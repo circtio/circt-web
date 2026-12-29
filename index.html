@@ -39,11 +39,11 @@
     <!-- Dependencies bundled by Bun (see build.ts) -->
   </head>
   <body>
-    <rhdl-app-shell id="appShell" class="app-shell">
+    <rhdl-app-shell id="appShell" class="app-shell controls-collapsed">
       <header class="workspace-header">
         <div class="workspace-brand">
           <button id="sidebarToggleBtn" disabled class="toolbar-icon-btn" type="button" aria-controls="controlsPanel"
-            aria-expanded="true" aria-label="Hide settings" title="Hide settings"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+            aria-expanded="false" aria-label="Show settings" title="Show settings"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
           <h1><a href="https://circt.io/" title="CIRCT home">
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 42 40" xmlns="http://www.w3.org/2000/svg" fill="none">
               <g stroke="currentColor" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round">
@@ -68,10 +68,16 @@
           <button id="stepBtn"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><path d="M4 5v14l11-7zM19 5v14"/></svg>Step</button>
           <button id="resetBtn"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><path d="M3 4v6h6M4 9a8.5 8.5 0 1 1 1 8"/></svg>Reset</button>
         </div>
+        <select id="runSpeed" aria-label="Execution speed" title="Slow for close observation, Normal for paced playback, Max for uncapped throughput" disabled>
+          <option value="slow">Slow</option>
+          <option value="normal" selected>Normal</option>
+          <option value="max">Max</option>
+        </select>
         <div class="execution">
           <span id="executionState" role="status">Loading</span>
           <span class="cycle-label">Cycle <span id="cycleCount">0</span></span>
         </div>
+        <span id="achievedSpeed" title="Measured simulation speed"></span>
         <button id="terminalToggleBtn" disabled class="toolbar-icon-btn" type="button" aria-controls="terminalPanel"
           aria-expanded="false" aria-label="Show terminal" title="Show terminal"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="m6 9 3 3-3 3m6 0h5"/></svg><span>Terminal</span></button>
       </header>
@@ -161,7 +167,7 @@
         <div class="viewer-header">
           <nav class="tabs" role="tablist" aria-label="Runner views">
             <button disabled class="tab-btn active" id="tab-ioTab" role="tab" data-tab="ioTab" aria-controls="ioTab"
-              aria-selected="true" tabindex="0"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>I/O</button>
+              aria-selected="true" tabindex="0"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>System</button>
             <button disabled class="tab-btn" id="tab-vcdTab" role="tab" data-tab="vcdTab" aria-controls="vcdTab"
               aria-selected="false" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><path d="M2 17h5V7h10v10h5"/></svg>Waveforms</button>
             <button disabled class="tab-btn" id="tab-memoryTab" role="tab" data-tab="memoryTab" aria-controls="memoryTab"
@@ -173,44 +179,58 @@
             <button disabled class="tab-btn" id="tab-editorTab" role="tab" data-tab="editorTab" aria-controls="editorTab"
               aria-selected="false" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><path d="m7 6-5 6 5 6M17 6l5 6-5 6M14 4l-4 16"/></svg>Editor</button>
           </nav>
+          <div class="view-actions">
+            <button disabled id="showDemos" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Demos</button>
+            <button disabled id="shareView" aria-label="Copy view link" title="Copy a link to this runner and view"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 .5l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.5l-4 4a5 5 0 0 0 7 7l2-2"/></svg><span>Share</span></button>
+            <button disabled id="presentView" aria-label="Presentation mode" aria-pressed="false" title="Presentation mode"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
+          </div>
         </div>
 
         <section id="ioTab" role="tabpanel" aria-labelledby="tab-ioTab" class="tab-panel active">
+          <div class="inset-tools">
+            <button id="returnToSystem">← System</button>
+            <button id="hideInset" aria-label="Hide display" title="Hide display">×</button>
+          </div>
           <rhdl-gameboy id="gameboyPanel" hidden></rhdl-gameboy>
-          <div class="io-layout">
-            <section class="subpanel io-display-panel">
-              <h2>Display</h2>
-              <div class="row wrap io-toggle-row">
+          <section class="io-display-panel board-panel">
+            <div class="board-heading">
+              <h2 id="screenName">Display</h2>
+              <div class="io-toggle-row">
                 <label class="toggle-pill"><input id="toggleHires" type="checkbox" /> Hi-res</label>
                 <label class="toggle-pill"><input id="toggleColor" type="checkbox" /> Color</label>
                 <label class="toggle-pill"><input id="toggleSound" type="checkbox" /> Sound</label>
               </div>
-              <pre id="apple2TextScreen" tabindex="0" class="screen-output">Load the Apple II runner to use this tab.</pre>
-              <canvas id="apple2HiresCanvas" class="hires-canvas" width="280" height="192" hidden></canvas>
-            </section>
-
-            <section class="subpanel io-debug-panel" data-layout-item-id="ioTab:runner-debug">
-              <h2>Runner signals</h2>
-              <rhdl-apple2-debug id="apple2DebugBody"></rhdl-apple2-debug>
-              <p id="apple2SpeakerToggles" class="status">Speaker toggles: -</p>
-            </section>
-
-            <section class="subpanel io-event-log">
-              <h2>Event log</h2>
-              <pre id="eventLog"></pre>
-            </section>
-
-            <section class="subpanel io-keyboard-panel">
-              <h2>Keyboard</h2>
-              <div class="row">
-                <input id="apple2KeyInput" aria-label="Keyboard input" type="text" maxlength="1" placeholder="Key" />
-                <button id="apple2SendKeyBtn">Send</button>
-                <button id="apple2ClearKeysBtn">Clear</button>
-              </div>
-              <p id="apple2KeyStatus" class="status">Keyboard queue: 0</p>
-              <p class="status">Click the display to send keystrokes directly.</p>
-            </section>
-          </div>
+            </div>
+            <div class="screen-bezel">
+              <pre id="apple2TextScreen" tabindex="0" aria-label="Text display" class="screen-output">Loading display…</pre>
+              <canvas id="apple2HiresCanvas" tabindex="0" aria-label="Graphics display" class="hires-canvas" width="280" height="192" hidden></canvas>
+              <div id="portDisplay" hidden></div>
+            </div>
+            <div class="io-keyboard-panel">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="1.5" y="5" width="21" height="14" rx="2"/><path d="M5 9h.5m3 0H9m3 0h.5m3 0h.5m3 0h.5M5 12h.5m3 0H9m3 0h.5m3 0h.5m3 0h.5M8 15h8"/></svg>
+              <span class="keyboard-hint">Click the display to type</span>
+              <span id="apple2KeyStatus">Keyboard queue: 0</span>
+              <input id="apple2KeyInput" aria-label="Keyboard input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="1" placeholder="Key" />
+              <button id="apple2SendKeyBtn">Send</button>
+              <button id="apple2ClearKeysBtn">Clear</button>
+            </div>
+          </section>
+          <section class="board-panel" id="systemMap" aria-label="System map"></section>
+          <section class="board-panel" id="systemActivity" aria-label="Sampled activity"></section>
+          <details class="io-details">
+            <summary>Runner signals and event log</summary>
+            <div class="io-layout">
+              <section class="subpanel io-debug-panel" data-layout-item-id="ioTab:runner-debug">
+                <h2>Runner signals</h2>
+                <rhdl-apple2-debug id="apple2DebugBody"></rhdl-apple2-debug>
+                <p id="apple2SpeakerToggles" class="status">Speaker toggles: -</p>
+              </section>
+              <section class="subpanel io-event-log">
+                <h2>Event log</h2>
+                <pre id="eventLog"></pre>
+              </section>
+            </div>
+          </details>
         </section>
 
         <section id="vcdTab" role="tabpanel" aria-labelledby="tab-vcdTab" class="tab-panel">
@@ -494,6 +514,8 @@
           ></div>
         </section>
       </main>
+      <dialog id="demoGallery" aria-label="Hardware demonstrations"></dialog>
+      <div id="shareStatus" role="status" hidden></div>
     </rhdl-app-shell>
 
     <script type="module" src="./app/main.ts"></script>

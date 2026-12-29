@@ -1,0 +1,324 @@
+import { html, render } from 'lit';
+import type { AppState } from '../../types/state';
+import type { RuntimeContext } from '../../types/runtime';
+import type { ControllerRegistry } from '../../types/services';
+import { requestsHalfAdder } from '../editor/lib/half_adder';
+import { focusSystemComponent } from '../explorer/lib/system_focus';
+import { getRunSpeed, setRunSpeed, type RunSpeed } from '../sim/services/speed';
+import { ActivitySampler, type ActivityBatch, type ActivitySnapshot } from './lib/activity';
+import { blocksFor, boards, demos, isSerial, knownRunner, linkedDemo, viewLink, views, type Block, type Demo, type Runner } from './lib/catalog';
+import { History, MemoryActivity, hex } from './lib/history';
+import { activityPanel, gallery, systemMap } from './ui/templates';
+
+type Pins = ConstructorParameters<typeof ActivitySampler>[1];
+const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+export function measuredSpeed(hz: number) {
+  if (!Number.isFinite(hz) || hz <= 0) return '0 Hz';
+  if (hz >= 1e6) return `${(hz / 1e6).toFixed(2)} MHz`;
+  if (hz >= 1e3) return `${(hz / 1e3).toFixed(1)} kHz`;
+  return `${hz.toFixed(hz < 10 ? 1 : 0)} Hz`;
+}
+
+export class SystemOverview {
+  private readonly events = new AbortController();
+  private readonly root = byId('ioTab');
+  private readonly shell = byId('appShell');
+  private readonly map = byId('systemMap');
+  private readonly metrics = byId('systemActivity');
+  private readonly ports = byId('portDisplay');
+  private readonly details = this.root.querySelector('details')!;
+  private readonly speed = byId<HTMLSelectElement>('runSpeed');
+  private readonly dialog = byId<HTMLDialogElement>('demoGallery');
+  private readonly params = new URLSearchParams(location.search);
+  private sampler?: ActivitySampler;
+  private snapshot?: ActivitySnapshot;
+  private histories: History[] = [];
+  private memory = new MemoryActivity('generic');
+  private pins?: Pins;
+  private portNames: Array<{ name: string; direction: string; bits: number }> = [];
+  private runner: Runner = 'generic';
+  private demo?: Demo;
+  private focus?: Block;
+  private enabled = true;
+  private ready = false;
+  private lastCycle = -1;
+  private lastPaint = -Infinity;
+  private paintTimer = 0;
+  private toastTimer = 0;
+  private wasRunning = false;
+  inset = false;
+
+  constructor(private runtime: RuntimeContext, private state: AppState, private app: ControllerRegistry) {}
+
+  initialize() {
+    const { signal } = this.events;
+    const button = (id: string, action: () => void) => {
+      const el = byId<HTMLButtonElement>(id);
+      el.disabled = false;
+      el.addEventListener('click', action, { signal });
+    };
+    const speed = this.params.get('speed');
+    if (speed === 'slow' || speed === 'max') setRunSpeed(this.runtime, speed);
+    this.speed.disabled = false;
+    this.speed.value = getRunSpeed(this.runtime);
+    this.speed.addEventListener('change', () => setRunSpeed(this.runtime, this.speed.value as RunSpeed), { signal });
+    button('showDemos', () => {
+      render(gallery(this.runner, this.demo), this.dialog);
+      this.dialog.showModal();
+    });
+    button('shareView', () => this.share());
+    button('presentView', () => this.presentation(!this.shell.classList.contains('presenting')));
+    button('returnToSystem', () => {
+      this.app.shell.setActiveTab('ioTab');
+      byId('exploreBlock')?.focus();
+    });
+    button('hideInset', () => {
+      this.setInset(false);
+      this.app.sim.refreshStatus();
+      byId(`tab-${this.state.activeTab}`)?.focus();
+    });
+    this.details.addEventListener('toggle', () => {
+      if (this.details.open) this.app.apple2.refreshDebug();
+      this.app.shell.dashboard.refreshRowSizing('ioTab');
+    }, { signal });
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) this.presentation(false);
+    }, { signal });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !this.dialog.open && this.shell.classList.contains('presenting')) {
+        this.presentation(false);
+      }
+    }, { signal });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) this.sync();
+    }, { signal });
+
+    this.ready = true;
+    if (!this.runtime.sim) {
+      this.unavailable();
+      return;
+    }
+    const focus = this.params.get('focus');
+    if (focus && Object.hasOwn(blocksFor(this.runner), focus)) this.focus = focus as Block;
+    const view = this.params.get('view');
+    const exercise = requestsHalfAdder(location.search);
+    if (view && Object.hasOwn(views, view) && !exercise) {
+      if (view === 'schematic' && this.focus) this.explore();
+      else this.app.shell.setActiveTab(views[view as keyof typeof views]);
+    }
+    this.sync();
+    if (linkedDemo(location.search, this.runner) && !this.state.running && !exercise) {
+      byId('runBtn').click();
+    }
+  }
+
+  dispose() {
+    this.events.abort();
+    clearTimeout(this.paintTimer);
+    clearTimeout(this.toastTimer);
+  }
+
+  // Bind to a committed machine, never a pending selection in the runner picker.
+  loaded(id: string, demo?: string) {
+    this.runner = knownRunner(id);
+    this.demo = demos.find(d => d.runner === this.runner && d.id === demo);
+    this.focus = this.demo?.block;
+    this.pins = this.runtime.sim as Pins;
+    this.root.dataset.runner = this.runner;
+    byId('screenName').textContent = boards[this.runner].screen;
+    const serial = isSerial(this.runner);
+    const input = byId<HTMLInputElement>('apple2KeyInput');
+    input.value = '';
+    input.maxLength = serial ? 128 : 1;
+    input.placeholder = serial ? 'Serial input' : 'Key';
+    input.setAttribute('aria-label', serial ? 'Send a line to the serial console' : 'Keyboard input');
+    byId('apple2SendKeyBtn').textContent = serial ? 'Send line' : 'Send';
+    this.ports.hidden = this.runner !== 'generic';
+    this.portNames = [];
+    if (!this.ports.hidden) {
+      const add = (names: readonly string[] = [], direction: string) => {
+        for (const name of names.slice(0, 32)) {
+          this.portNames.push({ name, direction, bits: this.runtime.irMeta?.widths.get(name) ?? 0 });
+        }
+      };
+      add(this.pins.input_names?.(), 'In');
+      add(this.pins.output_names?.(), 'Out');
+    }
+    this.reset();
+  }
+
+  private reset() {
+    this.snapshot = undefined;
+    this.sampler = this.pins && this.enabled ? new ActivitySampler(this.runner, this.pins, this.runtime.irMeta) : undefined;
+    const sources: Block[] = this.runner === 'generic' ? ['input', 'cpu', 'display']
+      : this.runner === 'gameboy' ? ['cpu', 'memory', 'display'] : ['cpu', 'memory', 'bus'];
+    this.histories = sources.map(id => new History(id));
+    this.memory = new MemoryActivity(this.runner);
+    this.lastPaint = -Infinity;
+    this.lastCycle = -1;
+    this.sample(this.state.cycle);
+  }
+
+  get detailsOpen() { return this.details.open; }
+
+  private get visible() {
+    return this.state.activeTab === 'ioTab' && !document.hidden;
+  }
+
+  sample(cycle: number, batch?: ActivityBatch) {
+    if (!this.sampler || !this.visible || !this.pins || this.pins !== this.runtime.sim) return;
+    if (cycle < this.lastCycle) {
+      this.reset();
+      return;
+    }
+    const now = performance.now();
+    this.lastCycle = cycle;
+    const snapshot = this.snapshot = this.sampler.sample(cycle, batch, now);
+    this.memory.observe(snapshot, now);
+    for (const history of this.histories) history.observe(snapshot[history.source], now);
+    this.schedulePaint(now);
+  }
+
+  sentInput() { this.sample(this.state.cycle, { inputSent: true }); }
+
+  screenBytes(start: number, bytes: Uint8Array) {
+    if (!this.enabled || !this.visible || !this.pins || this.pins !== this.runtime.sim) return;
+    const changed = this.memory.screenBytes(start, bytes);
+    if (changed && this.snapshot) this.snapshot.display.level = 1;
+    this.schedulePaint(performance.now());
+  }
+
+  onTab(tab: string) {
+    if (tab !== 'componentGraphTab' && tab !== 'componentTab') this.setInset(false);
+    if (tab === 'ioTab' && this.ready) {
+      for (const history of this.histories) history.resume();
+      queueMicrotask(() => this.sync());
+    }
+  }
+
+  sync() {
+    if (!this.ready) return;
+    const rate = measuredSpeed(this.state.running ? this.runtime.throughput.cyclesPerSecond : 0);
+    const el = byId('achievedSpeed');
+    if (el.textContent !== rate) el.textContent = rate;
+    if (!this.runtime.sim) {
+      this.unavailable();
+      return;
+    }
+    if (!this.wasRunning && this.state.running) for (const history of this.histories) history.resume();
+    this.wasRunning = this.state.running;
+    if (this.runner === 'generic' && (this.visible || this.inset)) {
+      if (this.state.running) this.schedulePaint(performance.now());
+      else this.renderPorts();
+    }
+    if (!this.visible) return;
+    if (this.state.cycle !== this.lastCycle || !this.state.running) this.sample(this.state.cycle);
+    if (this.lastPaint === -Infinity || (!this.state.running && this.enabled)) this.paint();
+  }
+
+  private unavailable() {
+    this.pins = undefined;
+    this.snapshot = undefined;
+    this.metrics.hidden = true;
+    render(html`<p class="map-notice">Select a runner and choose Load. See the event log for details.</p>`, this.map);
+    this.details.open = true;
+  }
+
+  private renderPorts() {
+    if (!this.pins || this.pins !== this.runtime.sim) return;
+    const pins = this.pins;
+    render(html`<div class="port-list">
+      ${this.portNames.map(({ direction, name, bits }) => html`<div>
+        <small>${direction}</small><span>${name}</span>
+        <b>${!pins.has_signal(name) || bits > 32 ? '—' : bits === 1 ? pins.peek(name) : hex(pins.peek(name) >>> 0, Math.ceil(bits / 4))}</b>
+      </div>`)}
+      ${!this.portNames.length ? 'No input or output ports in this model.' : ''}
+    </div>`, this.ports);
+  }
+
+  private schedulePaint(now: number) {
+    if (this.paintTimer || !this.ready) return;
+    const delay = Math.max(0, this.lastPaint + 100 - now);
+    this.paintTimer = window.setTimeout(() => this.paint(), delay);
+  }
+
+  private paint() {
+    clearTimeout(this.paintTimer);
+    this.paintTimer = 0;
+    if ((!this.visible && !this.inset) || document.hidden || !this.pins || this.pins !== this.runtime.sim || !this.ready) return;
+    this.lastPaint = performance.now();
+    if (this.runner === 'generic' && this.state.running) this.renderPorts();
+    if (this.inset) return;
+    render(systemMap({
+      runner: this.runner, snapshot: this.snapshot, focus: this.focus,
+      demo: this.runtime.gameboy?.isDefault === false ? undefined : this.demo, sampling: this.enabled,
+      select: this.select, toggle: this.toggle, explore: this.explore
+    }), this.map);
+    this.metrics.hidden = !this.enabled || !this.snapshot;
+    if (this.snapshot) render(activityPanel(this.snapshot, this.histories, this.memory), this.metrics);
+  }
+
+  private select = (block: Block) => {
+    this.focus = this.focus === block ? undefined : block;
+    this.paint();
+  };
+
+  private toggle = () => {
+    this.enabled = !this.enabled;
+    this.reset();
+    if (this.enabled) this.app.apple2.refreshScreen();
+    this.paint();
+  };
+
+  private explore = () => {
+    this.app.components.refreshExplorer();
+    if (this.focus) {
+      focusSystemComponent(this.state.components, this.runner, this.focus, this.app.components.setGraphFocus);
+    } else {
+      this.app.components.setGraphFocus(null);
+    }
+    this.setInset(true);
+    this.app.shell.setActiveTab('componentGraphTab');
+    byId('tab-componentGraphTab').focus();
+  };
+
+  private setInset(active: boolean) {
+    this.inset = active;
+    this.root.classList.toggle('is-inset', active);
+    byId('gameboyPanel').toggleAttribute('inset', active);
+  }
+
+  private async presentation(active: boolean) {
+    if (active && !this.state.sidebarCollapsed && matchMedia('(max-width: 900px)').matches) this.app.shell.setSidebarCollapsed(true);
+    this.shell.classList.toggle('presenting', active);
+    const button = byId('presentView');
+    button.setAttribute('aria-pressed', String(active));
+    button.title = active ? 'Exit presentation mode (Esc)' : 'Presentation mode';
+    // Embedded viewers may block native fullscreen. The in-page layout and
+    // Escape shortcut remain available in that case.
+    if (active) await this.shell.requestFullscreen?.().catch(() => {});
+    else if (document.fullscreenElement === this.shell) await document.exitFullscreen().catch(() => {});
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  private async share() {
+    const focus = this.state.activeTab === 'ioTab' || this.inset ? this.focus : undefined;
+    const url = viewLink(location.href, this.runner, this.state.activeTab, getRunSpeed(this.runtime), focus, this.demo?.id);
+    try {
+      await navigator.clipboard.writeText(url);
+      const status = byId('shareStatus');
+      status.hidden = false;
+      status.textContent = 'View link copied · opens a fresh simulation';
+      clearTimeout(this.toastTimer);
+      this.toastTimer = window.setTimeout(() => { status.hidden = true; }, 3200);
+    } catch {
+      render(html`<form method="dialog"><h2>Copy view link</h2>
+        <p>This link starts a fresh simulation. Files, memory and inputs are private.</p>
+        <input aria-label="View link" readonly .value=${url}><button>Done</button>
+      </form>`, this.dialog);
+      this.dialog.showModal();
+      this.dialog.querySelector('input')?.select();
+    }
+  }
+}

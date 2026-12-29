@@ -40,7 +40,7 @@ export function createSimStatusController({
   }
 
   function refreshStatus() {
-    dom.gameboyPanel?.sync(runtime.gameboy ?? null, state.running, state.activeTab === 'ioTab',
+    dom.gameboyPanel?.sync(runtime.gameboy ?? null, state.running, state.activeTab === 'ioTab' || !!runtime.overview?.inset,
       runtime.throughput?.cyclesPerSecond);
     const snapshot = runtimeService.describeStatus(dom.clockSignal.value);
     setReadoutText(dom.simStatus, snapshot.simStatus);
@@ -57,6 +57,7 @@ export function createSimStatusController({
     if (snapshot.updateIoToggles) {
       updateIoToggleUi();
     }
+    runtime.overview?.sync();
     scheduleReduxUxSync(snapshot.syncReason);
   }
 

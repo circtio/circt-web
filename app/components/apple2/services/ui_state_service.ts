@@ -30,14 +30,14 @@ export function createApple2UiStateService({
   requireFn('refreshStatus', refreshStatus);
 
   // The Game Boy debugger supports mapped RAM inspection and direct writes.
-  // Its cartridge and boot ROM are managed by the I/O panel.
+  // Its cartridge and boot ROM are managed by the System panel.
   const dumpControls = [
     dom.memoryDumpFile, dom.memoryDumpAssetPath, dom.memoryDumpOffset, dom.memoryDumpLoadBtn,
     dom.memoryDumpSaveBtn, dom.memorySnapshotSaveBtn, dom.memoryDumpLoadLastBtn,
     dom.loadKaratekaBtn, dom.memoryResetVector, dom.memoryResetBtn
   ].filter(Boolean);
   let disabledForGameBoy: Array<{ disabled: boolean }> | null = null;
-  const gameBoyNotice = 'Game Boy supports memory inspection and RAM writes. Use the I/O tab to open a cartridge or restart.';
+  const gameBoyNotice = 'Game Boy supports memory inspection and RAM writes. Use the System tab to open a cartridge or restart.';
 
   function isApple2UiEnabled() {
     return state.apple2.enabled && !!runtime.sim;

@@ -7,6 +7,30 @@ function makeTarget(extra: Record<string, unknown> = {}) {
   return Object.assign(new EventTarget(), extra);
 }
 
+test('bindIoBindings sends a line on a serial console and a single key on other boards', () => {
+  const input = Object.assign(new EventTarget(), { value: 'ls' });
+  const button = makeTarget();
+  const clear = makeTarget();
+  const dom = { apple2KeyInput: input, apple2SendKeyBtn: button, apple2ClearKeysBtn: clear };
+  const keys: string[] = [];
+  const state = { apple2: { ioConfig: { keyboard: { mode: 'uart' } }, keyQueue: [] } };
+  const teardown = bindIoBindings({
+    dom, state, apple2: { queueKey: (key: string) => keys.push(key) },
+    sim: { refreshStatus() {} }, store: {}, scheduleReduxUxSync() {}
+  });
+  button.dispatchEvent(new Event('click'));
+  assert.equal(input.value, '');
+  assert.deepEqual(keys, ['l', 's', '\r']);
+  input.value = 'discard';
+  clear.dispatchEvent(new Event('click'));
+  assert.equal(input.value, '');
+  state.apple2.ioConfig.keyboard.mode = 'apple2_special';
+  input.value = 'A';
+  button.dispatchEvent(new Event('click'));
+  assert.deepEqual(keys, ['l', 's', '\r', 'A']);
+  teardown();
+});
+
 test('bindIoBindings wires hires toggle and cleanup', () => {
   const calls: Array<[name: string, ...args: unknown[]]> = [];
   const dom = {

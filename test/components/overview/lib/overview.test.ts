@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { ActivitySampler } from '../../../../app/components/overview/lib/activity';
+import { blocksFor, boards, demos, knownRunner, linkedDemo, viewLink, views } from '../../../../app/components/overview/lib/catalog';
+import { formatValue, HISTORY_SIZE, History, MemoryActivity } from '../../../../app/components/overview/lib/history';
+import { demoImage, demoPreset } from '../../../../app/components/overview/lib/programs';
+import { lcdProgram } from '../../../../app/components/overview/lib/lcd';
+import { RUNNER_ORDER, RUNNER_PRESETS, startupRunnerId } from '../../../../app/components/runner/config/presets';
+
+test('every bundled runner has a map and shares only safe view choices', () => {
+  assert.deepEqual(Object.keys(boards).sort(), [...RUNNER_ORDER].sort());
+  for (const id of RUNNER_ORDER) {
+    const runner = knownRunner(id);
+    for (const [view, tab] of Object.entries(views)) {
+      const href = viewLink('https://circt.io/simulator/?ir=private&token=secret#trace', runner, tab, 'slow', 'cpu');
+      assert.equal(href, `https://circt.io/simulator/?runner=${id}&view=${view}&focus=cpu&speed=slow`);
+      assert.equal(startupRunnerId(new URL(href).search, ''), id);
+    }
+  }
+  assert.equal(startupRunnerId('?runner=generic&view=bogus', 'cpu'), 'cpu');
+  const stripped = viewLink('https://example.org/', 'generic', 'bad', 'bad', '__proto__', 'video');
+  assert.equal(stripped, 'https://example.org/?runner=generic&view=system');
+  assert.equal(knownRunner('constructor'), 'generic');
+  for (const d of demos) {
+    assert.ok(Object.hasOwn(blocksFor(d.runner), d.block));
+    assert.equal(linkedDemo(`?demo=${d.id}`, d.runner), d);
+  }
+  assert.equal(linkedDemo('?demo=video', 'cpu'), undefined);
+  assert.equal(linkedDemo('?demo=https://example.org/rom', 'apple2'), undefined);
+});
+
+test('complete packages keep stock media and only named demos can override them', () => {
+  for (const runner of RUNNER_ORDER) {
+    const preset = RUNNER_PRESETS[runner];
+    assert.equal(demoPreset(preset, '', []), preset);
+    assert.equal(demoPreset(preset, '?demo=no-such-program', []), preset);
+  }
+  const apple = RUNNER_PRESETS.apple2;
+  assert.equal(demoPreset(apple, '', ['apple2']).demo, 'video');
+  const keyboard = demoPreset(apple, '?demo=keyboard', ['apple2']);
+  assert.equal(keyboard.demo, 'keyboard');
+  assert.equal(keyboard.defaults?.displayHires, false);
+  assert.equal(keyboard.romPath, undefined);
+  assert.equal(apple.defaults.displayHires, true);
+  assert.equal(demoPreset(RUNNER_PRESETS.mos6502, '', ['mos6502']).demo, 'cycles');
+  assert.equal(demoPreset(RUNNER_PRESETS.gameboy, '', ['gameboy']).demo, 'lcd');
+  const video = demoImage('video')!;
+  assert.ok(video.bytes.subarray(0x2000, 0x4000).some(Boolean));
+  assert.ok(video.startPc >= 0x4000);
+  assert.equal(demoImage('linux'), null);
+  const board = lcdProgram('ir');
+  assert.equal(board.cartridge.length, 32768);
+  assert.equal(board.boot.length, 256);
+  assert.equal(board.checkpoints, null);
+});
+
+test('history counts observed changes only and keeps a six-second window across long runs', () => {
+  const history = new History('cpu');
+  const r = { value: 1, label: 'PC', level: 0, bits: 16 };
+  history.observe(r, 0);
+  history.observe(r, 5);
+  assert.equal(history.path(), '');
+  for (let i = 1; i <= 100000; i++) {
+    r.value++;
+    history.observe(r, i);
+  }
+  assert.equal(history.path().split('M').length - 1, HISTORY_SIZE);
+  const before = history.path();
+  history.resume();
+  history.observe(r, 999999);
+  assert.equal(history.path(), before);
+  history.observe(r, 1005999);
+  assert.equal(history.path(), '');
+  assert.equal(formatValue({ ...r, value: null }), '—');
+  assert.equal(formatValue({ ...r, value: 1, bits: 1 }), '1');
+  assert.equal(formatValue({ ...r, value: 0x3f }), '$003F');
+});
+
+test('screen activity compares retained pixels by page without marking its initial contents', () => {
+  const memory = new MemoryActivity('apple2');
+  const page = new Uint8Array(8192).fill(0x55);
+  memory.screenBytes(0x2000, page);
+  assert.equal(memory.level.some(Boolean), false);
+  page[0] = page[8191] = 0;
+  memory.screenBytes(0x2000, page);
+  assert.equal(memory.level.filter(Boolean).length, 2);
+  assert.deepEqual(memory.range(0), [0x2000, 0x20ff]);
+  assert.deepEqual(memory.range(31), [0x3f00, 0x3fff]);
+  assert.equal(memory.level[31], 1);
+  memory.screenBytes(0x400, page.subarray(0, 1024));
+  assert.equal(memory.level.some(Boolean), false);
+  memory.screenBytes(0x400, new Uint8Array(65536));
+  assert.equal(memory.length, 1024);
+});
+
+test('bus strips light only for a confirmed transfer inside the displayed region', () => {
+  const memory = new MemoryActivity('riscv_linux');
+  const pins: Record<string, number> = { data_addr: 0x87ffffff, data_re: 0, data_we: 0 };
+  const sampler = new ActivitySampler('riscv_linux', {
+    has_signal: name => name in pins, peek: name => pins[name]
+  });
+  memory.observe(sampler.sample(0), 0);
+  assert.equal(memory.level.some(Boolean), false);
+  pins.data_we = 1;
+  memory.observe(sampler.sample(1), 100);
+  assert.equal(memory.level[31], 1);
+  assert.equal(memory.writes[31], 1);
+  pins.data_addr = 0x10000000;
+  memory.observe(sampler.sample(2), 1100);
+  assert.equal(memory.level.some(Boolean), false);
+  pins.data_addr = 0x80000000;
+  pins.data_we = 0;
+  pins.data_re = 1;
+  memory.observe(sampler.sample(3), 1200);
+  assert.equal(memory.level[0], 1);
+  assert.equal(memory.writes[0], 0);
+  pins.data_addr = 0xc1948aa8;
+  memory.observe(sampler.sample(4), 1210);
+  assert.equal(memory.start, 0xc0000000);
+  assert.equal(memory.level[0], 0);
+  assert.equal(memory.level[6], 1);
+  pins.data_addr = 0x10000000;
+  memory.observe(sampler.sample(5), 1220);
+  assert.equal(memory.start, 0xc0000000);
+  pins.data_addr = 0x87ffffff;
+  memory.observe(sampler.sample(6), 1230);
+  assert.equal(memory.start, 0x80000000);
+  assert.equal(memory.level[6], 0);
+  assert.equal(memory.level[31], 1);
+  assert.deepEqual(new MemoryActivity('riscv').range(31), [0x801f0000, 0x801fffff]);
+});

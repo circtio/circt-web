@@ -395,8 +395,7 @@ export const SHELL_BASE_STYLE = String.raw`
   /* Repaint live readouts within their own bounds as the LCD advances. */
   .app-shell:has(#ioTab.active > #gameboyPanel:not([hidden])) :is(#simStatus, #apple2DebugBody),
   .app-shell:has(#ioTab.active > #gameboyPanel:not([hidden])) > .panel,
-  #ioTab.active > #gameboyPanel:not([hidden]),
-  #ioTab.active > #gameboyPanel:not([hidden]) + .io-layout {
+  #ioTab.active > #gameboyPanel:not([hidden]) {
     contain: layout paint;
   }
 
@@ -636,15 +635,7 @@ export const SHELL_BASE_STYLE = String.raw`
     grid-auto-rows: auto;
   }
 
-  #ioTab:has(> rhdl-gameboy:not([hidden])) :is(.io-display-panel, .io-keyboard-panel),
-  #ioTab:has(> rhdl-gameboy:not([hidden])) > .dashboard-row-resize-handle {
-    display: none;
-  }
-
-  #ioTab:has(> rhdl-gameboy:not([hidden])) {
-    grid-auto-rows: max-content;
-    align-content: start;
-  }
+  #ioTab:has(> rhdl-gameboy:not([hidden])) .io-display-panel { display: none; }
 
   .memory-dumps-layout {
     display: grid;
@@ -897,15 +888,6 @@ export const SHELL_BASE_STYLE = String.raw`
     border-radius: 6px;
     overflow: auto;
   }
-  #ioTab.dashboard-layout-root {
-    grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
-  }
-  .io-display-panel {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
-  }
-  .io-display-panel .io-toggle-row { margin-bottom: 12px; }
   .toggle-pill {
     display: inline-flex;
     align-items: center;

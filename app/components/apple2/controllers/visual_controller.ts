@@ -126,7 +126,7 @@ export function createApple2VisualController({
   }
 
   async function refreshApple2Screen() {
-    if (!dom.apple2TextScreen || (state.activeTab && state.activeTab !== 'ioTab')) {
+    if (!dom.apple2TextScreen || (state.activeTab && state.activeTab !== 'ioTab' && !runtime.overview?.inset)) {
       return;
     }
     if (!isApple2UiEnabled()) {
@@ -192,13 +192,14 @@ export function createApple2VisualController({
       } finally {
         if (pendingScreen === request) pendingScreen = undefined;
       }
-      if (runtime.sim !== sim || sim.closed || (state.activeTab && state.activeTab !== 'ioTab')) return;
+      if (runtime.sim !== sim || sim.closed || (state.activeTab && state.activeTab !== 'ioTab' && !runtime.overview?.inset)) return;
       if (request.again) void refreshApple2Screen();
       if (generation !== sim.generation || hires !== useHires()) return;
     } else {
       bytes = sim?.memory_read?.(start, length, { mapped: !hires }) ?? new Uint8Array();
     }
 
+    if (bytes?.length) runtime.overview?.screenBytes(start, bytes);
     if (hires) {
       const mem = bytes;
       if (!mem || mem.length === 0) {

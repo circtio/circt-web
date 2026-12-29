@@ -477,6 +477,7 @@ export function createControllerRegistry(
   }
 
   function setActiveTab(tabId: string) {
+    runtime.overview?.onTab(tabId);
     lazy.getShellStateController().setActiveTab(tabId);
     // Refresh on entry even when paused or when trace-follow is disabled.
     if (tabId === 'vcdTab' || tabId === 'editorTab') refreshWatchTable();
@@ -698,11 +699,13 @@ export function createControllerRegistry(
   }
 
   function refreshApple2Screen() {
-    if (state.activeTab === 'ioTab') lazy.getApple2VisualController().refreshApple2Screen();
+    if (state.activeTab === 'ioTab' || runtime.overview?.inset) lazy.getApple2VisualController().refreshApple2Screen();
   }
 
   function refreshApple2Debug() {
-    if (state.activeTab === 'ioTab') lazy.getApple2VisualController().refreshApple2Debug();
+    if (state.activeTab === 'ioTab' && (!runtime.overview || runtime.overview.detailsOpen)) {
+      lazy.getApple2VisualController().refreshApple2Debug();
+    }
   }
 
   function getApple2ProgramCounter() {

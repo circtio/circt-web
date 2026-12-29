@@ -134,15 +134,15 @@ export function createStartupInitializationService({
   requireFn('terminal.writeLine', resolvedTerminal.writeLine);
 
   function readSavedShellState() {
-    let collapsed = false;
+    let collapsed = true;
     let terminalOpen = false;
     let savedTheme: ThemeId = 'shenzhen';
     try {
-      collapsed = localStorageRef.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+      collapsed = localStorageRef.getItem(SIDEBAR_COLLAPSED_KEY) !== '0';
       terminalOpen = localStorageRef.getItem(TERMINAL_OPEN_KEY) === '1';
       savedTheme = normalizeTheme(localStorageRef.getItem(THEME_KEY) || 'shenzhen');
     } catch (_err: unknown) {
-      collapsed = false;
+      collapsed = true;
       terminalOpen = false;
       savedTheme = 'shenzhen';
     }

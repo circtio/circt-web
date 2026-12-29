@@ -1,0 +1,145 @@
+import { html, nothing, svg } from 'lit';
+import type { ActivitySnapshot } from '../lib/activity';
+import { blocksFor, boards, demos, describeBlock, isSerial, viewLink, type Block, type Demo, type Runner } from '../lib/catalog';
+import { formatValue, hex, type History, type MemoryActivity } from '../lib/history';
+
+const iconPaths = {
+  input: 'M2 5h20v14H2z M5 9h1m3 0h1m3 0h1m3 0h1 M5 12h1m3 0h1m3 0h1m3 0h1 M8 15h8',
+  memory: 'M2 6h20v11H2z M5 9v5m4-5v5m4-5v5m4-5v5 M5 17v2m4-2v2m4-2v2m4-2v2',
+  cpu: 'M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+  sound: 'M3 9h4l5-4v14l-5-4H3z M15 8q4 4 0 8 M18 5q7 7 0 14',
+  display: 'M2 4h20v13H2z M12 17v3 M7 20h10',
+  bus: 'M3 8h18l-4-4 M21 16H3l4 4',
+  serial: 'M3 4h18v16H3z M6 8l4 4-4 4m6-1h5',
+  joypad: 'M5 7h14l3 12h-4l-3-3H9l-3 3H2z M6 11h4m-2-2v4m7-1h.5m2-2h.5',
+  arrow: 'M4 12h16m-6-6 6 6-6 6',
+  close: 'M5 5l14 14M19 5 5 19'
+};
+
+function icon(type: keyof typeof iconPaths) {
+  return html`<svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d=${iconPaths[type]}/></svg>`;
+}
+
+function wire(path: string, block: Block, snapshot?: ActivitySnapshot) {
+  const strength = snapshot?.[block].level || 0;
+  return svg`<g data-block=${block}>
+    <path class="map-wire" d=${path}></path>
+    <path class="map-pulse" style=${`opacity:${strength.toFixed(1)}`} d=${path}></path>
+  </g>`;
+}
+
+interface MapProps {
+  runner: Runner;
+  snapshot?: ActivitySnapshot;
+  focus?: Block;
+  demo?: Demo;
+  sampling: boolean;
+  select: (block: Block) => void;
+  toggle: () => void;
+  explore: () => void;
+}
+
+export function systemMap({ runner, snapshot, focus, demo, sampling, select, toggle, explore }: MapProps) {
+  const blocks = blocksFor(runner);
+  const generic = runner === 'generic';
+  const serial = isSerial(runner);
+  function node(block: Block) {
+    const label = blocks[block];
+    if (!label) return nothing;
+    const reading = snapshot?.[block];
+    const value = reading && formatValue(reading);
+    const symbol = serial && (block === 'display' || block === 'input') ? 'serial'
+      : runner === 'gameboy' && block === 'input' ? 'joypad' : block;
+    const hint = reading?.value != null ? (reading.bits === 1 ? (reading.value ? 'High · 1' : 'Low · 0')
+      : (block === 'cpu' && reading.label === 'PC') ? `PC ${value}`
+      : (block === 'display' && reading.label === 'Frame') ? `Frame ${value}`
+      : (block === 'display' && serial) ? `${value} B` : value)
+      : !reading || generic ? '—' : block === 'input' ? (reading.level ? reading.label : 'Ready')
+      : block === 'display' ? (reading.level ? 'Updated' : 'Screen RAM') : '—';
+    return html`<button class="map-node" data-block=${block} aria-pressed=${String(focus === block)}
+        @click=${() => select(block)} title=${reading ? `${reading.label} · ${hint}` : label}>
+      <i class="map-light" style=${`--level:${(reading?.level || 0).toFixed(1)}`}></i>
+      ${icon(symbol)}<strong>${label}</strong><span>${hint}</span>
+    </button>`;
+  }
+  const guide = demo && focus === demo.block ? demo : undefined;
+  return html`
+    <div class="board-heading">
+      <h2>System map</h2>
+      <label class="activity-toggle" title="Sample changes at the end of each batch without recording a trace">
+        <input type="checkbox" role="switch" id="sampleActivity" .checked=${sampling} @change=${toggle}>
+        <span>Activity</span>
+      </label>
+    </div>
+    <div class="map-space ${generic ? 'generic-map' : ''}" role="group" aria-label="Hardware blocks">
+      <svg class="map-routes" aria-hidden="true" viewBox="0 0 500 260" preserveAspectRatio="none">
+        ${generic ? svg`
+          ${wire('M90 125H230 M90 135H230', 'input', snapshot)}
+          ${wire('M270 125H410 M270 135H410', 'display', snapshot)}
+        ` : svg`
+          ${wire('M90 65H153L188 100H216L236 120 M90 73H149L184 108H210L230 128', 'input', snapshot)}
+          ${wire('M90 195H153L188 160H216L236 140 M90 187H149L184 152H210L230 132', 'memory', snapshot)}
+          ${wire('M410 65H347L312 100H284L264 120 M410 73H351L316 108H290L270 128', 'display', snapshot)}
+          ${wire('M410 195H347L312 160H284L264 140 M410 187H351L316 152H290L270 132', blocks.sound ? 'sound' : 'bus', snapshot)}
+        `}
+      </svg>
+      ${node('input')}${node('memory')}${node('cpu')}${node('display')}${node('sound')}${node('bus')}
+    </div>
+    <div class="map-info">
+      <div><strong>${guide?.title || (focus && blocks[focus]) || boards[runner].name}</strong>
+        <p>${guide?.note || (focus ? describeBlock(runner, focus) : boards[runner].note)}</p>
+      </div>
+      <button id="exploreBlock" ?disabled=${!snapshot && sampling}
+          @click=${explore} title="Explore this block in the schematic with the display in view">Explore ${icon('arrow')}</button>
+    </div>`;
+}
+
+function memoryStrip(memory: MemoryActivity) {
+  const label = memory.length ? `${hex(memory.start)} – ${hex(memory.start + memory.length - 1)}` : 'Waiting for display';
+  return html`<div class="region-strip" data-block="memory">
+    <div class="metric-label"><span>${memory.label}</span><b>${label}</b></div>
+    <div class="region-cells" aria-label=${memory.screen ? 'Recently changed screen bytes' : 'Sampled bus accesses'}>
+      ${Array.from(memory.level, (level, i) => {
+        const [a, b] = memory.range(i);
+        const action = !level ? '' : memory.screen ? ' · changed' : memory.writes[i] ? ' · write' : ' · read';
+        return html`<i class=${memory.writes[i] ? 'region-write' : ''}
+          title=${memory.length ? `${hex(a)} – ${hex(b)}${action}` : ''}
+          style=${`--level:${level.toFixed(1)}`}></i>`;
+      })}
+    </div>
+  </div>`;
+}
+
+export function activityPanel(snapshot: ActivitySnapshot, histories: History[], memory: MemoryActivity) {
+  const legend = !memory.length ? nothing : memory.screen ? html`<span class="region-key">Changed bytes</span>`
+    : html`<span class="region-key">Read</span><span class="region-key written">Write</span>`;
+  return html`<div class="metrics-title">
+    <h2>Recent activity</h2>
+    <span title="Changes between sampled values, not every transition">Sampled changes · 6 s</span>
+    ${legend}
+  </div>
+  <div class="metrics-row">
+    ${histories.map(history => {
+      const reading = snapshot[history.source];
+      return html`<div class="activity-plot" data-block=${history.source}>
+        <div class="metric-label"><span title=${reading.label}>${reading.label}</span><b>${formatValue(reading)}</b></div>
+        <svg viewBox="0 0 192 28" preserveAspectRatio="none" aria-hidden="true"><path d=${history.path()} /></svg>
+      </div>`;
+    })}
+    ${memory.length ? memoryStrip(memory) : nothing}
+  </div>`;
+}
+
+export function gallery(runner: Runner, active?: Demo) {
+  return html`<div class="gallery-header"><h2>Hardware demos</h2>
+    <form method="dialog"><button aria-label="Close demos">${icon('close')}</button></form></div>
+    <p>Each demo starts a fresh simulation in this tab. Your current run will end.
+      ${active ? html`<a href=${viewLink(location.href, runner, 'ioTab', 'normal')}>Load the default ${boards[runner].name} program</a>` : nothing}
+    </p>
+    <div class="gallery-grid">${demos.map(demo => html`
+      <a href=${viewLink(location.href, demo.runner, 'ioTab', 'normal', demo.block, demo.id)} data-demo=${demo.id}>
+        <span>${boards[demo.runner].name} ${icon('arrow')}</span>
+        <strong>${demo.title}</strong><p>${demo.note}</p>
+      </a>`)}
+    </div>`;
+}

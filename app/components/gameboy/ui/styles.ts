@@ -14,9 +14,15 @@ export const gameBoyStyles = css`
     --light: var(--accent, #74e9ad);
   }
 
-  :host([hidden]) { display: none; }
+  :host([hidden]), [hidden] { display: none; }
+  :host([inset]) :is(header, .controls, .readout) { display: none; }
+  :host([inset]) .deck { display: block; padding: 0; }
+  :host([inset]) :is(.bezel, .console) { padding: 0; border: 0; }
   * { box-sizing: border-box; }
   .console {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
     border: 1px solid var(--edge);
     border-radius: 10px;
     background: var(--bg-1);
@@ -66,6 +72,8 @@ export const gameBoyStyles = css`
   .toggle { color: var(--light); background: var(--accent-bg); border-color: var(--accent); }
 
   .deck {
+    flex: 1;
+    width: 100%;
     display: grid;
     grid-template-columns: minmax(0, 1.45fr) minmax(295px, 1fr);
     gap: clamp(18px, 3.5cqw, 50px);
@@ -143,7 +151,17 @@ export const gameBoyStyles = css`
     touch-action: none;
     box-shadow: inset 0 2px #ffffff10, 0 4px #091411;
   }
-  .dpad button { font-variant-emoji: text; }
+  .dpad button { font-variant-emoji: text; font-size: 0; }
+  .dpad button::after {
+    display: inline-block;
+    content: '';
+    border: 6px solid transparent;
+    border-bottom: 10px solid currentColor;
+    border-top: 0;
+  }
+  .down::after { transform: rotate(180deg); }
+  .left::after { transform: rotate(-90deg); }
+  .right::after { transform: rotate(90deg); }
   .dpad {
     display: grid;
     grid-template: repeat(3, var(--key)) / repeat(3, var(--key));
@@ -198,7 +216,19 @@ export const gameBoyStyles = css`
     border-radius: 4px;
   }
 
-  @container (max-width: 665px) {
+  @container (min-width: 527px) and (max-width: 780px) {
+    .deck { grid-template-columns: minmax(0, 1fr) minmax(246px, .9fr); padding: 14px; gap: 16px; }
+    .controls { gap: 15px; }
+    .launch { gap: 7px; }
+    .launch button, .launch select { padding: 6px; min-height: 34px; }
+    .joypad { --key: clamp(37px, 6.7cqw, 42px); }
+    .options { margin-top: 9px; }
+    .options button { min-height: 36px; }
+    header { padding: 10px 15px; }
+    .keys { font-size: 12px; gap: 8px 10px; }
+    .readout { font-size: 11px; flex-wrap: wrap; gap: 4px; }
+  }
+  @container (max-width: 526px) {
     .deck { grid-template-columns: minmax(0, 1fr); gap: 18px; }
     .display { max-width: 370px; }
     header { padding: 11px 14px; }
