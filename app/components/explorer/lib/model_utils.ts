@@ -375,12 +375,17 @@ function buildHierarchicalComponentModel(meta: unknown): ComponentModel | null {
   model.rootId = root.id;
 
   const seen = new WeakSet<object>();
+  const connected: ComponentNode[] = [];
 
   function walk(node: ComponentNode, source: UnknownRecord, pathTokens: string[]): void {
     if (seen.has(source)) {
       return;
     }
     seen.add(source);
+    // Expanded instances may include their own parent-facing connections.
+    // A matching bare port name does not establish an electrical connection.
+    const wired = Array.isArray(source.connections);
+    if (wired) connected.push(node);
 
     for (const { kind, entry } of readSignalEntriesFromObject(source)) {
       const width = Number.parseInt(String(entry.width || ''), 10) || 1;
@@ -388,10 +393,13 @@ function buildHierarchicalComponentModel(meta: unknown): ComponentModel | null {
       if (!signalName) {
         continue;
       }
-      const liveName = resolveLiveSignalName(signalName, pathTokens, signalSet);
+      const fullName = wired ? [...pathTokens, signalName].join('__') : signalName;
+      const liveName = wired
+        ? (signalSet.has(fullName) ? fullName : null)
+        : resolveLiveSignalName(signalName, pathTokens, signalSet);
       addSignalToNode(node, {
         name: signalName,
-        fullName: liveName || signalName,
+        fullName: liveName || fullName,
         liveName,
         width,
         kind,
@@ -443,12 +451,21 @@ function buildHierarchicalComponentModel(meta: unknown): ComponentModel | null {
 
     // Some modules are authored as monolithic blocks with no explicit hierarchy.
     // Add grouped signal families as synthetic child nodes so graphs are explorable.
-    if (explicitChildCount === 0) {
+    if (!wired && explicitChildCount === 0) {
       addSyntheticSignalGroupChildren(model, node, pathTokens);
     }
   }
 
   walk(root, ir, []);
+  if (connected.length) {
+    const aliases = directPinAliases(model);
+    for (const node of connected) {
+      for (const signal of node.signals) {
+        const pin = aliases.get(signal.fullName);
+        if (!signal.liveName && pin && signalSet.has(pin)) signal.liveName = pin;
+      }
+    }
+  }
   return model;
 }
 
@@ -602,12 +619,13 @@ export function directPinAliases(model: ComponentModel): Map<string, string> {
       name = sources.get(name);
     }
   }
-  // The hierarchy builder visits parents before children, so an input
-  // already resolved at its parent can feed another nested port directly.
+  // An input may be driven by a parent input or an exported sibling output.
+  // The hierarchy builder visits parents before their nested inputs.
   const rootInputs = new Set(root.signals.filter(pin => pin.direction === 'in').map(pin => pin.name));
   for (const [name, { source, width }] of inputs) {
     const pin = aliases.get(source) || source;
-    if (rootInputs.has(pin) && widths.get(source) === width && widths.get(name) === width) aliases.set(name, pin);
+    if ((rootInputs.has(pin) || aliases.has(source)) &&
+        widths.get(source) === width && widths.get(name) === width) aliases.set(name, pin);
   }
   return aliases;
 }

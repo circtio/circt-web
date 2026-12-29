@@ -452,6 +452,15 @@ export function createSchematicElementBuilder({
     }
 
     const lookup = componentSignalLookup(focusNode);
+    // Expanded instances name output nets as instance.pin. Register these
+    // before resolving any sibling inputs, including forward references.
+    for (const id of focusNode.children) {
+      const child = model.nodes.get(id);
+      if (!child || !Array.isArray(child.rawRef?.connections)) continue;
+      for (const pin of child.signals) {
+        if (pin.direction === 'out') lookup.set(`${child.name}.${pin.name}`, pin);
+      }
+    }
     const liveSignalSet = new Set(
       asStringArray(
         state.components.overrideMeta?.liveSignalNames
@@ -503,7 +512,7 @@ export function createSchematicElementBuilder({
           target,
           ...data
         },
-        classes
+        classes: Number(data.width) > 1 ? `${classes} schem-bus` : classes
       });
     };
 
@@ -524,7 +533,7 @@ export function createSchematicElementBuilder({
         liveName: ref?.liveName || '',
         valueKey: ref?.valueKey || `${focusNode.path}::${signalName}`,
         width: ref?.width || width || 1
-      }, 'schem-net');
+      }, (ref?.width || width) > 1 ? 'schem-net schem-bus' : 'schem-net');
       netNodes.set(signalName, id);
       return id;
     };
@@ -625,19 +634,21 @@ export function createSchematicElementBuilder({
 
         const childRaw = childNode.rawRef || {};
         const childPorts = Array.isArray(childRaw.ports) ? childRaw.ports : [];
-        for (const port of childPorts) {
+        const connections = Array.isArray(childRaw.connections) ? childRaw.connections : childPorts;
+        for (const port of connections) {
           const portRecord = asRecord(port);
-          if (!portRecord || typeof portRecord.name !== 'string') {
-            continue;
-          }
+          if (!portRecord) continue;
+          const source = asRecord(portRecord.signal);
+          const net = source?.kind === 'signal' ? source.name : portRecord.signal ?? portRecord.name;
+          if (typeof net !== 'string') continue;
           const signalRef = resolveNodeSignalRef(
             focusNode,
             lookup,
-            portRecord.name,
-            readWidth(portRecord.width, 1),
+            net,
+            readWidth(source?.width ?? portRecord.width, 1),
             liveSignalSet
           );
-          const netId = ensureNet(portRecord.name, signalRef?.width || 1);
+          const netId = ensureNet(net, signalRef?.width || 1);
           if (!netId || !signalRef) {
             continue;
           }
@@ -686,6 +697,7 @@ export function createSchematicElementBuilder({
             signalName: targetRef.name,
             liveName: targetRef.liveName || '',
             valueKey: targetRef.valueKey,
+            width: targetRef.width,
             kind: 'assign-target'
           }, 'schem-wire');
         }
@@ -701,6 +713,7 @@ export function createSchematicElementBuilder({
             signalName: sourceRef.name,
             liveName: sourceRef.liveName || '',
             valueKey: sourceRef.valueKey,
+            width: sourceRef.width,
             kind: 'assign-source'
           }, 'schem-wire');
         }
