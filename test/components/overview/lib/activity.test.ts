@@ -182,6 +182,25 @@ test('generic IR samples a bounded set of indexed non-clock pins', () => {
   assert.equal(view.input.level, 0);
 });
 
+test('generic maps prefer a visible register and data ports over static control signals', () => {
+  const names = ['clk', 'reset', 'data', 'flag', 'addr', 'mux', 'missing', 'ctrl__state', 'next'];
+  const values: Record<string, number> = { addr: 1, ctrl__state: 2 };
+  const sampler = new ActivitySampler('generic', {
+    input_names: () => names.slice(0, 3), output_names: () => names.slice(3, 5),
+    has_signal: name => name !== 'missing', peek: name => values[name] ?? 0
+  }, {
+    names, widths: new Map([['data', 8], ['addr', 16], ['mux', 32], ['ctrl__state', 8], ['next', 64]]),
+    signalInfo: new Map([['missing', { kind: 'regs' }], ['ctrl__state', { kind: 'regs' }]])
+  });
+  const first = sampler.sample(0);
+  assert.deepEqual([first.input.label, first.cpu.label, first.display.label], ['data', 'ctrl__state', 'addr']);
+  values.addr++;
+  values.ctrl__state++;
+  const view = sampler.sample(1);
+  assert.ok(view.cpu.level && view.display.level);
+  assert.equal(view.input.level, 0);
+});
+
 test('a live interpreter counter exposes internal and output changes with tracing disabled', () => {
   const bytes = readFileSync(new URL('../../../../assets/pkg/ir_interpreter.wasm', import.meta.url));
   const module = new WebAssembly.Module(bytes);

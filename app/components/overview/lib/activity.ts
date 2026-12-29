@@ -45,6 +45,7 @@ interface Pins {
 interface SignalDirectory {
   names?: readonly string[];
   widths?: ReadonlyMap<string, number>;
+  signalInfo?: ReadonlyMap<string, { kind: string }>;
   clockCandidates?: readonly string[];
 }
 
@@ -79,16 +80,22 @@ class Meter implements Reading {
   }
 }
 
-// Select a representative pin per group. Ignore clocks and signals wider than
-// the simulator's 32-bit snapshot slots, which would otherwise look truncated.
+// Prefer a register for the internal state and a wide data port over a
+// single control bit. Resolve once so every column describes the same pin.
+// The simulator's snapshot slots cannot represent more than 32 bits.
 function representative(sim: Pins, meta: SignalDirectory | null, names: readonly string[], label: string) {
+  let best: Meter | undefined;
   for (const name of names) {
     const bits = meta?.widths?.get(name) ?? 0;
     if (bits > 32 || meta?.clockCandidates?.includes(name) || /(^|[_.])(clk|clock)([_.]|$)/i.test(name)) continue;
+    const register = meta?.signalInfo?.get(name)?.kind === 'regs';
+    if (!register && best && bits <= best.bits) continue;
     const read = pin(sim, name);
-    if (read !== unavailable) return new Meter(name, bits, read);
+    if (read === unavailable) continue;
+    best = new Meter(name, bits, read);
+    if (register) break;
   }
-  return new Meter(label);
+  return best ?? new Meter(label);
 }
 
 function strobes(read: Sample, write: Sample) {

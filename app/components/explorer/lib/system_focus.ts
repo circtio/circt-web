@@ -32,8 +32,8 @@ function destination(model: unknown, runner: string, target: string, sample?: Fo
   if (!hierarchy?.rootId || !(hierarchy.nodes instanceof Map)) return null;
   const root = hierarchy.nodes.get(hierarchy.rootId);
   if (!root) return null;
-  // Generic boards sample a representative signal in simulator order.
-  // Its owner may be nested, and the explorer sorts names alphabetically.
+  // A representative register or port may belong to a nested module.
+  // Resolve it by simulator name, independent of explorer sorting.
   if (runner === 'generic' && sample?.label) {
     for (const node of hierarchy.nodes.values()) {
       const signal = node.signals.find(s => s.liveName === sample.label);

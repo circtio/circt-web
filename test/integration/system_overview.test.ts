@@ -214,6 +214,18 @@ test('view links preserve board, focus and speed, omit private state, and respec
     assert.equal(await page.inputValue('#runSpeed'), 'slow');
     assert.equal(await page.locator('.map-node').count(), 3);
     assert.equal(await page.locator('.map-pulse').first().evaluate(el => getComputedStyle(el).transitionDuration), '0s');
+    // The bundled Generic IR sample has stable reset and data-out signals.
+    // Its state register and address port should still show the CPU running.
+    await page.click('#runBtn');
+    await page.waitForFunction(() => ['cpu', 'display'].every(block =>
+      document.querySelector(`.activity-plot[data-block="${block}"] path`)?.getAttribute('d')));
+    await page.click('#pauseBtn');
+    await page.waitForSelector('#executionState[data-state="Paused"]');
+    const [port, value] = await page.locator('.activity-plot[data-block="display"] .metric-label')
+      .evaluate(el => Array.from(el.children, child => child.textContent));
+    assert.ok(port && value);
+    const row = page.locator('#portDisplay .port-list > div').filter({ hasText: port });
+    assert.equal(await row.locator('b').innerText(), value);
     await page.locator('.map-node[data-block="display"]').press('Enter');
     await page.click('#shareView');
     await page.waitForSelector('#shareStatus');
