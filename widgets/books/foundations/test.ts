@@ -86,8 +86,10 @@ try {
   assert.deepEqual(machine.apply({ type: 'release' }), updated);
   assert.equal(seek(-1).ticks, 0);
   assert.deepEqual(machine.apply({ type: 'reset' }), start);
-  const fixture = await Bun.file('assets/fixtures/cpu/software/print_hash_top_left.bin').bytes();
-  assert.deepEqual(image.display, Array.from(fixture));
+  // The original binary is generated only in a full workspace checkout.
+  assert.deepEqual(image.display, [0xa0, 8, 0x2e, 0xa0, 0, 0x2f, 0xa0, 35, 0x20, 0x0e, 0x0f, 0xf0]);
+  const fixture = Bun.file('assets/fixtures/cpu/software/print_hash_top_left.bin');
+  if (await fixture.exists()) assert.deepEqual(image.display, Array.from(await fixture.bytes()));
   control('program', 1);
   verify(seek(7), { mem_write_en: 1, mem_addr: 14, mem_data_out: 8 });
   verify(seek(14), { mem_write_en: 1, mem_addr: 15, mem_data_out: 0 });

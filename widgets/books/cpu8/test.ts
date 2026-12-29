@@ -72,9 +72,14 @@ try {
 
   // Compare the bytes at boot and the first actual indirect write to the shipping workload.
   control('program', 1);
-  const rom = await Bun.file('assets/fixtures/cpu/software/mandelbrot_80x24.bin').bytes();
+  // The standalone package ships the Ruby-generated image. The workspace
+  // additionally generates the full runner's CPU8 software directory.
+  const rom = Uint8Array.from(image.mandelbrot);
+  equal(new Bun.CryptoHasher('sha256').update(rom).digest('hex'),
+    '7215bd9f58efaef7c146a26ad72ef3fd93217463213a661d1a073b02b14e87de');
   deepEqual([...sim.runner_read_memory(0, rom.length)], [...rom]);
-  deepEqual(image.mandelbrot, [...rom]);
+  const fixture = Bun.file('assets/fixtures/cpu/software/mandelbrot_80x24.bin');
+  if (await fixture.exists()) deepEqual(image.mandelbrot, [...await fixture.bytes()]);
   const first = seek(1053);
   check(first, { mem_write_en: 1, mem_addr: 0x800, mem_data_out: 35, display: 0, halted: 0 });
   check(seek(book.limit + 10), { display: 35, halted: 0 });
