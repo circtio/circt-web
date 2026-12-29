@@ -1,6 +1,7 @@
+import { runChecks } from './checks';
 import { verifyDigest } from '../app/components/sim/runtime/execution_plan';
 import { createMachine, type Machine } from './machine';
-import type { Demo, Reply, Request, Sample } from './protocol';
+import type { BenchReply, BenchRequest, Condition, Demo, Reply, Request, Sample, Stop } from './protocol';
 
 // The build fixes a content digest and a relative URL for each allowed input.
 declare const WIDGET_ASSETS: Record<string, { path: string; sha256: string }>;
@@ -35,10 +36,10 @@ function fail(error: unknown) {
   postMessage({ type: 'error', message: error instanceof Error ? error.message : 'Simulation failed' } satisfies Reply);
 }
 
-function publish(sample: Sample, timed = false, history?: Sample[]) {
+function publish(sample: Sample, timed = false, history?: Sample[], stop?: Stop) {
   if (sample.pins.halted) cancel();
   if (timed) awaitingPaint = true;
-  const reply: Reply = { type: 'sample', sample, history, timed, running };
+  const reply: Reply = { type: 'sample', sample, history, stop, timed, running };
   postMessage(reply, { transfer: sample.pixels ? [sample.pixels.buffer as ArrayBuffer] : [] });
 }
 
@@ -79,9 +80,66 @@ function initialize(inputs: Record<string, number> = {}) {
   publish(machine.current(), false, history);
 }
 
-self.onmessage = async (event: MessageEvent<Request>) => {
+// A condition always resumes at the *next* observation. CPU8 is clocked
+// individually so an instruction step cannot skip a one-cycle write strobe.
+// Apple II reports text stores at their actual master clock timestamps.
+function runUntil(current: Machine, { signal, expected }: Condition) {
+  cancel();
+  const step = demo === 'cpu' ? { type: 'control', name: 'cycle', value: 1 } as const :
+    demo === 'gameboy' ? { type: 'control', name: 'dots', value: 1 } as const : { type: 'step' } as const;
+  let sample = current.current();
+  const history: Sample[] = [];
+  let reason: Stop['reason'] = 'limit';
+  for (let i = 0; i < 64 && !sample.pins.halted; i++) {
+    sample = current.apply(step);
+    if (!sample.trace) history.push({ ticks: sample.ticks, pins: sample.pins });
+    if (sample.pins[signal] === expected) {
+      reason = 'matched';
+      break;
+    }
+  }
+  if (sample.pins.halted && reason !== 'matched') reason = 'halted';
+  publish(sample, false, history.length ? history : undefined, { reason, signal, expected });
+}
+
+// Keep the reader's checkpoint, inputs and clocks separate from this replay.
+// Transfer only the two LCDs for the current observation, never Wasm memory.
+async function compareFrames() {
+  const neutral = await createMachine('gameboy', read);
+  let right: Machine | undefined;
+  try {
+    right = await createMachine('gameboy', read);
+    for (const game of [neutral, right]) game.apply({ type: 'reset', scene: 'level1' });
+    right.apply({ type: 'key', source: 'ArrowRight', bit: 1, down: true });
+    for (let offset = 0; offset <= 30; offset++) {
+      const a = offset ? neutral.apply({ type: 'step' }) : neutral.current();
+      const b = offset ? right.apply({ type: 'step' }) : right.current();
+      if (!a.pixels || !b.pixels || a.ticks !== b.ticks || a.pins.frame !== b.pins.frame) {
+        throw new Error('The two LCD samples are out of sync.');
+      }
+      const pair = { type: 'frames', offset, frame: a.pins.frame, ticks: a.ticks,
+        neutral: a.pixels.slice(), right: b.pixels.slice() } satisfies BenchReply;
+      postMessage(pair, { transfer: [pair.neutral.buffer, pair.right.buffer] });
+    }
+  } finally {
+    right?.close();
+    neutral.close();
+  }
+  postMessage({ type: 'done' } satisfies BenchReply);
+}
+
+self.onmessage = async (event: MessageEvent<Request | BenchRequest>) => {
   const command = event.data;
   try {
+    if (command.type === 'tests') {
+      const results = await runChecks(command.demo, command.preset, read);
+      postMessage({ type: 'tests', results } satisfies BenchReply);
+      return;
+    }
+    if (command.type === 'frames') {
+      await compareFrames();
+      return;
+    }
     if (command.type === 'open') {
       demo = command.demo;
       const preset = command.preset ?? '';
@@ -95,7 +153,9 @@ self.onmessage = async (event: MessageEvent<Request>) => {
       return;
     }
     if (!machine) return;
-    if (command.type === 'presented') {
+    if (command.type === 'until') {
+      runUntil(machine, command);
+    } else if (command.type === 'presented') {
       awaitingPaint = false;
       schedule();
     } else if (command.type === 'run') {

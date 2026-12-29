@@ -1,39 +1,74 @@
-/* Instrument controls are scoped so compact v1 embeds keep their existing layout. */
+/* The debugger lives entirely inside the embed. Compact widgets retain their layout. */
 .inspection {
-  --trace-color:#8ab5ff; --trace-cursor:#85ecc3; --diagram-accent:#77ecc8;
-  background:#141c2b; color:#f4f6fb; padding:19px 22px; font-size:14px;
+  --trace-color:#8aafff; --trace-cursor:#67e7c9; --positive:#88f2cc; --negative:#ffad9c;
+  --grid:#303d53; --surface:#121b2b; --panel:#1b273c; --subtle:#c2cce0;
+  background:var(--surface); color:#f4f6fb; padding:16px 22px 20px; font-size:14px;
+  font-variant-numeric:tabular-nums; color-scheme:dark
 }
-.inspection > p { margin:4px 0 14px; color:#c1cbdc }
-.inspection :is(select,button) { color:inherit; border:1px solid #4c5c76; background:#202c40; min-height:34px; font-size:13px; padding:6px 10px; border-radius:6px }
-.inspection button:hover { background:#34435c }
-.inspection button[aria-pressed=true] { background:#e8efff; color:#10192b; border-color:#e8efff }
+.inspection :is(select,button,.assertion input) {
+  color:inherit; border:1px solid #53637b; background:var(--panel); min-height:34px; font-size:13px;
+  padding:6px 10px; border-radius:6px; min-width:0
+}
+.inspection button:hover:not(:disabled) { background:#314261 }
+.inspection button[aria-pressed=true], .inspection button[aria-pressed=true]:hover { background:#e4eeff; color:#10192b; border-color:#e4eeff }
 .inspection :focus-visible { outline:2px solid #91ffd5; outline-offset:2px }
-.inspect-bar, .inspect-slider, .inspect-mode, .inspect-value, .inspect-bar label, .inspect-code, .inspect-code span {
+.inspect-bar, .inspect-slider, .inspect-mode, .inspect-value, .inspect-value label, .inspect-code, .inspect-code span,
+.assertion, .assertion label, .test-actions, .capture {
   display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0
 }
-.inspect-bar { flex-wrap:wrap; row-gap:12px }
-.inspect-bar label { color:#bec9dc; font-weight:520 }
-.inspect-bar select { color:white; max-width:calc(100cqw - 95px); font-family:var(--mono) }
-.inspect-mode { gap:4px }
-.instrument { margin:10px auto; max-width:660px; font-variant-numeric:tabular-nums }
-.instrument.blocks { max-width:456px }
+.inspect-bar { border-bottom:1px solid var(--grid); padding-bottom:12px; flex-wrap:wrap }
+.inspect-mode, .capture { gap:4px }
+.inspect-mode button, .capture button { border-color:transparent; background:transparent; color:var(--subtle) }
+.capture button { font:500 12px var(--mono); padding-inline:7px }
+.inspect-value { margin-top:12px; font:500 12px var(--mono); color:var(--subtle); flex-wrap:wrap }
+.inspect-value label { margin-right:auto; font:500 13px Geist,sans-serif }
+.inspect-value select { color:white; max-width:min(215px, calc(100cqw - 90px)); font-family:var(--mono) }
+.inspect-value output { color:var(--positive); font-size:14px; overflow-wrap:anywhere }
+.instrument { margin:8px auto; max-width:660px }
 .instrument svg { display:block; font-family:var(--mono) }
 .instrument [data-signal] { cursor:pointer }
-.instrument [data-signal]:hover { color:#8cfbda }
-.instrument [data-probe] text { fill:#95ffdb }
-.inspect-slider input { min-width:32px; flex:1; accent-color:#8fb7ff; cursor:ew-resize }
+.instrument [data-sample]:hover { fill:#fff; fill-opacity:.12 }
+.instrument [data-probe], .instrument [data-signal]:hover { color:var(--positive); --trace-color:var(--positive) }
+.instrument .compare { color:#ffca78 }
+.inspect-slider input { min-width:32px; flex:1; accent-color:#8fb7ff; cursor:ew-resize; margin:0 }
 .inspect-slider button { min-width:32px }
 .inspect-slider button:first-child, .inspect-slider button:nth-child(3) { padding:4px; font-size:17px }
-.inspect-value { margin-block:11px; font:500 12px var(--mono); color:#c6d3e7; flex-wrap:wrap }
-.inspect-value output { color:#95ffdb; font-size:14px; overflow-wrap:anywhere }
-.inspect-value button { min-height:28px; padding:3px 7px; font:550 12px Geist,sans-serif; color:#bdd5ff }
-.inspect-code { font-size:13px; padding:12px; border:1px solid #34435d; border-radius:6px; background:#0f1622; text-decoration:none }
+.assertion { justify-content:flex-start; margin-block:14px 12px; border-top:1px solid var(--grid); padding-top:12px; flex-wrap:wrap }
+.assertion label { font:500 13px var(--mono); color:var(--subtle); flex-wrap:wrap; overflow-wrap:anywhere }
+.assertion input { width:122px; font:inherit; color:#fff; flex:auto }
+.assertion input::placeholder { color:#b6c2d8; opacity:1 }
+.assert-result { color:var(--positive); font:500 13px/1.6 var(--mono); overflow-wrap:anywhere }
+.assert-result:not(:empty) { margin-bottom:12px }
+.assert-result[data-failed], [data-suite=error] strong, [data-suite=failed] strong, [data-case=fail] b { color:var(--negative) }
+.inspect-code { font-size:13px; padding:12px; border:1px solid #34435d; border-radius:6px; background:#0c1320; text-decoration:none }
 .inspect-code:hover { border-color:#94bafd }
-.inspect-code span { color:#abcaff; font-size:12px; gap:3px }
+.inspect-code span { color:#abcaff; font-size:12px; gap:3px; white-space:nowrap }
 .inspect-code code {
   min-width:0; font-family:var(--mono); white-space:pre-wrap; overflow-wrap:anywhere; color:#e9edf6;
-  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:8; overflow:hidden
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:6; overflow:hidden
 }
+.trace-scroll { margin-block:12px; max-height:300px; overflow:auto; border:1px solid var(--grid); border-radius:6px }
+.inspection .trace-scroll table { width:100%; background:transparent; margin:0; font:500 12px/1.4 var(--mono); white-space:nowrap }
+.inspection .trace-scroll :is(td,th) { padding:6px 8px; height:35px; border-color:var(--grid); color:inherit; text-align:right }
+.trace-scroll thead { position:sticky; top:0; z-index:1; background:var(--panel) }
+.trace-scroll thead th { font-size:12px }
+.sample-trace th:first-child { position:sticky; left:0; z-index:1; background:var(--panel); box-shadow:1px 0 var(--grid) }
+.sample-trace tbody tr { cursor:pointer }
+.sample-trace tbody tr[data-selected] th { background:#243957 }
+.sample-trace tbody tr[data-marked] th { box-shadow:inset 3px 0 #ffca78, 1px 0 var(--grid) }
+.trace-scroll th:first-child { text-align:left; color:var(--subtle) }
+.trace-scroll th button { font:inherit; padding:3px 5px; min-height:25px; border:0; background:transparent }
+.trace-scroll tbody tr:hover, .inspection .trace-scroll tr[data-selected] { color:#fff; background:#243957 }
+.inspection .trace-scroll td[data-changed], [data-case=pass] b, [data-suite=passed] strong { color:var(--positive) }
+.test-actions { flex-wrap:wrap; gap:12px; margin-top:16px }
+.test-actions div { flex:1 1 200px; overflow-wrap:anywhere }
+.test-actions p { margin:4px 0 0; font-size:13px; color:var(--subtle); line-height:1.5 }
+.test-actions button { background:#dce9ff; color:#122044 }
+.test-actions button:hover:not(:disabled) { background:white }
+.test-panel .trace-scroll tr { cursor:default }
+.test-panel .trace-scroll th:first-child { font:500 13px/1.45 Geist,sans-serif; text-align:left; white-space:normal }
+.test-panel small { display:block; color:var(--subtle); font:12px/1.55 var(--mono) }
+.test-panel b { display:inline-block; font:550 11px var(--mono) }
 .component-unit { display:grid; gap:20px; padding:20px }
 .component-unit p { margin:0; color:var(--muted); font-size:14px; text-align:center }
 .component-input, .flags { display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-end; gap:8px }
@@ -60,10 +95,56 @@
 .pipe-units [data-lit="1"] { background:var(--blue); color:white }
 @container (max-width:470px) {
   .inspection, .component-unit { padding:14px }
-  .inspect-bar label { width:100%; justify-content:flex-start }
-  .inspect-mode { width:100% }
-  .inspect-mode button { flex:1 }
+  .inspect-value label { width:100%; justify-content:flex-start }
+  .inspect-mode button, .capture button { font-size:12px; padding-inline:6px }
+  .inspect-bar { gap:5px; padding-bottom:8px }
+  .assertion label { width:100% }
+  .assertion button { flex:1 }
+  .trace-scroll :is(th,td) { padding-inline:4px }
   .inspect-slider { gap:5px }
   .inspect-slider button { padding-inline:7px }
   .inspect-code { flex-wrap:wrap }
+}
+@container (max-width:338px) {
+  .inspection { padding-inline:10px }
+  .inspect-mode button, .capture button { padding-inline:4px }
+  .inspect-mode, .capture { gap:3px }
+}
+
+/* A wide figure keeps physical controls and the trace visible together.
+   Each side responds to its own width, including touch-size controls. */
+main[data-view=inspect] { max-width:1080px; container-name:embed }
+@container embed (min-width:790px) {
+  [data-view=inspect] article { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.09fr) }
+  [data-view=inspect] .simulation-view, [data-view=inspect] .inspection { min-width:0; container-type:inline-size }
+  [data-view=inspect] .simulation-view { display:flex; flex-direction:column }
+  [data-view=inspect] .simulation-view :is(header,.schematic) { margin-bottom:auto }
+  [data-view=inspect] .simulation-view:has(.schematic) header { margin-bottom:0 }
+  [data-view=inspect] .simulation-view > :last-child { margin-bottom:auto }
+
+  [data-view=inspect] .inspection { padding-inline:15px }
+}
+
+.simulation-view button[data-watch] {
+  font:inherit; padding:0; color:inherit; line-height:inherit; min-height:24px; margin-block:-2px;
+  border:0; background:transparent; text-decoration:underline dotted; text-underline-offset:4px; text-decoration-color:#8396b9
+}
+.simulation-view button[data-watch]:hover { color:#154bde; text-decoration-style:solid }
+.sample-note { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px; color:var(--subtle); font-size:12px; margin-block:4px 10px }
+.sample-note span:last-child { font-family:var(--mono) }
+.count-line { display:flex; align-items:center; justify-content:space-between; color:var(--muted); font-size:14px }
+.count-line strong,.count-line output { color:var(--blue); font:600 18px var(--mono) }
+.count-word { padding:18px 20px 12px; background:var(--tint); border-radius:10px; margin-top:12px; font:520 14px var(--mono) }
+.count-cells { display:grid; grid-template-columns:repeat(4,1fr); gap:min(3cqw,14px); text-align:center; color:var(--muted); margin-bottom:15px }
+.count-cells span { font-size:13px }
+.count-cells b { display:block; padding-block:clamp(6px,2.5cqw,18px); font:570 clamp(22px,6cqw,36px) var(--mono); color:var(--ink); border:1px solid #d2daeb; background:white; border-radius:6px; margin-top:5px }
+.count-cells [data-on="1"] { background:var(--blue); color:white; border-color:var(--blue) }
+@container (max-width:500px) {
+  .test-panel .trace-scroll thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .test-panel .trace-scroll table,.test-panel tbody { display:block }
+  .test-panel tbody tr { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:11px; border-bottom:1px solid var(--grid) }
+  .test-panel tbody tr:last-child { border:0 }
+  .test-panel .trace-scroll tbody :is(th,td) { border:0; padding:0; text-align:left; height:auto; white-space:normal; overflow-wrap:anywhere }
+  .test-panel .trace-scroll tbody th { grid-column:1/-1 }
+  .test-panel .trace-scroll tbody td::before { display:block; content:attr(data-label); color:var(--subtle); font:500 12px Geist,sans-serif }
 }

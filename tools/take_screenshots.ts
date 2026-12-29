@@ -3,23 +3,28 @@
  * Take documentation screenshots for the web simulator.
  *
  * Usage:
- *   cd web && bun run tools/take_screenshots.ts
+ *   cd web && bun run screenshots --main-only
+ *   CIRCT_WORKSPACE_ROOT=/tmp/circt-preview bun run screenshots --main-only
  *
- * Produces PNGs under docs/screenshots/.
+ * The five main screenshots use the built dist/ and its Apple II presets.
+ * Output goes to docs/screenshots/ under the selected workspace root.
  */
 
 import path from 'node:path';
+import type { Browser } from 'playwright';
 import { webRoot, workspaceRoot } from './paths';
 import { readFile, mkdir } from 'node:fs/promises';
 
 import {
   createStaticServer,
-  serverBaseUrl
+  serverBaseUrl,
+  waitForApple2Startup,
+  waitForDefaultBin
 } from '../test/integration/browser_test_harness.ts';
 
 const DOCS_DIR = path.resolve(workspaceRoot, 'docs', 'screenshots');
 
-const MAIN_VIEWPORT  = { width: 1660, height: 970 };
+const MAIN_VIEWPORT  = { width: 1680, height: 1050 };
 const RISCV_VIEWPORT = { width: 1280, height: 800 };
 const DEVICE_SCALE   = 2;
 
@@ -118,59 +123,118 @@ async function shot(page, name) {
   console.log(`  saved ${name}.png`);
 }
 
-async function takeMainScreenshots(browser, baseUrl) {
-  console.log('\n--- Main tab screenshots ---');
-
+async function takeMainScreenshots(browser: Browser, baseUrl: string) {
+  console.log('\n--- Apple II simulator screenshots ---');
   const context = await browser.newContext({
     viewport: MAIN_VIEWPORT,
-    deviceScaleFactor: DEVICE_SCALE
+    deviceScaleFactor: DEVICE_SCALE,
+    reducedMotion: 'reduce'
   });
   const page = await context.newPage();
-  await routeCdnToLocal(page);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
 
-  await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#simStatus', { timeout: 30000 });
+  const open = async (tab: string) => {
+    await page.click('[data-tab="' + tab + '"]');
+    await page.locator('#' + tab + '.active').waitFor();
+  };
+  const showReading = async (selector: string, signal: string) => {
+    // Scroll just the list, leaving space for its sticky table heading.
+    await page.locator(selector).filter({ hasText: signal }).first().evaluate(row => {
+      const options = { block: 'start', container: 'nearest' } as const;
+      (row.previousElementSibling ?? row).scrollIntoView(options);
+    });
+  };
+  const capture = async (name: string) => {
+    await page.mouse.move(1, 1);
+    // Let the newly visible canvas paint with the packaged fonts.
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
+    if (errors.length) throw new Error(errors.join('\n'));
+    await shot(page, name);
+  };
 
-  // Load Apple II runner
-  await page.click('#loadRunnerBtn');
-  await page.waitForFunction(() => {
-    const text = document.querySelector('#runnerStatus')?.textContent || '';
-    return text.includes('Apple II System Runner');
-  }, null, { timeout: 120000 });
-  await page.waitForFunction(() => {
-    const text = document.querySelector('#simStatus')?.textContent || '';
-    return text.includes('Cycle 0');
-  }, null, { timeout: 120000 });
+  try {
+    // The compiler, ROM and RAM image load on startup. Loading a second
+    // time invalidates the active worker, its watch list and the graph.
+    await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+    await waitForApple2Startup(page);
+    if (!await waitForDefaultBin(page, './assets/fixtures/apple2/memory/karateka_mem.bin', 0)) {
+      throw new Error('Build the Apple II assets before capturing documentation.');
+    }
 
-  // Let UI settle
-  await page.waitForTimeout(2000);
+    // Put the instruction, data bus and write strobes on one plot.
+    await open('vcdTab');
+    const remove = page.locator('#watchList button');
+    for (let n = await remove.count(); n > 0; n--) await remove.first().click();
+    for (const name of ['pc_debug', 'opcode_debug', 'cpu__debug_cycle2', 'cpu_addr', 'cpu_we', 'ram_do', 'timing__h0']) {
+      await page.fill('#watchSignal', name);
+      await page.click('#addWatchBtn');
+      await page.locator('#watchList').getByText(name, { exact: true }).waitFor();
+    }
 
-  // 1. I/O tab (default active)
-  await page.click('[data-tab="ioTab"]');
-  await page.waitForTimeout(1000);
-  await shot(page, 'io');
+    // A single 65-cycle batch only samples the final pins. A breakpoint
+    // makes the worker check and record every cycle up to the next fetch.
+    await page.fill('#bpSignal', 'pc_debug');
+    await page.fill('#bpValue', '0xB7EF');
+    await page.click('#addBpBtn');
+    await page.locator('#bpList').getByText(/pc_debug=0xb7ef/i).waitFor();
+    await page.click('#traceStartBtn');
+    await page.locator('#traceStatus').getByText(/Trace enabled/).waitFor();
+    await open('ioTab');
+    await page.click('#runBtn');
+    await page.locator('#eventLog').getByText(/Breakpoint hit at cycle 65: pc_debug=0xb7ef/i).waitFor();
+    await page.locator('#apple2DebugBody').getByText(/^0x0*B7EF$/i).waitFor();
+    await capture('io');
 
-  // 2. VCD + Signals tab
-  await page.click('[data-tab="vcdTab"]');
-  await page.waitForTimeout(1000);
-  await shot(page, 'signals');
+    await open('vcdTab');
+    await page.locator('#waveformStatus').getByText(/Trace enabled .*changes [1-9]\d+/).waitFor();
+    await page.locator('#canvasWrap canvas').waitFor();
+    await capture('signals');
 
-  // 3. Memory tab
-  await page.click('[data-tab="memoryTab"]');
-  await page.waitForTimeout(1000);
-  await shot(page, 'memory');
+    await open('memoryTab');
+    await page.locator('#memoryDumpPre').getByText(/>> 0*B7E0:/i).waitFor();
+    await page.locator('#memoryDisasmPre').getByText(/>> 0*B7EF:\s+AD 62 C0\s+LDA \$C062/i).waitFor();
+    await page.getByRole('button', { name: 'Collapse Memory dumps' }).click();
+    await page.getByRole('button', { name: 'Collapse Direct write' }).click();
+    await page.locator('#memoryTab').evaluate(panel => panel.scrollTo(0, 0));
+    await capture('memory');
 
-  // 4. Components tab
-  await page.click('[data-tab="componentTab"]');
-  await page.waitForTimeout(1000);
-  await shot(page, 'explorer');
+    await open('componentTab');
+    await page.locator('#componentTree .tree button').filter({ hasText: 'cpu' }).first().click();
+    const source = page.locator('#componentCode pre');
+    await source.getByText(/class CPU6502 /).waitFor();
+    // Frame the Ruby declaration, debug ports and measured register values.
+    await source.evaluate(pre => {
+      const line = pre.textContent!.split('\n').findIndex(s => s.includes('class CPU6502 '));
+      const style = getComputedStyle(pre);
+      pre.scrollTop = parseFloat(style.paddingTop) + line * parseFloat(style.lineHeight);
+    });
+    await showReading('#componentSignalBody tbody tr', 'cpu__debug_opcode');
+    await capture('explorer');
 
-  // 5. Schematic tab
-  await page.click('[data-tab="componentGraphTab"]');
-  await page.waitForTimeout(2000); // schematic layout needs extra time
-  await shot(page, 'schematic');
-
-  await context.close();
+    // Center the entire route from the CPU through the pc_debug output.
+    // The next edge keeps that PC and changes the address bus to $B7EF.
+    await open('componentGraphTab');
+    await page.waitForFunction(() => document.querySelector('#componentGraphMeta')?.textContent === 'layout=elk');
+    await page.fill('.schematic-search input', 'pc_debug');
+    await page.click('.schematic-search button');
+    await page.locator('.schematic-probe [data-value]').getByText(/^0xB7EF$/i).waitFor();
+    await page.click('#componentGraphZoomOutBtn');
+    const graph = page.locator('#componentVisual [data-schematic-layer=drawing]');
+    await graph.press('ArrowLeft');
+    await graph.press('ArrowLeft');
+    await page.click('#stepBtn');
+    await page.locator('#cycleCount').getByText('66', { exact: true }).waitFor();
+    await page.locator('#componentLiveSignals .highlight .value').getByText(/^0xB7EF$/i).waitFor();
+    await showReading('#componentLiveSignals .highlight', 'pc_debug');
+    await showReading('#componentConnectionBody tbody tr', 'top.pc_debug');
+    await capture('schematic');
+  } finally {
+    await context.close();
+  }
 }
 
 async function takeRiscvScreenshots(browser, baseUrl) {
@@ -369,15 +433,14 @@ async function navigateToMemoryAndRefresh(page) {
 
 async function main() {
   const { chromium } = await import('playwright');
-  const server = await createStaticServer(webRoot);
+  const skipMain = process.argv.includes('--riscv-only');
+  const skipRiscv = process.argv.includes('--main-only');
+  const server = await createStaticServer(webRoot, { distOnly: skipRiscv });
   const baseUrl = serverBaseUrl(server);
 
   await mkdir(DOCS_DIR, { recursive: true });
 
   console.log(`Server running at ${baseUrl}`);
-
-  const skipMain = process.argv.includes('--riscv-only');
-  const skipRiscv = process.argv.includes('--main-only');
 
   try {
     if (!skipMain) {

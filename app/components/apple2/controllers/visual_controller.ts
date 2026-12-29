@@ -304,24 +304,19 @@ export function createApple2VisualController({
     const watchSignals = Array.isArray(ioConfig.watchSignals) && ioConfig.watchSignals.length > 0
       ? ioConfig.watchSignals
       : ['pc_debug', 'opcode_debug', 'a_debug', 'x_debug', 'y_debug', 's_debug', 'p_debug', 'speaker'];
-    const addrSpace = Number.parseInt(ioConfig.memory?.addressSpace, 10);
-    const wideAddressSpace = Number.isFinite(addrSpace) && addrSpace > 0xFFFF;
+    // Some standalone cores expose register ports in place of a board's
+    // debug aliases. In that case inspect the model's actual output names.
+    const names = watchSignals.some((name: string) => runtime.sim.has_signal(name))
+      ? watchSignals : runtime.sim.output_names?.() || [];
     const rows = [];
-    for (const name of watchSignals.slice(0, 12)) {
+    for (const name of names.slice(0, 12)) {
       if (!runtime.sim.has_signal(name)) {
         continue;
       }
       const value = Number(runtime.sim.peek(name)) >>> 0;
-      const lowerName = String(name || '').toLowerCase();
-      const isAddressLike = lowerName.includes('pc') || lowerName.includes('addr');
-      let width = 2;
-      if ((isAddressLike && wideAddressSpace) || value > 0xFFFF) {
-        width = 8;
-      } else if (isAddressLike || value > 0xFF) {
-        width = 4;
-      }
-      const masked = width === 8 ? value : (width === 4 ? (value & 0xFFFF) : (value & 0xFF));
-      const rendered = `0x${masked.toString(16).toUpperCase().padStart(width, '0')}`;
+      const bits = runtime.irMeta?.widths?.get(name);
+      const width = bits ? Math.max(2, Math.ceil(bits / 4)) : (value > 0xffff ? 8 : value > 255 ? 4 : 2);
+      const rendered = `0x${value.toString(16).toUpperCase().padStart(width, '0')}`;
       rows.push([name, rendered]);
     }
     if (rows.length === 0) {

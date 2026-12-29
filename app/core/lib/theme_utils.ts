@@ -11,24 +11,24 @@ export function waveformFontFamily(theme: unknown) {
 export function waveformPalette(theme: unknown): WaveformPalette {
   if (normalizeTheme(theme) === 'shenzhen') {
     return {
-      bg: [8, 20, 18],
-      axis: [66, 102, 85],
-      grid: [46, 76, 62],
-      label: [166, 198, 182],
-      trace: [96, 234, 164],
-      value: [244, 191, 102],
-      time: [140, 164, 151],
-      hint: [166, 198, 182]
+      bg: [12, 16, 25],
+      axis: [68, 81, 105],
+      grid: [48, 58, 77],
+      label: [207, 217, 235],
+      trace: [103, 221, 195],
+      value: [244, 188, 103],
+      time: [162, 176, 196],
+      hint: [162, 176, 196]
     };
   }
   return {
-    bg: [10, 21, 34],
-    axis: [38, 74, 108],
-    grid: [26, 56, 86],
-    label: [152, 183, 217],
-    trace: [61, 215, 194],
-    value: [255, 188, 90],
-    time: [153, 174, 200],
-    hint: [170, 189, 212]
+    bg: [248, 250, 254],
+    axis: [153, 168, 188],
+    grid: [214, 220, 230],
+    label: [17, 22, 36],
+    trace: [23, 72, 217],
+    value: [149, 79, 6],
+    time: [81, 94, 112],
+    hint: [81, 94, 112]
   };
 }

@@ -62,7 +62,7 @@ header { padding: 14px 20px 14px 24px; gap: 8px; border-bottom: 1px solid var(--
 .options { gap: 8px }
 .options button { font-size: 13px; color: var(--muted); border-color: var(--line) }
 .options button:hover { color: var(--ink) }
-.controls { justify-content: flex-start; gap: 8px; border-top: 1px solid var(--line); padding: 16px 22px }
+.controls { display:flex; align-items:center; justify-content: flex-start; gap: 8px; border-top: 1px solid var(--line); padding: 16px 22px }
 .controls button, .dialog-footer button { min-height: 38px; padding-inline: 16px }
 .controls button:not(.primary) { border-color: var(--line) }
 .controls button:last-child { margin-left: auto }
@@ -241,7 +241,7 @@ td.answer:not(.answer + .answer) { border-left: 1px solid var(--line) }
 .game-info { margin-top: 14px; font-size: 13px }
 
 dialog {
-  width: min(92%, 490px); max-width: 100%; max-height: 94dvh; margin: auto;
+  width: min(92%, 490px); max-width: 100%; max-height: min(94dvh,var(--dialog-room,94dvh)); margin: auto;
   border: 1px solid var(--line); border-radius: 13px; background: white; padding: 18px; color: var(--ink)
 }
 dialog::backdrop { background: #09102d77 }

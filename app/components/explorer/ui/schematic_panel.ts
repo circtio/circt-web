@@ -15,6 +15,7 @@ interface LiveSignalRow {
   name: string;
   value: string;
   matchesHighlight: boolean;
+  netId: string;
 }
 
 interface ConnectionRow {
@@ -40,52 +41,40 @@ class RhdlComponentLiveSignals extends LitElement {
   static styles = css`
     :host {
       display: block;
-      border: 1px solid #253f59;
+      background: var(--bg-0);
+      border: 1px solid var(--line);
       border-radius: 8px;
-      background: #081523;
       max-height: 28vh;
       overflow: auto;
-      padding: 8px;
+      color: var(--text);
+      font: 12px/1.5 var(--mono, monospace);
     }
-    .empty {
-      padding: 8px;
-      opacity: 0.85;
-      font-family: 'IBM Plex Mono', 'Share Tech Mono', monospace;
-      font-size: 12px;
-    }
+    .empty { padding: 8px; color: var(--muted); }
     .row {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       gap: 8px;
       align-items: center;
-      padding: 6px 8px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      font-family: 'IBM Plex Mono', 'Share Tech Mono', monospace;
-      font-size: 12px;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--line);
     }
-    .row.highlight {
-      background: rgba(255, 220, 120, 0.18);
-    }
+    .row.highlight { background: var(--bg-2); box-shadow: inset 3px 0 var(--accent); }
     .name {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .value {
-      white-space: nowrap;
-      opacity: 0.95;
+    button {
+      background: none;
+      border: 0;
+      padding: 0;
+      font: inherit;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
     }
-    :host-context(body.theme-shenzhen) {
-      border-color: #335145;
-      background: #0d1a1a;
-    }
-    :host-context(body.theme-shenzhen) .value {
-      color: #9df2c0;
-    }
-    :host-context(body.theme-shenzhen) .row.highlight {
-      border-color: #87edb4;
-      background: rgba(40, 78, 62, 0.62);
-    }
+    button:hover, button:focus-visible { color: var(--accent); text-decoration: underline; }
+    .value { white-space: nowrap; color: var(--accent); }
   `;
 
   constructor() {
@@ -105,6 +94,7 @@ class RhdlComponentLiveSignals extends LitElement {
     this.rows = signals.map((signal): LiveSignalRow => {
       const signalRecord = asRecord(signal) || {};
       return {
+        netId: String(signalRecord.netId || ''),
         name: String(signalRecord.fullName || signalRecord.name || ''),
         value:
           signalRecord.value == null
@@ -125,7 +115,10 @@ class RhdlComponentLiveSignals extends LitElement {
     return html`
       ${this.rows.map((row: LiveSignalRow) => html`
         <div class=${`row${row.matchesHighlight ? ' highlight' : ''}`}>
-          <span class="name">${row.name}</span>
+          ${row.netId ? html`<button class="name" type="button" title=${'Locate ' + row.name}
+            @click=${() => this.dispatchEvent(new CustomEvent('schematic-probe', {
+              detail: row.netId, bubbles: true, composed: true
+            }))}>${row.name}</button>` : html`<span class="name" title=${row.name}>${row.name}</span>`}
           <span class="value">${row.value}</span>
         </div>
       `)}
@@ -155,58 +148,35 @@ class RhdlComponentConnections extends LitElement {
   };
 
   static styles = css`
-    :host { display: block; }
+    :host {
+      display: block;
+      color: var(--text);
+      background: var(--bg-0);
+      font: 12px/1.5 var(--mono, monospace);
+    }
     table {
       width: 100%;
-      border-collapse: collapse;
+      min-width: 620px;
+      border-spacing: 0;
       table-layout: fixed;
-      font-family: 'IBM Plex Mono', 'Share Tech Mono', monospace;
-      font-size: 12px;
     }
     th, td {
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 6px 8px;
+      border-bottom: 1px solid var(--line);
+      padding: 6px 10px;
       text-align: left;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    th { opacity: 0.85; }
-    th:nth-child(1),
-    td:nth-child(1) {
-      width: 5.6rem;
-      white-space: nowrap;
+    th {
+      position: sticky;
+      top: 0;
+      color: var(--muted);
+      background: var(--bg-2);
+      font-weight: 500;
     }
-    th:nth-child(2),
-    td:nth-child(2),
-    th:nth-child(3),
-    td:nth-child(3) {
-      width: 34%;
-      font-variant-numeric: tabular-nums;
-    }
-    th:nth-child(4),
-    td:nth-child(4) {
-      width: 26%;
-      font-variant-numeric: tabular-nums;
-    }
-    .empty {
-      padding: 8px;
-      opacity: 0.85;
-      font-family: 'IBM Plex Mono', 'Share Tech Mono', monospace;
-      font-size: 12px;
-    }
-    :host-context(body.theme-shenzhen) table {
-      background: #10201d;
-    }
-    :host-context(body.theme-shenzhen) th,
-    :host-context(body.theme-shenzhen) td {
-      border-color: #35564a;
-    }
-    :host-context(body.theme-shenzhen) th {
-      color: #94ad9f;
-      background: #142724;
-      text-transform: uppercase;
-    }
+    th:first-child { width: 5.6rem; }
+    .empty { padding: 8px; color: var(--muted); }
   `;
 
   constructor() {

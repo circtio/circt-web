@@ -1,3 +1,4 @@
+import { probe } from './probe';
 import { html, type TemplateResult } from 'lit-html';
 import { paintGameBoyLcd } from '../app/components/gameboy/lib/lcd';
 import { buttonForKey, buttonForName } from '../app/components/gameboy/lib/controls';
@@ -68,7 +69,7 @@ export class Handheld {
   }
 
   view(sample: Sample, cutaway = false) {
-    if (this.preset) return gameBoyLab(sample, this.send, this.preset);
+    if (this.preset) return gameBoyLab(sample, this.send, this.preset, this.inspect);
     return html`<div class="game">
       <div class="scenes choices" role="group" aria-label="Load a checkpoint">
         ${scenes.map(([name, label]) => html`
@@ -86,7 +87,7 @@ export class Handheld {
           <div class="ab">${this.button('b', 'B')}${this.button('a', 'A')}</div>
         </div>
       </div>
-      ${cutaway ? null : html`<div class="game-info"><span>PC <b data-pin="pc"></b></span><span>Frame <b data-pin="frame"></b></span></div>`}
+      ${cutaway ? null : html`<div class="game-info"><span>PC ${probe('debug_pc', html`<b data-pin="pc"></b>`, this.inspect)}</span><span>Frame <b data-pin="frame"></b></span></div>`}
       ${this.inspect ? dotControls(this.send) : null}
     </div>`;
   }

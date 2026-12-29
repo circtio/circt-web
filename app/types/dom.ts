@@ -16,7 +16,11 @@ export type FileDomElement = (HTMLElement & {
 
 export interface ShellDomRefs {
   appShell: DomElement;
-  viewer: Element | null;
+  viewer: DomElement;
+  closeSettingsBtn: DomElement;
+  settingsBackdrop: DomElement;
+  traceSettingsBtn: DomElement;
+  viewWaveformsBtn: DomElement;
   controlsPanel: DomElement;
   sidebarToggleBtn: DomElement;
   terminalToggleBtn: DomElement;
@@ -66,6 +70,9 @@ export interface SimDomRefs {
   clockSignal: ValueDomElement;
   simStatus: DomElement;
   traceStatus: DomElement;
+  executionState: DomElement;
+  cycleCount: DomElement;
+  waveformStatus: DomElement;
   traceStartBtn: DomElement;
   traceStopBtn: DomElement;
   traceClearBtn: DomElement;
@@ -74,6 +81,9 @@ export interface SimDomRefs {
 }
 
 export interface WatchDomRefs {
+  signalOptions: DomElement;
+  watchError: DomElement;
+  breakpointError: DomElement;
   watchSignal: ValueDomElement;
   addWatchBtn: DomElement;
   watchList: DomElement;

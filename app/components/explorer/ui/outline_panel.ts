@@ -1,4 +1,5 @@
 import { LitElement, html, css } from 'lit';
+import { signalTableStyle } from '../../../core/lib/signal_table_style';
 import {
   asRecord,
   type ComponentNode,
@@ -71,14 +72,9 @@ class RhdlComponentTree extends LitElement {
   static styles = css`
     :host {
       display: block;
-      margin: 0;
-      border: 1px solid #253f59;
-      border-radius: 8px;
-      background: #081523;
-      min-height: 420px;
-      max-height: 70vh;
+      height: clamp(315px, 52dvh, 680px);
       overflow: auto;
-      padding: 6px;
+      container-type: inline-size;
     }
     .search {
       display: grid;
@@ -89,24 +85,24 @@ class RhdlComponentTree extends LitElement {
       top: 0;
       z-index: 1;
       padding-bottom: 6px;
-      background: linear-gradient(180deg, rgba(8, 21, 35, 0.98), rgba(8, 21, 35, 0.86));
+      background: var(--bg-1);
     }
     .search input {
       min-width: 0;
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      border: 1px solid var(--border);
       border-radius: 6px;
-      background: rgba(0, 0, 0, 0.28);
+      background: var(--bg-0);
       color: inherit;
-      font-family: 'IBM Plex Mono', 'Share Tech Mono', monospace;
+      font-family: var(--mono, monospace);
       font-size: 12px;
       padding: 6px 8px;
     }
     .search button {
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border: 1px solid var(--border);
       border-radius: 6px;
-      background: rgba(0, 0, 0, 0.22);
+      background: var(--bg-2);
       color: inherit;
-      font-family: 'IBM Plex Mono', 'Share Tech Mono', monospace;
+      font-family: var(--mono, monospace);
       font-size: 12px;
       padding: 6px 10px;
       cursor: pointer;
@@ -114,7 +110,7 @@ class RhdlComponentTree extends LitElement {
     .empty {
       padding: 8px;
       opacity: 0.85;
-      font-family: 'IBM Plex Mono', 'Share Tech Mono', monospace;
+      font-family: var(--mono, monospace);
       font-size: 12px;
     }
     .tree {
@@ -123,62 +119,37 @@ class RhdlComponentTree extends LitElement {
     }
     button {
       appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid var(--line);
+      background: var(--bg-0);
       color: inherit;
       border-radius: 8px;
       min-height: 30px;
       display: grid;
-      grid-template-columns: 1fr auto auto;
+      grid-template-columns: minmax(0, 1fr) auto auto;
       gap: 8px;
       align-items: center;
       width: 100%;
       cursor: pointer;
       text-align: left;
       font-size: 12px;
-      font-family: 'IBM Plex Mono', 'Share Tech Mono', monospace;
+      font-family: var(--mono, monospace);
     }
+    button:hover, .search button:hover { background: var(--hover); }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
     button.active {
-      border-color: rgba(255, 255, 255, 0.45);
-      background: rgba(255, 255, 255, 0.09);
+      border-color: var(--accent);
+      background: var(--accent-bg);
     }
     .kind,
     .count {
-      opacity: 0.8;
+      color: var(--muted);
       white-space: nowrap;
     }
-    .name {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    :host-context(body.theme-shenzhen) {
-      border-color: #335145;
-      background: #0d1a1a;
-    }
-    :host-context(body.theme-shenzhen) .search {
-      background: linear-gradient(180deg, rgba(13, 26, 26, 0.98), rgba(13, 26, 26, 0.86));
-    }
-    :host-context(body.theme-shenzhen) .search input,
-    :host-context(body.theme-shenzhen) .search button {
-      border-color: #35564a;
-      background: #142523;
-      color: #dce7dd;
-    }
-    :host-context(body.theme-shenzhen) button {
-      color: #cad9d0;
-    }
-    :host-context(body.theme-shenzhen) button:hover {
-      border-color: #5eaa84;
-      background: #1a342c;
-    }
-    :host-context(body.theme-shenzhen) button.active {
-      border-color: #87edb4;
-      background: #27523f;
-      color: #f1fff7;
-    }
-    :host-context(body.theme-shenzhen) .kind {
-      color: #98afa2;
+    .name { overflow-wrap: anywhere; }
+    @container (max-width: 485px) {
+      .tree button { grid-template-columns: minmax(0, 1fr) auto; gap: 3px; padding-block: 6px; }
+      .name { grid-column: 1 / -1; }
+      .kind, .count { font-size: 11px; }
     }
   `;
 
@@ -244,7 +215,8 @@ class RhdlComponentTree extends LitElement {
                 <button
                   type="button"
                   class=${row.isActive ? 'active' : ''}
-                  style=${`padding-left:${8 + (row.depth * 16)}px`}
+                  style=${`padding-left:min(30%, ${8 + (row.depth * 14)}px)`}
+                  aria-pressed=${row.isActive}
                   @click=${() => this.selectNode(row.nodeId)}
                 >
                   <span class="name">${row.name}</span>
@@ -260,6 +232,7 @@ class RhdlComponentTree extends LitElement {
       <div class="search">
         <input
           type="text"
+          aria-label="Search components and signals"
           placeholder="Search components/signals"
           .value=${this.filterText}
           @input=${(event: Event) => this.onFilterInput(event)}
@@ -285,6 +258,7 @@ class RhdlComponentCodeViewer extends LitElement {
   static styles = css`
     :host {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr);
       gap: 8px;
       min-height: 0;
@@ -298,63 +272,43 @@ class RhdlComponentCodeViewer extends LitElement {
     }
     .title {
       margin: 0;
-      font-size: 0.9rem;
-      color: #3dd7c2;
-      text-transform: uppercase;
-      letter-spacing: 0.02em;
-      font-weight: 700;
+      font: 580 13px/1.5 var(--ui, sans-serif);
+      color: var(--muted);
     }
     .btn {
-      border: 1px solid #2a4f72;
+      border: 1px solid var(--border);
       border-radius: 6px;
-      background: #132846;
-      color: #bed4ee;
+      background: var(--bg-2);
+      color: var(--text);
       font-size: 0.75rem;
       padding: 0.28rem 0.6rem;
       cursor: pointer;
-      font-family: 'IBM Plex Mono', 'Share Tech Mono', monospace;
+      font-family: var(--mono, monospace);
     }
+    .btn:hover { background: var(--hover); }
+    .btn:focus-visible { outline: 2px solid var(--focus); }
     .btn.active {
-      background: #1f6b60;
-      border-color: #2d9888;
-      color: #e9fffa;
+      background: var(--accent-bg);
+      border-color: var(--accent);
+      color: var(--accent);
     }
+    pre:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
     pre {
+      box-sizing: border-box;
       margin: 0;
       min-height: 0;
       height: 100%;
       max-height: none;
       overflow: auto;
-      border: 1px solid #2a4a67;
+      border: 1px solid var(--line);
       border-radius: 8px;
       padding: 10px;
-      font-family: 'IBM Plex Mono', 'Share Tech Mono', monospace;
+      font-family: var(--mono, monospace);
       font-size: 0.75rem;
-      line-height: 1.35;
-      background: #081524;
-      color: #d6e6f9;
+      line-height: 1.55;
+      background: var(--bg-0);
+      color: var(--text);
       white-space: pre;
-    }
-    :host-context(body.theme-shenzhen) .title {
-      color: #8ef2b8;
-      font-family: var(--mono, 'Share Tech Mono', monospace);
-      letter-spacing: 0.05em;
-    }
-    :host-context(body.theme-shenzhen) .btn {
-      background: linear-gradient(180deg, #1a2f29 0%, #12201d 100%);
-      border-color: #3e6656;
-      color: #c8d8cf;
-    }
-    :host-context(body.theme-shenzhen) .btn.active {
-      background: linear-gradient(180deg, #355e45 0%, #244337 100%);
-      border-color: #83e9b2;
-      color: #f0fff7;
-    }
-    :host-context(body.theme-shenzhen) pre {
-      border-color: #335145;
-      background: #0d1a1a;
-      font-family: var(--mono, 'Share Tech Mono', monospace);
-      font-variant-numeric: tabular-nums;
     }
   `;
 
@@ -402,15 +356,17 @@ class RhdlComponentCodeViewer extends LitElement {
         <button
           type="button"
           class=${`btn${view === 'rhdl' ? ' active' : ''}`}
+          aria-pressed=${view === 'rhdl'}
           @click=${() => this.setView('rhdl', true)}
-        >RHDL</button>
+        >Ruby</button>
         <button
           type="button"
           class=${`btn${view === 'verilog' ? ' active' : ''}`}
+          aria-pressed=${view === 'verilog'}
           @click=${() => this.setView('verilog', true)}
         >Verilog</button>
       </div>
-      <pre>${text}</pre>
+      <pre role="region" tabindex="0" aria-label=${view === 'verilog' ? 'Verilog source' : 'Ruby source'}>${text}</pre>
     `;
   }
 }
@@ -424,48 +380,7 @@ class RhdlComponentSignalTable extends LitElement {
     hiddenSignalCount: { state: true }
   };
 
-  static styles = css`
-    :host { display: block; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-      font-family: 'IBM Plex Mono', 'Share Tech Mono', monospace;
-      font-size: 12px;
-    }
-    th, td {
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 6px 8px;
-      text-align: left;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    th { opacity: 0.85; }
-    th:nth-child(1),
-    td:nth-child(1) {
-      width: 48%;
-    }
-    th:nth-child(2),
-    td:nth-child(2) {
-      width: 4.5rem;
-      font-variant-numeric: tabular-nums;
-    }
-    th:nth-child(3),
-    td:nth-child(3) {
-      width: 38%;
-      font-variant-numeric: tabular-nums;
-    }
-    :host-context(body.theme-shenzhen) th,
-    :host-context(body.theme-shenzhen) td {
-      border-color: #35564a;
-    }
-    :host-context(body.theme-shenzhen) th {
-      color: #94ad9f;
-      background: #142724;
-      text-transform: uppercase;
-    }
-  `;
+  static styles = signalTableStyle;
 
   constructor() {
     super();

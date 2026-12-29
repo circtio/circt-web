@@ -1,0 +1,114 @@
+.schematic {
+  border-bottom:1px solid var(--line); padding:10px 14px 12px; background:#f9fbff;
+  font-variant-numeric:tabular-nums; color:var(--muted); min-width:0;
+}
+.schematic-tools,.net-info { display:flex; align-items:center; gap:9px; min-width:0 }
+.schematic-tools { min-height:32px; margin-bottom:7px }
+.schematic:not(:has(.net-drawing)) .schematic-tools { margin-bottom:0 }
+.schematic-tools span { font:500 12px var(--mono); flex:1 }
+.schematic-toggle { font-size:14px; font-weight:615; gap:6px; color:var(--ink); padding:7px 3px }
+.schematic-toggle[aria-expanded=false] svg { transform:rotate(-90deg) }
+.schematic[data-history] .schematic-tools span { color:#794204 }
+.edit-probes { background:white; padding:7px 9px; border:1px solid #d2dced; font-size:13px; margin-left:auto; flex-shrink:0 }
+.edit-probes b { color:var(--blue); font:600 12px var(--mono) }
+.net-drawing {
+  --pin-active:#006c54; --pin-high:#245bcb;
+  max-width:540px; position:relative; margin-inline:auto; border-radius:6px;
+  background:radial-gradient(#d8e0ed 1px,transparent 1.1px) 50% 50%/12px 12px;
+}
+.net-drawing svg { display:block; font-family:var(--mono) }
+.net-drawing [data-signal] { cursor:pointer }
+.net-drawing [data-signal]:hover .wire { stroke-width:4px }
+.net-actions { display:grid; position:absolute; inset:0; grid-auto-rows:1fr; pointer-events:none }
+.net-action { padding:0; border:none; border-radius:4px; pointer-events:none }
+.net-action:focus-visible { outline:2px solid #1953da; outline-offset:-1px; background:#1853da0b }
+.net-info { font:500 12px var(--mono); margin:9px 3px 0; flex-wrap:wrap; gap:7px }
+.net-info span { height:8px; width:8px; background:#f8faff; box-shadow:0 0 0 2px #007257; border-radius:50%; margin-inline:2px }
+.net-info strong { color:#006c54; font-weight:600 }
+.net-info small { font-size:inherit; overflow-wrap:anywhere }
+.net-info output { margin-left:auto; color:#006c54; font-weight:620 }
+[data-view=inspect] .diagram [data-signal] { cursor:pointer }
+[data-view=inspect] .diagram [data-signal]:hover .wire { stroke:#0050e5 }
+[data-view=inspect] .diagram [data-signal]:hover .bridge { stroke-width:15 }
+.probe-dialog { padding:0; width:min(460px,94%); color:var(--ink); max-height:min(560px,92dvh,var(--dialog-room,92dvh)) }
+.probe-dialog[open] { display:flex; flex-direction:column }
+.probe-dialog .dialog-title { padding:12px 16px 0; margin:0 }
+.probe-dialog p { font-size:13px; color:var(--muted); margin:4px 16px 10px; max-width:42ch }
+.probe-filter { margin:0 14px 10px; padding:7px 10px; border:1px solid #a4afc5; border-radius:6px; color:var(--ink); font:450 16px Geist,sans-serif }
+.probe-filter::placeholder { color:var(--muted) }
+.probe-options {
+  min-height:0; overflow:auto; overscroll-behavior:contain; padding:7px;
+  border-block:1px solid var(--line)
+}
+.probe-options label { display:flex; gap:12px; align-items:center; padding:9px; border-radius:6px; cursor:pointer }
+.probe-options label:hover { background:var(--tint) }
+.probe-options input { width:17px; height:17px; cursor:pointer; accent-color:var(--blue); flex-shrink:0 }
+.probe-options label:has(:disabled) { color:var(--muted); cursor:default }
+.probe-options label:has(:checked) { color:#113ec0 }
+.probe-options label span { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; flex:1; gap:2px 8px }
+.probe-options code { font:525 13px var(--mono) }
+.probe-options small { color:var(--muted); font:470 13px Geist,sans-serif }
+.probe-dialog .dialog-footer { padding:12px; gap:5px }
+.probe-dialog .dialog-footer button { padding-inline:11px }
+.probe-dialog .dialog-footer button:first-child { margin-right:auto }
+@container (max-width:470px) {
+  .schematic { padding:9px 9px 11px }
+  .schematic-tools { gap:4px }
+  .schematic-toggle { font-size:13px }
+  .schematic-tools span { font-size:11px }
+  .edit-probes { padding-inline:6px; gap:5px; font-size:12px }
+  .net-info { font-size:11px }
+}
+@container embed (max-width:789px) {
+  [data-view=inspect] .simulation-view:has(.schematic) { display:flex; flex-direction:column }
+  [data-view=inspect] .schematic { border-top:1px solid var(--line); border-bottom:0 }
+  [data-view=inspect] .simulation-view > .controls { padding:10px 14px }
+  [data-view=inspect] .simulation-view > .controls button { flex:1 1 0; padding-inline:6px; min-width:0 }
+}
+@container embed (max-width:340px) {
+  [data-view=inspect] .simulation-view > .controls button { font-size:12px; gap:4px }
+  [data-view=inspect] .simulation-view > .controls svg { width:14px; height:14px }
+}
+
+/* The primary time cursor is shared by the waveform and pin symbols. */
+.signal-watch { display:none }
+@container embed (min-width:790px) {
+  [data-view=inspect] .inspection { display:flex; flex-direction:column }
+  .instrument.waves { margin-top:0; width:100% }
+  .schematic-tools { margin-bottom:15px }
+  .signal-watch { display:block; flex:1 0 0; position:relative; container-type:size; container-name:watch }
+  .signal-window { position:absolute; inset:0; display:none; flex-direction:column; min-height:0 }
+  .signal-header { display:flex; justify-content:space-between; align-items:center; padding:18px 0 9px; font-size:13px }
+  .signal-header span { color:var(--subtle); font:500 12px var(--mono) }
+  .signal-table { overflow:auto; min-height:0; border:1px solid var(--grid); border-radius:6px }
+  .inspection .signal-table :is(td,th) { color:var(--subtle) }
+  .signal-table table { width:100%; font:500 12px var(--mono); white-space:nowrap }
+  .signal-table :is(td,th) { height:32px; text-align:right; padding:1px 12px; border-color:var(--grid) }
+  .signal-table thead { position:sticky; z-index:1; top:0; background:var(--panel); color:var(--subtle) }
+  .signal-table th:first-child { text-align:left }
+  .signal-table thead th { font:500 12px Geist,sans-serif }
+  .signal-table tbody tr { cursor:pointer }
+  .inspection .signal-table tbody th { font:500 12px var(--mono); color:inherit }
+  .signal-table tbody tr:is(:hover,[data-selected]) { background:#233657 }
+  .inspection .signal-table button[aria-pressed] { padding:4px 0; min-height:28px; border:0; background:none; color:inherit; font:inherit }
+  .inspection .signal-table button[aria-pressed=true],.inspection .signal-table [data-changed] td:last-child { color:var(--positive) }
+  .signal-table td:nth-child(2) { color:var(--subtle) }
+}
+@container watch (min-height:132px) {
+  .signal-window { display:flex }
+}
+
+/* The clock controls stay in view above the selected pin and trace. */
+[data-view=inspect] header:has(.controls) { padding:10px 14px 10px 19px; min-height:63px }
+[data-view=inspect] header .controls { border:0; padding:0; margin-left:auto; gap:6px }
+[data-view=inspect] header .controls button { min-width:0; padding:6px 10px; gap:5px; min-height:35px; font-size:13px }
+[data-view=inspect] header .controls .primary { min-width:75px }
+[data-view=inspect] header .controls svg { width:15px; height:15px }
+[data-view=inspect] header:has(.controls) .share { padding:7px; min-height:35px }
+[data-view=inspect] header:has(.controls) .share span { display:none }
+@container (max-width:464px) {
+  [data-view=inspect] header:has(.controls) { padding-inline:13px 10px; gap:6px }
+  [data-view=inspect] header .controls button { padding-inline:8px }
+  [data-view=inspect] header .controls .primary { min-width:57px }
+  [data-view=inspect] header .controls svg { display:none }
+}

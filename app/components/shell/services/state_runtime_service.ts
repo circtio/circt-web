@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { COMPACT_WORKSPACE } from '../config/constants';
 import { invalidateWaveforms } from '../../watch/lib/waveform_updates';
 
 function requireFn(name: unknown, fn: unknown) {
@@ -74,6 +75,7 @@ export function createShellStateRuntimeService({
     for (const btn of dom.tabButtons) {
       const selected = btn.dataset.tab === tabId;
       btn.classList.toggle('active', selected);
+      btn.tabIndex = selected ? 0 : -1;
       btn.setAttribute('aria-selected', selected ? 'true' : 'false');
     }
     for (const panel of dom.tabPanels) {
@@ -83,6 +85,9 @@ export function createShellStateRuntimeService({
       refreshAllDashboardRowSizing();
     });
 
+    if (tabId === 'vcdTab' && dom.waveformStatus && dom.traceStatus) {
+      dom.waveformStatus.textContent = dom.traceStatus.textContent;
+    }
     if (tabId === 'vcdTab' || tabId === 'editorTab') {
       requestAnimationFrameImpl(() => {
         windowRef.dispatchEvent(new eventCtor('resize'));
@@ -99,14 +104,19 @@ export function createShellStateRuntimeService({
     if (dom.appShell) {
       dom.appShell.classList.toggle('controls-collapsed', state.sidebarCollapsed);
     }
+    const compact = !!windowRef?.matchMedia?.(COMPACT_WORKSPACE).matches;
+    // The settings drawer covers the tools, while the main landmark and
+    // simulation controls remain available to assistive technology.
+    for (const tool of dom.viewer?.children || []) tool.inert = compact && !state.sidebarCollapsed;
     if (dom.sidebarToggleBtn) {
       dom.sidebarToggleBtn.setAttribute('aria-expanded', state.sidebarCollapsed ? 'false' : 'true');
-      dom.sidebarToggleBtn.setAttribute('aria-label', state.sidebarCollapsed ? 'Show Config' : 'Hide Config');
-      dom.sidebarToggleBtn.setAttribute('title', state.sidebarCollapsed ? 'Show Config' : 'Hide Config');
+      dom.sidebarToggleBtn.setAttribute('aria-label', state.sidebarCollapsed ? 'Show settings' : 'Hide settings');
+      dom.sidebarToggleBtn.setAttribute('title', state.sidebarCollapsed ? 'Show settings' : 'Hide settings');
       dom.sidebarToggleBtn.classList.toggle('is-active', !state.sidebarCollapsed);
     }
     try {
-      localStorageRef.setItem(SIDEBAR_COLLAPSED_KEY, state.sidebarCollapsed ? '1' : '0');
+      // Opening the small-screen drawer must not overwrite the desktop preference.
+      if (!compact) localStorageRef.setItem(SIDEBAR_COLLAPSED_KEY, state.sidebarCollapsed ? '1' : '0');
     } catch (_err: unknown) {
       // Ignore storage failures (private mode, policy, etc).
     }

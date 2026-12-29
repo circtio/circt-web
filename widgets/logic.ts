@@ -129,7 +129,7 @@ export function logicView({ isAdder, compact, pins, rows, gate, table, setInputs
   const selected = isAdder && !table ? scene.gates.find(g => g.output === probe) : undefined;
   const equation = (kind: GateKind, inputs: readonly string[], output: string) =>
     inputs.map(name => pins[name]).join(' ' + kind.toUpperCase() + ' ') + ' = ' + pins[output];
-  const drawing = html`<div class="diagram">
+  const drawing = html`<div class="diagram" role="region" aria-label="Schematic">
     ${unsafeHTML(renderCircuit(scene, pins, { probe: selected?.output }))}
     ${isAdder && compact ? html`
       ${input('a',32,53)}${input('b',32,152)}${input('cin',32,267)}

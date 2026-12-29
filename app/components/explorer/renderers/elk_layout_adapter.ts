@@ -77,7 +77,8 @@ export function buildElkGraph(renderList: RenderList): ElkGraph {
   }
 
   for (const sym of renderList.symbols) {
-    const ports: ElkPort[] = (pinsBySymbol.get(sym.id) || []).map((pin) => ({
+    const pins = pinsBySymbol.get(sym.id) || [];
+    const ports: ElkPort[] = pins.map((pin) => ({
       id: pin.id,
       width: Math.max(8, pin.width || 12),
       height: Math.max(6, pin.height || 8),
@@ -87,10 +88,16 @@ export function buildElkGraph(renderList: RenderList): ElkGraph {
       }
     }));
 
+    // Allow space for names on both sides of a module. ELK owns port
+    // ordering, including when it reverses adjacent rows to avoid crossings.
+    const chip = sym.type === 'component' || sym.type === 'focus';
+    const rows = (side: string) => pins.filter(pin => pin.side === side && pin.label).length;
+    const count = chip ? Math.max(rows('left'), rows('right')) : 0;
+    const textWidth = Math.min(230, (sym.label || '').split('\n')[0].length * 8 + 24);
     children.push({
       id: sym.id,
-      width: Math.max(92, sym.width || 150),
-      height: Math.max(36, sym.height || 64),
+      width: Math.max(92, sym.width || 150, textWidth, count ? 296 : 0),
+      height: Math.max(36, sym.height || 64, count * 22 + 12),
       ports,
       layoutOptions: {
         'elk.portConstraints': 'FIXED_SIDE'
@@ -192,6 +199,8 @@ export function applyElkResult(renderList: RenderList, elkResult: ElkResult): vo
 
     const w = readNumber(node.width, readNumber(sym.width, 150));
     const h = readNumber(node.height, readNumber(sym.height, 64));
+    sym.width = w;
+    sym.height = h;
     sym.x = readNumber(node.x, 0) + w * 0.5;
     sym.y = readNumber(node.y, 0) + h * 0.5;
 

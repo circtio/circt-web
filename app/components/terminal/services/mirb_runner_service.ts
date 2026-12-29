@@ -454,7 +454,8 @@ function createWorkerClient({
   }
 
   return {
-    run
+    run,
+    dispose: resetWorker
   };
 }
 
@@ -500,25 +501,37 @@ export function createMirbCommandRunner({
   scriptUrl = DEFAULT_MIRB_JS_PATH,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   stdinBufferBytes = DEFAULT_STDIN_BUFFER_BYTES,
-  workerScriptUrl = DEFAULT_MIRB_WORKER_SCRIPT_PATH
+  workerScriptUrl = DEFAULT_MIRB_WORKER_SCRIPT_PATH,
+  isolated = false
 }: unknown = {}) {
   const absoluteScriptUrl = resolveScriptUrl(scriptUrl, { documentRef, globalRef });
   const absoluteWorkerScriptUrl = resolveScriptUrl(workerScriptUrl, { documentRef, globalRef });
-  const workerClient = getSharedWorkerClient({
+  const options = {
     globalRef,
     absoluteScriptUrl,
     absoluteWorkerScriptUrl,
     timeoutMs,
     stdinBufferBytes
-  });
+  };
+  const shared = isolated ? null : getSharedWorkerClient(options);
 
   return async function runMirb(source: unknown) {
+    // Replaying only the latest source still leaves earlier Ruby constants,
+    // methods and globals in a persistent VM. Tests get a fresh process.
+    const workerClient = isolated ? createWorkerClient(options) : shared;
     if (!workerClient) {
       throw new Error('mirb worker is unavailable in this environment. SharedArrayBuffer support is required.');
     }
 
-    const sourceText = String(source ?? '');
-    const workerResult = await workerClient.run(sourceText);
-    return normalizeMirbResult(workerResult);
+    // Cover a stalled worker startup as well as a long-running Ruby command.
+    const timer = isolated
+      ? setTimeout(() => workerClient.dispose(new Error('mirb execution timed out')), timeoutMs)
+      : null;
+    try {
+      return normalizeMirbResult(await workerClient.run(String(source ?? '')));
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+      if (isolated) workerClient.dispose();
+    }
   };
 }

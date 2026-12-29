@@ -1,4 +1,4 @@
-import { validOptions } from './options';
+import { MAX_FRAME_HEIGHT, validOptions } from './options';
 import { demos, isDemo, titles, type View } from './protocol';
 
 // The frame, worker, Wasm and models stay on the publisher's origin even
@@ -7,7 +7,7 @@ const base = new URL('./', import.meta.url);
 const tag = 'circt-widget';
 
 class CircuitWidget extends HTMLElement {
-  static observedAttributes = ['demo', 'view', 'preset', 'inputs'];
+  static observedAttributes = ['demo', 'view', 'preset', 'inputs', 'probes', 'probe'];
   private frame?: HTMLIFrameElement;
   private observer?: IntersectionObserver;
   private visible = true;
@@ -24,6 +24,14 @@ class CircuitWidget extends HTMLElement {
   control(name: string, value: number | string) {
     this.send({ name, value });
   }
+
+  runUntil(signal: string, expected: number) {
+    this.send({ name: 'until:' + signal, value: expected });
+  }
+
+  requestTrace() { this.send({ name: 'trace' }); }
+  runTests() { this.send({ name: 'tests' }); }
+  compareFrames() { this.send({ name: 'frames' }); }
 
   private send(data: { name: string; value?: string | number }) {
     if (this.phase === 'ready') {
@@ -65,12 +73,16 @@ class CircuitWidget extends HTMLElement {
       this.dispatchEvent(new CustomEvent('sample', { detail }));
     }
     if (event.data?.type === 'circt:inspect') {
-      const { signal, index, pins, ticks, unit, live } = event.data;
-      this.dispatchEvent(new CustomEvent('inspect', { detail: { signal, index, pins, ticks, unit, live } }));
+      const { signal, probes, index, pins, ticks, unit, live } = event.data;
+      this.dispatchEvent(new CustomEvent('inspect', { detail: { signal, probes, index, pins, ticks, unit, live } }));
+    }
+    if (['circt:trace', 'circt:frames', 'circt:frameerror', 'circt:testresult', 'circt:testerror'].includes(event.data?.type)) {
+      const { type, ...detail } = event.data;
+      this.dispatchEvent(new CustomEvent(type.slice(6), { detail }));
     }
     if (event.data?.type !== 'circt:height') return;
     const height = event.data.height;
-    if (!Number.isInteger(height) || height < 100 || height > 1800) return;
+    if (!Number.isInteger(height) || height < 100 || height > MAX_FRAME_HEIGHT) return;
     const px = height + 'px';
     if (this.frame.style.height !== px) this.frame.style.height = px;
   };
@@ -85,8 +97,10 @@ class CircuitWidget extends HTMLElement {
     const view = (this.getAttribute('view') ?? 'compact') as View;
     const preset = this.getAttribute('preset') ?? '';
     const inputs = this.getAttribute('inputs') ?? '';
-    if (!validOptions(demo, { view, preset, inputs })) {
-      this.root.textContent = 'Invalid circuit view, preset or inputs. Check the embed settings.';
+    const probes = this.getAttribute('probes') ?? '';
+    const probe = this.getAttribute('probe') ?? '';
+    if (!validOptions(demo, { view, preset, inputs, probes, probe })) {
+      this.root.textContent = 'Invalid circuit view, preset, inputs or probes. Check the embed settings.';
       return;
     }
     const style = document.createElement('style');
@@ -101,6 +115,8 @@ class CircuitWidget extends HTMLElement {
     if (view !== 'compact') url.searchParams.set('view', view);
     if (preset) url.searchParams.set('preset', preset);
     if (inputs) url.searchParams.set('inputs', inputs);
+    if (probes) url.searchParams.set('probes', probes);
+    if (probe) url.searchParams.set('probe', probe);
     url.searchParams.set('host', location.origin);
     frame.src = url.href;
     window.addEventListener('message', this.receive);

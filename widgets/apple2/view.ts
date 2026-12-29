@@ -1,3 +1,4 @@
+import { probe } from '../probe';
 import { html, type TemplateResult } from 'lit-html';
 import { ref } from 'lit-html/directives/ref.js';
 import { apple2TextLineAddress } from '../../app/components/sim/services/machine_io';
@@ -95,14 +96,14 @@ export function apple2View({ text, pins }: Sample, send: (command: Command) => v
       <div class="a2-write">
         <div class="a2-label">RAM write</div>
         <div class="a2-transaction">
-          <strong data-pin="byte">${hex(byte)}</strong> → <strong data-pin="addr">${hex(addr, 4)}</strong>
+          ${probe('byte', html`<strong data-pin="byte">${hex(byte)}</strong>`, inspect)} → ${probe('addr', html`<strong data-pin="addr">${hex(addr, 4)}</strong>`, inspect)}
         </div>
         <div class="a2-instruction">STA ${hex((baseHigh << 8) | baseLow, 4)},X</div>
         ${inspect ? html`<div class="a2-instruction">Store ${pins.event} · WE ${pins.we}</div>` : ''}
       </div>
       <dl class="a2-registers" aria-label="6502 registers">
         ${[['A', hex(a)], ['X', hex(x)], ['PC', hex(pc, 4)]].map(([name, value]) =>
-          html`<div><dt>${name}</dt><dd data-register=${name}>${value}</dd></div>`)}
+          html`<div><dt>${name}</dt><dd>${probe(name.toLowerCase(), html`<span data-register=${name}>${value}</span>`, inspect)}</dd></div>`)}
       </dl>
       <div class="a2-charset">
         <div class="a2-label">Write a character</div>

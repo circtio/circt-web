@@ -134,6 +134,14 @@ export function createDashboardLayoutManager(options: unknown) {
     : ((cb: unknown) => setTimeout(cb, 0));
 
   const dashboard = state.dashboard;
+  // A live board, trace or watch list can grow after the window has settled.
+  // Reposition its row handles without changing the user's saved row heights.
+  const panelObserver = windowRef?.ResizeObserver ? new windowRef.ResizeObserver((entries) => {
+    const roots = new Set(entries.map(({ target }) => target.parentElement));
+    for (const root of roots) {
+      if (isHtmlElement(root)) updateRowHandlePositions(root, dashboardRootPanels(root), '');
+    }
+  }) : null;
 
   function readDashboardLayouts() {
     try {
@@ -173,6 +181,11 @@ export function createDashboardLayoutManager(options: unknown) {
   }
 
   function defaultDashboardSpan(rootKey: unknown, panel: unknown) {
+    if (rootKey === 'ioTab') return 'half';
+    if (rootKey === 'componentTab' && isHtmlElement(panel) &&
+      (panel.classList.contains('component-tree-panel') || panel.classList.contains('component-detail-panel'))) return 'half';
+    if (rootKey === 'vcdTab' && isHtmlElement(panel) &&
+      (panel.classList.contains('watches-panel') || panel.classList.contains('breakpoints-panel'))) return 'half';
     if (rootKey === 'componentGraphTab' && isHtmlElement(panel)) {
       if (panel.classList.contains('component-visual-panel')) {
         return 'full';
@@ -809,6 +822,7 @@ export function createDashboardLayoutManager(options: unknown) {
   }
 
   function initialize() {
+    panelObserver?.disconnect();
     dashboard.layouts = readDashboardLayouts();
     dashboard.rootElements = new Map();
     disposePanelTeardowns();
@@ -847,6 +861,7 @@ export function createDashboardLayoutManager(options: unknown) {
           defaultDashboardSpan(config.key, panel)
         );
         setupDashboardPanelInteractions(panel);
+        panelObserver?.observe(panel);
       }
 
       const staticNodes = Array.from(root.children).filter((entry: unknown) => isHtmlElement(entry) && !entry.classList.contains('dashboard-panel'));
@@ -870,6 +885,7 @@ export function createDashboardLayoutManager(options: unknown) {
   }
 
   function dispose() {
+    panelObserver?.disconnect();
     if (dashboard.resizeBound) {
       try {
         dashboard.resizeTeardown?.();

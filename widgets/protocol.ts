@@ -1,3 +1,4 @@
+import type { CheckResult } from './checks';
 import type { GameBoyCheckpoint } from '../app/components/gameboy/lib/board';
 
 export const demos = ['adder', 'gates', 'counter', 'register', 'alu', 'ram', 'pipeline', 'cpu', 'mos6502', 'apple2', 'riscv', 'gameboy'] as const;
@@ -46,11 +47,23 @@ export type Command =
   | { type: 'key'; source: string; bit: number; down: boolean }
   | { type: 'release' };
 
+export type Condition = { signal: string; expected: number };
+export type Stop = Condition & { reason: 'matched' | 'halted' | 'limit' };
+
 export type Request = Command
+  | ({ type: 'until' } & Condition)
   | { type: 'open'; demo: Demo; inspect?: boolean; preset?: string; inputs?: Record<string, number> }
   | { type: 'run'; enabled: boolean }
   | { type: 'presented' };
 
 export type Reply =
-  | { type: 'sample'; sample: Sample; history?: Sample[]; running: boolean; timed: boolean }
+  | { type: 'sample'; sample: Sample; history?: Sample[]; stop?: Stop; running: boolean; timed: boolean }
+  | { type: 'error'; message: string };
+
+/** Runs outside the interactive session. The host supplies no URLs or code. */
+export type BenchRequest = { type: 'frames' } | { type: 'tests'; demo: Demo; preset: string };
+export type BenchReply =
+  | { type: 'tests'; results: CheckResult[] }
+  | { type: 'frames'; offset: number; frame: number; ticks: number; neutral: Uint8Array; right: Uint8Array }
+  | { type: 'done' }
   | { type: 'error'; message: string };

@@ -1,3 +1,4 @@
+import { probe } from '../probe';
 import { html, svg, nothing, type TemplateResult } from 'lit-html';
 import type { Command, Sample } from '../protocol';
 import { hex } from '../clocked';
@@ -102,12 +103,12 @@ export function mos6502View({ pins, ticks }: Sample, send: (command: Command) =>
     ${inspect ? html`<div class="mos-detail">
       <span>Mode <b data-pin="mode">${ticks ? pins.mode : '—'}</b></span>
       <span>Load L/H <b data-pin="load">${ticks ? pins.loadLo + '/' + pins.loadHi : '—'}</b></span>
-      <span>Operand <b data-pin="operand">${hex(pins.operand, 4)}</b></span>
+      <span>Operand ${probe('operand', html`<b data-pin="operand">${hex(pins.operand, 4)}</b>`, inspect)}</span>
     </div>` : nothing}
     <div class="mos-status" aria-live="polite" aria-atomic="true">
       <strong>${phase}</strong>
-      <span>${ticks ? html`<b data-pin="addr">${hex(pins.addr, 4)}</b> → <b data-pin="data">${hex(pins.data)}</b>` : 'Before fetch'}</span>
-      <span class="mos-pc" ?data-loaded=${!!pins.halted}>PC <b data-pin="pc">${hex(pins.pc, 4)}</b></span>
+      <span>${ticks ? html`${probe('addr', html`<b data-pin="addr">${hex(pins.addr, 4)}</b>`, inspect)} → ${probe('data', html`<b data-pin="data">${hex(pins.data)}</b>`, inspect)}` : 'Before fetch'}</span>
+      <span class="mos-pc" ?data-loaded=${!!pins.halted}>PC ${probe('pc', html`<b data-pin="pc">${hex(pins.pc, 4)}</b>`, inspect)}</span>
     </div>
     <label class="mos-seek">Read
       <input type="range" min="0" max=${last} step="1" .value=${String(ticks)}

@@ -11,52 +11,64 @@ class RhdlMemoryView extends LitElement {
     pcAddress: { state: true },
     windowStart: { state: true },
     addressSpace: { state: true },
-    bytesPerRow: { state: true }
+    bytesPerRow: { state: true },
+    displayLimit: { state: true }
   };
 
   static styles = css`
     :host {
       display: block;
-      min-height: 280px;
+      container-type: inline-size;
     }
     .memory-split {
       display: grid;
       gap: 10px;
-      grid-template-columns: 1fr 1fr;
-      min-height: 280px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    h3 {
+      margin: 6px 0;
+      color: var(--muted);
+      font: 560 12px/1.45 var(--ui, sans-serif);
     }
     pre {
+      position: relative;
       margin: 0;
       padding: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 10px;
-      background: rgba(0, 0, 0, 0.2);
-      font-family: 'IBM Plex Mono', 'Share Tech Mono', monospace;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #0c1320;
+      color: #d6dfea;
+      color-scheme: dark;
+      font-family: var(--mono, monospace);
       font-size: 12px;
       line-height: 1.45;
       overflow: auto;
-      min-height: 280px;
-      max-height: 62vh;
+      height: clamp(260px, 51dvh, 720px);
       white-space: pre;
     }
     .changed-byte {
       border-radius: 3px;
       font-weight: 600;
-      text-shadow: 0 0 6px rgba(255, 255, 255, 0.15);
+      text-decoration: underline;
     }
     .byte-read {
-      background: rgba(57, 255, 20, 0.82);
+      background: #7deab9;
       color: #001407;
-      box-shadow: 0 0 0 1px rgba(57, 255, 20, 0.95), 0 0 12px rgba(57, 255, 20, 0.75);
+      box-shadow: 0 0 0 1px #7deab9;
     }
     .byte-write {
-      background: rgba(255, 48, 48, 0.82);
+      background: #ff8d93;
       color: #1a0303;
-      box-shadow: 0 0 0 1px rgba(255, 48, 48, 0.95), 0 0 12px rgba(255, 48, 48, 0.75);
+      box-shadow: 0 0 0 1px #ff8d93;
+    }
+    .pc-byte {
+      outline: 1px solid #82acff;
+      outline-offset: 1px;
+      border-radius: 2px;
     }
     /* Disassembly syntax coloring */
-    .asm-prefix { opacity: 0.5; }
-    .asm-marker { color: var(--accent, #3dd7c2); }
+    .asm-prefix { color: #99a9c0; }
+    .asm-marker { background: #243b68; color: #dceaff; font-weight: 600; }
     .asm-arith { color: #61afef; }
     .asm-load { color: #98c379; }
     .asm-store { color: #e06c75; }
@@ -64,15 +76,15 @@ class RhdlMemoryView extends LitElement {
     .asm-jump { color: #d19a66; }
     .asm-imm { color: #56b6c2; }
     .asm-sys { color: #e5c07b; }
-    .asm-amo { color: #be5046; }
+    .asm-amo { color: #f69181; }
     .src-fn { color: #e5c07b; font-weight: 600; }
-    .src-line { color: #7f848e; font-style: italic; }
-    @media (max-width: 980px) {
+    .src-line { color: #a4acbb; font-style: italic; }
+    @container (max-width: 795px) {
       .memory-split {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
       pre {
-        min-height: 180px;
+        height: clamp(180px, 29dvh, 320px);
       }
     }
   `;
@@ -88,6 +100,31 @@ class RhdlMemoryView extends LitElement {
     this.windowStart = 0;
     this.addressSpace = 0x10000;
     this.bytesPerRow = 16;
+    this.displayLimit = 16;
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.updateComplete.then(() => {
+      const pre = this.renderRoot.querySelector('#memoryDumpPre');
+      if (!this.isConnected || !pre) return;
+      this.resizeObserver ??= new ResizeObserver(([entry]) => {
+        // Keep the complete address and hex bytes visible. The simulator
+        // continues to provide the same snapshot regardless of panel size.
+        const width = entry.contentRect.width;
+        if (width > 0) this.displayLimit = width >= 448 ? 16 : width >= 272 ? 8 : 4;
+      });
+      this.resizeObserver.observe(pre);
+    });
+  }
+
+  disconnectedCallback() {
+    this.resizeObserver?.disconnect();
+    super.disconnectedCallback();
+  }
+
+  get displayBytesPerRow() {
+    return Math.min(this.bytesPerRow, this.displayLimit);
   }
 
   setViewModel(viewModel: Unsafe) {
@@ -115,6 +152,7 @@ class RhdlMemoryView extends LitElement {
       || changed.has('pcAddress')
       || changed.has('windowStart')
       || changed.has('dumpRows')
+      || changed.has('displayLimit')
       || changed.has('disasmText')
       || changed.has('disasmLines')
     ) {
@@ -122,30 +160,14 @@ class RhdlMemoryView extends LitElement {
     }
   }
 
-  scrollPreToLine(pre: Unsafe, lineIndex: Unsafe) {
-    if (!pre || !Number.isFinite(lineIndex) || lineIndex < 0) {
-      return;
-    }
-    const lineHeight = Number.parseFloat(globalThis.getComputedStyle(pre).lineHeight) || 16;
-    const target = Math.max(0, (lineIndex * lineHeight) - ((pre.clientHeight - lineHeight) / 2));
-    pre.scrollTop = target;
-  }
-
   scrollToPcRow() {
-    const memoryPre = this.renderRoot?.querySelector('#memoryDumpPre');
-    const disasmPre = this.renderRoot?.querySelector('#memoryDisasmPre');
-    if (!memoryPre && !disasmPre) {
-      return;
+    // Hex rows wrap at different widths and instructions have variable
+    // length. Center each marker directly to avoid cumulative line-height
+    // rounding errors on a full 64 KiB memory dump.
+    for (const pre of this.renderRoot.querySelectorAll('pre')) {
+      const marker = pre.querySelector<HTMLElement>('.pc-byte, .asm-marker');
+      pre.scrollTop = marker ? marker.offsetTop - (pre.clientHeight - marker.offsetHeight) / 2 : 0;
     }
-
-    const addrSpace = Math.max(1, Number(this.addressSpace) || 0x10000);
-    const start = ((Number(this.windowStart) % addrSpace) + addrSpace) % addrSpace;
-    const pc = ((Number(this.pcAddress) % addrSpace) + addrSpace) % addrSpace;
-    const rowSpan = Math.max(1, Number(this.bytesPerRow) || 16);
-    const rowIndex = Math.floor(((pc - start + addrSpace) % addrSpace) / rowSpan);
-
-    this.scrollPreToLine(memoryPre, rowIndex);
-    this.scrollPreToLine(disasmPre, rowIndex);
   }
 
   renderDumpRows() {
@@ -153,25 +175,38 @@ class RhdlMemoryView extends LitElement {
       return this.dumpText;
     }
 
-    return this.dumpRows.map((row: Unsafe, rowIndex: Unsafe) => html`${row.marker} ${row.addressHex}: ${row.bytes.map((byte: Unsafe, idx: Unsafe) => {
-      const classes = [];
-      if (byte.changed) {
-        classes.push('changed-byte');
+    const width = this.displayBytesPerRow;
+    const lines = [];
+    for (const row of this.dumpRows) {
+      const base = Number.parseInt(row.addressHex, 16);
+      for (let offset = 0; offset < row.bytes.length; offset += width) {
+        const address = (base + offset) % this.addressSpace;
+        const addressHex = address.toString(16).toUpperCase().padStart(row.addressHex.length, '0');
+        const bytes = row.bytes.slice(offset, offset + width);
+        const ascii = row.ascii.slice(offset, offset + width);
+        const pc = this.pcAddress == null ? -1 : (this.pcAddress - address + this.addressSpace) % this.addressSpace;
+        const marker = pc >= 0 && pc < bytes.length ? '>>' : '  ';
+        const hex = bytes.map((byte: Unsafe, idx: number) => {
+          const classes = [];
+          if (idx === pc) classes.push('pc-byte');
+          if (byte.changed) classes.push('changed-byte');
+          if (byte.accessType === 'read') classes.push('byte-read');
+          if (byte.accessType === 'write') classes.push('byte-write');
+          const value = classes.length ? html`<span class=${classes.join(' ')}>${byte.hex}</span>` : byte.hex;
+          return html`${idx ? ' ' : ''}${value}`;
+        });
+        lines.push(html`${lines.length ? '\n' : ''}${marker} ${addressHex}: ${hex}  ${ascii}`);
       }
-      if (byte.accessType === 'read') {
-        classes.push('byte-read');
-      }
-      if (byte.accessType === 'write') {
-        classes.push('byte-write');
-      }
-      return html`${classes.length > 0 ? html`<span class=${classes.join(' ')}>${byte.hex}</span>` : byte.hex}${idx < row.bytes.length - 1 ? ' ' : ''}`;
-    })}  ${row.ascii}${rowIndex < this.dumpRows.length - 1 ? '\n' : ''}`);
+    }
+    return lines;
   }
 
   renderDisasmLines() {
     if (!Array.isArray(this.disasmLines) || this.disasmLines.length === 0
         || typeof this.disasmLines[0] === 'string') {
-      return this.disasmText;
+      const marker = this.disasmText.match(/^>>[^\n]*/m);
+      if (!marker || marker.index == null) return this.disasmText;
+      return html`${this.disasmText.slice(0, marker.index)}<span class="asm-marker">${marker[0]}</span>${this.disasmText.slice(marker.index + marker[0].length)}`;
     }
     const last = this.disasmLines.length - 1;
     // Regex splits assembly lines into address prefix and instruction.
@@ -200,8 +235,14 @@ class RhdlMemoryView extends LitElement {
   render() {
     return html`
       <div class="memory-split">
-        <pre id="memoryDumpPre">${this.renderDumpRows()}</pre>
-        <pre id="memoryDisasmPre">${this.renderDisasmLines()}</pre>
+        <section>
+          <h3 id="hexTitle">Hex dump</h3>
+          <pre id="memoryDumpPre" tabindex="0" aria-labelledby="hexTitle">${this.renderDumpRows()}</pre>
+        </section>
+        <section>
+          <h3 id="disasmTitle">Disassembly</h3>
+          <pre id="memoryDisasmPre" tabindex="0" aria-labelledby="disasmTitle">${this.renderDisasmLines()}</pre>
+        </section>
       </div>
     `;
   }

@@ -114,7 +114,7 @@ export function createApple2MemoryController({
 
   function formatAddress(value: unknown, addrSpace = currentAddressSpace()) {
     const parsed = Number(value);
-    const width = addrSpace > 0xFFFF ? 8 : 4;
+    const width = addrSpace > 0x10000 ? 8 : 4;
     if (!Number.isFinite(parsed)) {
       return '0'.repeat(width);
     }
@@ -293,8 +293,13 @@ export function createApple2MemoryController({
     }
 
     const disasmLineCount = Math.max(1, Math.ceil(length / BYTES_PER_MEMORY_ROW));
-    const disasmStart = start;
     const runnerKind = currentRunnerKind();
+    // A row of hex spans 16 bytes, but a row of decoded code spans one
+    // instruction. Place the decoder near the sampled PC in the same
+    // snapshot so the current instruction is inside the decoded range.
+    const follow = state.memory.followPc && pc != null;
+    const contextBytes = Math.floor(disasmLineCount / 2) * (runnerKind === 'riscv' ? 2 : 1);
+    const disasmStart = follow ? Math.max(start, pc - contextBytes) : start;
     const disasmOpts: Unsafe = { highlightPc: pc, addressSpace: addrSpace };
     if (state.memory.showSource && state.apple2?.sourceMap) {
       disasmOpts.sourceMap = state.apple2.sourceMap;
@@ -302,18 +307,28 @@ export function createApple2MemoryController({
     let disasmText;
     let disasmLines = null;
     if (runnerKind === 'riscv' && typeof disassembleRiscvLinesWithMemory === 'function') {
-      const rawLines = disassembleRiscvLinesWithMemory(
-        disasmStart, disasmLineCount, readFromWindow,
-        { ...disasmOpts, structured: true }
+      const decode = (address: number) => disassembleRiscvLinesWithMemory(
+        address, disasmLineCount, readFromWindow, { ...disasmOpts, structured: true }
       );
+      let rawLines = decode(disasmStart);
+      if (follow && disasmStart !== pc && !rawLines.some((line: Unsafe) => (line.text ?? line).startsWith('>>'))) {
+        rawLines = decode(pc);
+      }
       disasmText = rawLines.map((l: Unsafe) => l.text ?? l).join('\n');
       if (rawLines.length > 0 && typeof rawLines[0] === 'object') {
         disasmLines = rawLines;
       }
     } else if (runnerKind == null || runnerKind === 'apple2' || runnerKind === 'mos6502') {
-      disasmText = disassemble6502LinesWithMemory(
-        disasmStart, disasmLineCount, readFromWindow, disasmOpts
-      ).join('\n');
+      const decode = (address: number) => disassemble6502LinesWithMemory(
+        address, disasmLineCount, readFromWindow, disasmOpts
+      );
+      let decoded = decode(disasmStart);
+      // A window may begin in an operand. The PC is the only known
+      // instruction boundary, so restart there if it was skipped.
+      if (follow && disasmStart !== pc && !decoded.some((line: string) => line.startsWith('>>'))) {
+        decoded = decode(pc);
+      }
+      disasmText = decoded.join('\n');
     } else {
       disasmText = `Disassembly unavailable for ${runnerKind} runner.`;
     }

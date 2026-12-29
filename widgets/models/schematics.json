@@ -1,0 +1,1994 @@
+{
+  "gates": {
+    "xor_out": {
+      "net": "xor_out",
+      "bits": 1,
+      "from": {
+        "block": "XOR",
+        "port": "xor_out"
+      },
+      "to": {
+        "block": "Output",
+        "port": "xor_out"
+      }
+    },
+    "and_out": {
+      "net": "and_out",
+      "bits": 1,
+      "from": {
+        "block": "AND",
+        "port": "and_out"
+      },
+      "to": {
+        "block": "Output",
+        "port": "and_out"
+      }
+    },
+    "or_out": {
+      "net": "or_out",
+      "bits": 1,
+      "from": {
+        "block": "OR",
+        "port": "or_out"
+      },
+      "to": {
+        "block": "Output",
+        "port": "or_out"
+      }
+    },
+    "not_out": {
+      "net": "not_out",
+      "bits": 1,
+      "from": {
+        "block": "NOT",
+        "port": "not_out"
+      },
+      "to": {
+        "block": "Output",
+        "port": "not_out"
+      }
+    },
+    "nand_out": {
+      "net": "nand_out",
+      "bits": 1,
+      "from": {
+        "block": "NAND",
+        "port": "nand_out"
+      },
+      "to": {
+        "block": "Output",
+        "port": "nand_out"
+      }
+    },
+    "nor_out": {
+      "net": "nor_out",
+      "bits": 1,
+      "from": {
+        "block": "NOR",
+        "port": "nor_out"
+      },
+      "to": {
+        "block": "Output",
+        "port": "nor_out"
+      }
+    },
+    "a": {
+      "net": "a",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "a"
+      },
+      "to": {
+        "block": "AND",
+        "port": "a"
+      }
+    },
+    "b": {
+      "net": "b",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "b"
+      },
+      "to": {
+        "block": "AND",
+        "port": "b"
+      }
+    }
+  },
+  "adder": {
+    "sum": {
+      "net": "sum",
+      "bits": 1,
+      "from": {
+        "block": "XOR",
+        "port": "sum"
+      },
+      "to": {
+        "block": "Output",
+        "port": "sum"
+      }
+    },
+    "cout": {
+      "net": "cout",
+      "bits": 1,
+      "from": {
+        "block": "OR",
+        "port": "cout"
+      },
+      "to": {
+        "block": "Output",
+        "port": "cout"
+      }
+    },
+    "propagate_bit": {
+      "net": "propagate_bit",
+      "bits": 1,
+      "from": {
+        "block": "XOR",
+        "port": "propagate_bit"
+      },
+      "to": {
+        "block": "AND",
+        "port": "propagate_bit"
+      }
+    },
+    "generate_bit": {
+      "net": "generate_bit",
+      "bits": 1,
+      "from": {
+        "block": "AND",
+        "port": "generate_bit"
+      },
+      "to": {
+        "block": "OR",
+        "port": "generate_bit"
+      }
+    },
+    "carry_in_bit": {
+      "net": "carry_in_bit",
+      "bits": 1,
+      "from": {
+        "block": "AND",
+        "port": "carry_in_bit"
+      },
+      "to": {
+        "block": "OR",
+        "port": "carry_in_bit"
+      }
+    },
+    "a": {
+      "net": "a",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "a"
+      },
+      "to": {
+        "block": "XOR",
+        "port": "a"
+      }
+    },
+    "b": {
+      "net": "b",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "b"
+      },
+      "to": {
+        "block": "XOR",
+        "port": "b"
+      }
+    },
+    "cin": {
+      "net": "cin",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "cin"
+      },
+      "to": {
+        "block": "AND",
+        "port": "cin"
+      }
+    }
+  },
+  "counter": {
+    "count": {
+      "net": "count",
+      "bits": 4,
+      "from": {
+        "block": "Counter4",
+        "port": "count"
+      },
+      "to": {
+        "block": "Output",
+        "port": "count"
+      }
+    },
+    "rst": {
+      "net": "rst",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "rst"
+      },
+      "to": {
+        "block": "Counter4",
+        "port": "rst"
+      }
+    }
+  },
+  "alu": {
+    "result": {
+      "net": "result",
+      "bits": 8,
+      "from": {
+        "block": "ALU",
+        "port": "result"
+      },
+      "to": {
+        "block": "Output",
+        "port": "result"
+      }
+    },
+    "overflow": {
+      "net": "overflow",
+      "bits": 1,
+      "from": {
+        "block": "ALU",
+        "port": "overflow"
+      },
+      "to": {
+        "block": "Output",
+        "port": "overflow"
+      }
+    },
+    "cout": {
+      "net": "cout",
+      "bits": 1,
+      "from": {
+        "block": "ALU",
+        "port": "cout"
+      },
+      "to": {
+        "block": "Output",
+        "port": "cout"
+      }
+    },
+    "a": {
+      "net": "a",
+      "bits": 8,
+      "from": {
+        "block": "Input",
+        "port": "a"
+      },
+      "to": {
+        "block": "ALU",
+        "port": "a"
+      }
+    },
+    "b": {
+      "net": "b",
+      "bits": 8,
+      "from": {
+        "block": "Input",
+        "port": "b"
+      },
+      "to": {
+        "block": "ALU",
+        "port": "b"
+      }
+    },
+    "op": {
+      "net": "op",
+      "bits": 4,
+      "from": {
+        "block": "Input",
+        "port": "op"
+      },
+      "to": {
+        "block": "ALU",
+        "port": "op"
+      }
+    },
+    "zero": {
+      "net": "zero",
+      "bits": 1,
+      "from": {
+        "block": "ALU",
+        "port": "zero"
+      },
+      "to": {
+        "block": "Output",
+        "port": "zero"
+      }
+    },
+    "negative": {
+      "net": "negative",
+      "bits": 1,
+      "from": {
+        "block": "ALU",
+        "port": "negative"
+      },
+      "to": {
+        "block": "Output",
+        "port": "negative"
+      }
+    },
+    "cin": {
+      "net": "cin",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "cin"
+      },
+      "to": {
+        "block": "ALU",
+        "port": "cin"
+      }
+    }
+  },
+  "ram": {
+    "dout": {
+      "net": "dout",
+      "bits": 8,
+      "from": {
+        "block": "RAM",
+        "port": "dout"
+      },
+      "to": {
+        "block": "Output",
+        "port": "dout"
+      }
+    },
+    "addr": {
+      "net": "addr",
+      "bits": 8,
+      "from": {
+        "block": "Input",
+        "port": "addr"
+      },
+      "to": {
+        "block": "RAM",
+        "port": "addr"
+      }
+    },
+    "din": {
+      "net": "din",
+      "bits": 8,
+      "from": {
+        "block": "Input",
+        "port": "din"
+      },
+      "to": {
+        "block": "RAM",
+        "port": "din"
+      }
+    },
+    "we": {
+      "net": "we",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "we"
+      },
+      "to": {
+        "block": "RAM",
+        "port": "we"
+      }
+    }
+  },
+  "register": {
+    "q": {
+      "net": "q",
+      "bits": 8,
+      "from": {
+        "block": "Register",
+        "port": "q"
+      },
+      "to": {
+        "block": "Output",
+        "port": "q"
+      }
+    },
+    "d": {
+      "net": "d",
+      "bits": 8,
+      "from": {
+        "block": "Input",
+        "port": "d"
+      },
+      "to": {
+        "block": "Register",
+        "port": "d"
+      }
+    },
+    "en": {
+      "net": "en",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "en"
+      },
+      "to": {
+        "block": "Register",
+        "port": "en"
+      }
+    },
+    "rst": {
+      "net": "rst",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "rst"
+      },
+      "to": {
+        "block": "Register",
+        "port": "rst"
+      }
+    }
+  },
+  "pipeline": {
+    "forward_a": {
+      "net": "forward_a",
+      "bits": 2,
+      "from": {
+        "block": "ForwardingUnit",
+        "port": "forward_a"
+      },
+      "to": {
+        "block": "Output",
+        "port": "forward_a"
+      }
+    },
+    "forward_b": {
+      "net": "forward_b",
+      "bits": 2,
+      "from": {
+        "block": "ForwardingUnit",
+        "port": "forward_b"
+      },
+      "to": {
+        "block": "Output",
+        "port": "forward_b"
+      }
+    },
+    "ex_rs1_addr": {
+      "net": "ex_rs1_addr",
+      "bits": 5,
+      "from": {
+        "block": "Input",
+        "port": "ex_rs1_addr"
+      },
+      "to": {
+        "block": "ForwardingUnit",
+        "port": "ex_rs1_addr"
+      }
+    },
+    "mem_rd_addr": {
+      "net": "mem_rd_addr",
+      "bits": 5,
+      "from": {
+        "block": "Input",
+        "port": "mem_rd_addr"
+      },
+      "to": {
+        "block": "ForwardingUnit",
+        "port": "mem_rd_addr"
+      }
+    },
+    "wb_rd_addr": {
+      "net": "wb_rd_addr",
+      "bits": 5,
+      "from": {
+        "block": "Input",
+        "port": "wb_rd_addr"
+      },
+      "to": {
+        "block": "ForwardingUnit",
+        "port": "wb_rd_addr"
+      }
+    },
+    "ex_rs2_addr": {
+      "net": "ex_rs2_addr",
+      "bits": 5,
+      "from": {
+        "block": "Input",
+        "port": "ex_rs2_addr"
+      },
+      "to": {
+        "block": "ForwardingUnit",
+        "port": "ex_rs2_addr"
+      }
+    },
+    "mem_reg_write": {
+      "net": "mem_reg_write",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "mem_reg_write"
+      },
+      "to": {
+        "block": "ForwardingUnit",
+        "port": "mem_reg_write"
+      }
+    },
+    "wb_reg_write": {
+      "net": "wb_reg_write",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "wb_reg_write"
+      },
+      "to": {
+        "block": "ForwardingUnit",
+        "port": "wb_reg_write"
+      }
+    },
+    "stall": {
+      "net": "stall",
+      "bits": 1,
+      "from": {
+        "block": "HazardUnit",
+        "port": "stall"
+      },
+      "to": {
+        "block": "Output",
+        "port": "stall"
+      }
+    },
+    "flush_if_id": {
+      "net": "flush_if_id",
+      "bits": 1,
+      "from": {
+        "block": "HazardUnit",
+        "port": "flush_if_id"
+      },
+      "to": {
+        "block": "Output",
+        "port": "flush_if_id"
+      }
+    },
+    "flush_id_ex": {
+      "net": "flush_id_ex",
+      "bits": 1,
+      "from": {
+        "block": "HazardUnit",
+        "port": "flush_id_ex"
+      },
+      "to": {
+        "block": "Output",
+        "port": "flush_id_ex"
+      }
+    },
+    "branch_taken": {
+      "net": "branch_taken",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "branch_taken"
+      },
+      "to": {
+        "block": "HazardUnit",
+        "port": "branch_taken"
+      }
+    },
+    "ex_mem_read": {
+      "net": "ex_mem_read",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "ex_mem_read"
+      },
+      "to": {
+        "block": "HazardUnit",
+        "port": "ex_mem_read"
+      }
+    },
+    "id_rs1_addr": {
+      "net": "id_rs1_addr",
+      "bits": 5,
+      "from": {
+        "block": "Input",
+        "port": "id_rs1_addr"
+      },
+      "to": {
+        "block": "HazardUnit",
+        "port": "id_rs1_addr"
+      }
+    },
+    "id_rs2_addr": {
+      "net": "id_rs2_addr",
+      "bits": 5,
+      "from": {
+        "block": "Input",
+        "port": "id_rs2_addr"
+      },
+      "to": {
+        "block": "HazardUnit",
+        "port": "id_rs2_addr"
+      }
+    },
+    "ex_rd_addr": {
+      "net": "ex_rd_addr",
+      "bits": 5,
+      "from": {
+        "block": "Input",
+        "port": "ex_rd_addr"
+      },
+      "to": {
+        "block": "HazardUnit",
+        "port": "ex_rd_addr"
+      }
+    },
+    "mem_mem_read": {
+      "net": "mem_mem_read",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "mem_mem_read"
+      },
+      "to": {
+        "block": "HazardUnit",
+        "port": "mem_mem_read"
+      }
+    },
+    "jump": {
+      "net": "jump",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "jump"
+      },
+      "to": {
+        "block": "HazardUnit",
+        "port": "jump"
+      }
+    }
+  },
+  "cpu": {
+    "pc_out": {
+      "net": "pc_out",
+      "bits": 16,
+      "from": {
+        "block": "pc_reg",
+        "port": "q"
+      },
+      "to": {
+        "block": "CPU8",
+        "port": "pc_out"
+      }
+    },
+    "acc_out": {
+      "net": "acc_out",
+      "bits": 8,
+      "from": {
+        "block": "acc",
+        "port": "q"
+      },
+      "to": {
+        "block": "alu",
+        "port": "a"
+      }
+    },
+    "state_out": {
+      "net": "state_out",
+      "bits": 8,
+      "from": {
+        "block": "ctrl",
+        "port": "state"
+      },
+      "to": {
+        "block": "CPU8",
+        "port": "state_out"
+      }
+    },
+    "mem_addr": {
+      "net": "mem_addr",
+      "bits": 16,
+      "from": {
+        "block": "= mem_addr",
+        "port": "out"
+      },
+      "to": {
+        "block": "CPU8",
+        "port": "mem_addr"
+      }
+    },
+    "mem_write_en": {
+      "net": "mem_write_en",
+      "bits": 1,
+      "from": {
+        "block": "ctrl",
+        "port": "mem_write_en"
+      },
+      "to": {
+        "block": "CPU8",
+        "port": "mem_write_en"
+      }
+    },
+    "mem_data_out": {
+      "net": "mem_data_out",
+      "bits": 8,
+      "from": {
+        "block": "= mem_data_out",
+        "port": "out"
+      },
+      "to": {
+        "block": "CPU8",
+        "port": "mem_data_out"
+      }
+    },
+    "alu__result": {
+      "net": "alu__result",
+      "bits": 8,
+      "from": {
+        "block": "alu",
+        "port": "result"
+      },
+      "to": {
+        "block": "acc_mux",
+        "port": "a"
+      }
+    },
+    "alu__a": {
+      "net": "alu__a",
+      "bits": 8,
+      "from": {
+        "block": "acc",
+        "port": "q"
+      },
+      "to": {
+        "block": "alu",
+        "port": "a"
+      }
+    },
+    "alu__b": {
+      "net": "alu__b",
+      "bits": 8,
+      "from": {
+        "block": "mem_data_reg",
+        "port": "q"
+      },
+      "to": {
+        "block": "alu",
+        "port": "b"
+      }
+    },
+    "acc__en": {
+      "net": "acc__en",
+      "bits": 1,
+      "from": {
+        "block": "ctrl",
+        "port": "acc_load_en"
+      },
+      "to": {
+        "block": "acc",
+        "port": "en"
+      }
+    },
+    "mem_read_en": {
+      "net": "mem_read_en",
+      "bits": 1,
+      "from": {
+        "block": "ctrl",
+        "port": "mem_read_en"
+      },
+      "to": {
+        "block": "CPU8",
+        "port": "mem_read_en"
+      }
+    },
+    "mem_data_latched": {
+      "net": "mem_data_latched",
+      "bits": 8,
+      "from": {
+        "block": "mem_data_reg",
+        "port": "q"
+      },
+      "to": {
+        "block": "alu",
+        "port": "b"
+      }
+    },
+    "indirect_addr": {
+      "net": "indirect_addr",
+      "bits": 16,
+      "from": {
+        "block": "= indirect_addr",
+        "port": "out"
+      },
+      "to": {
+        "block": "= mem_addr",
+        "port": "in3"
+      }
+    },
+    "decoder__instruction": {
+      "net": "decoder__instruction",
+      "bits": 8,
+      "from": {
+        "block": "instr_reg",
+        "port": "q"
+      },
+      "to": {
+        "block": "decoder",
+        "port": "instruction"
+      }
+    },
+    "zero": {
+      "net": "zero_flag_out",
+      "bits": 1,
+      "from": {
+        "block": "zero_flag_reg",
+        "port": "q"
+      },
+      "to": {
+        "block": "CPU8",
+        "port": "zero_flag_out"
+      }
+    },
+    "halted": {
+      "net": "halted",
+      "bits": 1,
+      "from": {
+        "block": "ctrl",
+        "port": "halted"
+      },
+      "to": {
+        "block": "CPU8",
+        "port": "halted"
+      }
+    },
+    "decoder__sta_indirect": {
+      "net": "decoder__sta_indirect",
+      "bits": 1,
+      "from": {
+        "block": "decoder",
+        "port": "sta_indirect"
+      },
+      "to": {
+        "block": "ctrl",
+        "port": "is_sta_indirect"
+      }
+    },
+    "alu__cout": {
+      "net": "alu__cout",
+      "bits": 1,
+      "from": {
+        "block": "= cout",
+        "port": "out"
+      },
+      "to": {
+        "block": "alu",
+        "port": "cout"
+      }
+    },
+    "alu__overflow": {
+      "net": "alu__overflow",
+      "bits": 1,
+      "from": {
+        "block": "= overflow",
+        "port": "out"
+      },
+      "to": {
+        "block": "alu",
+        "port": "overflow"
+      }
+    }
+  },
+  "mos6502": {
+    "addr": {
+      "net": "addr",
+      "bits": 16,
+      "from": {
+        "block": "= addr",
+        "port": "out"
+      },
+      "to": {
+        "block": "MOS 6502",
+        "port": "addr"
+      }
+    },
+    "data": {
+      "net": "data_in",
+      "bits": 8,
+      "from": {
+        "block": "Input",
+        "port": "data_in"
+      },
+      "to": {
+        "block": "MOS 6502",
+        "port": "data_in"
+      }
+    },
+    "opcode": {
+      "net": "decoder__opcode",
+      "bits": 8,
+      "from": {
+        "block": "ir",
+        "port": "opcode"
+      },
+      "to": {
+        "block": "decoder",
+        "port": "opcode"
+      }
+    },
+    "loadLo": {
+      "net": "ir__load_operand_lo",
+      "bits": 1,
+      "from": {
+        "block": "control",
+        "port": "load_operand_lo"
+      },
+      "to": {
+        "block": "ir",
+        "port": "load_operand_lo"
+      }
+    },
+    "loadHi": {
+      "net": "ir__load_operand_hi",
+      "bits": 1,
+      "from": {
+        "block": "control",
+        "port": "load_operand_hi"
+      },
+      "to": {
+        "block": "ir",
+        "port": "load_operand_hi"
+      }
+    },
+    "latch": {
+      "net": "alatch_addr",
+      "bits": 16,
+      "from": {
+        "block": "addr_latch",
+        "port": "addr"
+      },
+      "to": {
+        "block": "MOS 6502",
+        "port": "alatch_addr"
+      }
+    },
+    "nextAddr": {
+      "net": "addr",
+      "bits": 16,
+      "from": {
+        "block": "= addr",
+        "port": "out"
+      },
+      "to": {
+        "block": "MOS 6502",
+        "port": "addr"
+      }
+    },
+    "pc": {
+      "net": "reg_pc",
+      "bits": 16,
+      "from": {
+        "block": "pc",
+        "port": "pc"
+      },
+      "to": {
+        "block": "MOS 6502",
+        "port": "reg_pc"
+      }
+    },
+    "state": {
+      "net": "state",
+      "bits": 8,
+      "from": {
+        "block": "control",
+        "port": "state"
+      },
+      "to": {
+        "block": "MOS 6502",
+        "port": "state"
+      }
+    },
+    "sync": {
+      "net": "sync",
+      "bits": 1,
+      "from": {
+        "block": "= sync",
+        "port": "out"
+      },
+      "to": {
+        "block": "MOS 6502",
+        "port": "sync"
+      }
+    },
+    "rw": {
+      "net": "rw",
+      "bits": 1,
+      "from": {
+        "block": "= rw",
+        "port": "out"
+      },
+      "to": {
+        "block": "MOS 6502",
+        "port": "rw"
+      }
+    },
+    "mode": {
+      "net": "decoder__addr_mode",
+      "bits": 4,
+      "from": {
+        "block": "decoder",
+        "port": "addr_mode"
+      },
+      "to": {
+        "block": "control",
+        "port": "addr_mode"
+      }
+    },
+    "baseCycles": {
+      "net": "decoder__cycles_base",
+      "bits": 3,
+      "from": {
+        "block": "= cycles_base",
+        "port": "out"
+      },
+      "to": {
+        "block": "decoder",
+        "port": "cycles_base"
+      }
+    },
+    "operand": {
+      "net": "ir__operand",
+      "bits": 16,
+      "from": {
+        "block": "= operand",
+        "port": "out"
+      },
+      "to": {
+        "block": "ir",
+        "port": "operand"
+      }
+    },
+    "ptrHi": {
+      "net": "acalc_ptr_addr_hi",
+      "bits": 16,
+      "from": {
+        "block": "addr_calc",
+        "port": "ptr_addr_hi"
+      },
+      "to": {
+        "block": "= addr",
+        "port": "in1"
+      }
+    },
+    "effective": {
+      "net": "agen_eff_addr",
+      "bits": 16,
+      "from": {
+        "block": "addr_gen",
+        "port": "eff_addr"
+      },
+      "to": {
+        "block": "addr_latch",
+        "port": "addr_in"
+      }
+    }
+  },
+  "apple2": {
+    "addr": {
+      "net": "ram_addr",
+      "bits": 16,
+      "from": {
+        "block": "= ram_addr",
+        "port": "out"
+      },
+      "to": {
+        "block": "Apple II",
+        "port": "ram_addr"
+      }
+    },
+    "we": {
+      "net": "ram_we",
+      "bits": 1,
+      "from": {
+        "block": "= ram_we",
+        "port": "out"
+      },
+      "to": {
+        "block": "Apple II",
+        "port": "ram_we"
+      }
+    },
+    "byte": {
+      "net": "d",
+      "bits": 8,
+      "from": {
+        "block": "cpu",
+        "port": "do_out"
+      },
+      "to": {
+        "block": "Apple II",
+        "port": "d"
+      }
+    },
+    "pc": {
+      "net": "pc_debug",
+      "bits": 16,
+      "from": {
+        "block": "cpu",
+        "port": "debug_pc"
+      },
+      "to": {
+        "block": "Apple II",
+        "port": "pc_debug"
+      }
+    },
+    "opcode": {
+      "net": "opcode_debug",
+      "bits": 8,
+      "from": {
+        "block": "cpu",
+        "port": "debug_opcode"
+      },
+      "to": {
+        "block": "Apple II",
+        "port": "opcode_debug"
+      }
+    },
+    "a": {
+      "net": "a_debug",
+      "bits": 8,
+      "from": {
+        "block": "cpu",
+        "port": "debug_a"
+      },
+      "to": {
+        "block": "Apple II",
+        "port": "a_debug"
+      }
+    },
+    "x": {
+      "net": "x_debug",
+      "bits": 8,
+      "from": {
+        "block": "cpu",
+        "port": "debug_x"
+      },
+      "to": {
+        "block": "Apple II",
+        "port": "x_debug"
+      }
+    }
+  },
+  "gameboy": {
+    "debug_pc": {
+      "net": "debug_pc",
+      "bits": 16,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_cpu_pc"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_pc"
+      }
+    },
+    "debug_ir": {
+      "net": "debug_ir",
+      "bits": 8,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_ir"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_ir"
+      }
+    },
+    "debug_acc": {
+      "net": "debug_acc",
+      "bits": 8,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_cpu_acc"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_acc"
+      }
+    },
+    "debug_t_state": {
+      "net": "debug_t_state",
+      "bits": 3,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_t_state"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_t_state"
+      }
+    },
+    "joystick": {
+      "net": "joystick",
+      "bits": 8,
+      "from": {
+        "block": "Input",
+        "port": "joystick"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "joystick"
+      }
+    },
+    "debug_clken": {
+      "net": "debug_clken",
+      "bits": 1,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_clken"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_clken"
+      }
+    },
+    "boot_rom_addr": {
+      "net": "boot_rom_addr",
+      "bits": 8,
+      "from": {
+        "block": "gb_core",
+        "port": "boot_rom_addr"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "boot_rom_addr"
+      }
+    },
+    "debug_f": {
+      "net": "debug_f",
+      "bits": 8,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_f"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_f"
+      }
+    },
+    "debug_b": {
+      "net": "debug_b",
+      "bits": 8,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_b"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_b"
+      }
+    },
+    "debug_h": {
+      "net": "debug_h",
+      "bits": 8,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_h"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_h"
+      }
+    },
+    "debug_l": {
+      "net": "debug_l",
+      "bits": 8,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_l"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_l"
+      }
+    },
+    "debug_m_cycle": {
+      "net": "debug_m_cycle",
+      "bits": 3,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_m_cycle"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_m_cycle"
+      }
+    },
+    "debug_halt_n": {
+      "net": "debug_halt_n",
+      "bits": 1,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_halt_n"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_halt_n"
+      }
+    },
+    "debug_bus_a": {
+      "net": "debug_bus_a",
+      "bits": 8,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_bus_a"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_bus_a"
+      }
+    },
+    "debug_bus_b": {
+      "net": "debug_bus_b",
+      "bits": 8,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_bus_b"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_bus_b"
+      }
+    },
+    "debug_alu_op": {
+      "net": "debug_alu_op",
+      "bits": 4,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_alu_op"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_alu_op"
+      }
+    },
+    "debug_alu_result": {
+      "net": "debug_alu_result",
+      "bits": 8,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_alu_result"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_alu_result"
+      }
+    },
+    "ext_bus_addr": {
+      "net": "ext_bus_addr",
+      "bits": 15,
+      "from": {
+        "block": "gb_core",
+        "port": "ext_bus_addr"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "ext_bus_addr"
+      }
+    },
+    "ext_bus_a15": {
+      "net": "ext_bus_a15",
+      "bits": 1,
+      "from": {
+        "block": "gb_core",
+        "port": "ext_bus_a15"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "ext_bus_a15"
+      }
+    },
+    "cart_rd": {
+      "net": "cart_rd",
+      "bits": 1,
+      "from": {
+        "block": "gb_core",
+        "port": "cart_rd"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "cart_rd"
+      }
+    },
+    "cart_wr": {
+      "net": "cart_wr",
+      "bits": 1,
+      "from": {
+        "block": "gb_core",
+        "port": "cart_wr"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "cart_wr"
+      }
+    },
+    "cart_do": {
+      "net": "cart_do",
+      "bits": 8,
+      "from": {
+        "block": "Input",
+        "port": "cart_do"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "cart_do"
+      }
+    },
+    "cart_di": {
+      "net": "cart_di",
+      "bits": 8,
+      "from": {
+        "block": "gb_core",
+        "port": "cart_di"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "cart_di"
+      }
+    },
+    "lcd_ce": {
+      "net": "lcd_ce",
+      "bits": 1,
+      "from": {
+        "block": "speed_ctrl",
+        "port": "ce"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "lcd_ce"
+      }
+    },
+    "lcd_clkena": {
+      "net": "lcd_clkena",
+      "bits": 1,
+      "from": {
+        "block": "gb_core",
+        "port": "lcd_clkena"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "lcd_clkena"
+      }
+    },
+    "lcd_mode": {
+      "net": "lcd_mode",
+      "bits": 2,
+      "from": {
+        "block": "gb_core",
+        "port": "lcd_mode"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "lcd_mode"
+      }
+    },
+    "lcd_data_gb": {
+      "net": "lcd_data_gb",
+      "bits": 2,
+      "from": {
+        "block": "gb_core",
+        "port": "lcd_data_gb"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "lcd_data_gb"
+      }
+    },
+    "lcd_on": {
+      "net": "lcd_on",
+      "bits": 1,
+      "from": {
+        "block": "gb_core",
+        "port": "lcd_on"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "lcd_on"
+      }
+    },
+    "lcd_vsync": {
+      "net": "lcd_vsync",
+      "bits": 1,
+      "from": {
+        "block": "gb_core",
+        "port": "lcd_vsync"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "lcd_vsync"
+      }
+    },
+    "boot_rom_do": {
+      "net": "boot_rom_do",
+      "bits": 8,
+      "from": {
+        "block": "Input",
+        "port": "boot_rom_do"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "boot_rom_do"
+      }
+    }
+  },
+  "riscv": {
+    "debug_pc": {
+      "net": "debug_pc",
+      "bits": 32,
+      "from": {
+        "block": "pc_reg",
+        "port": "pc"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "debug_pc"
+      }
+    },
+    "debug_inst": {
+      "net": "debug_inst",
+      "bits": 32,
+      "from": {
+        "block": "c_decoder",
+        "port": "inst_out"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "debug_inst"
+      }
+    },
+    "pc_next": {
+      "net": "pc_next",
+      "bits": 32,
+      "from": {
+        "block": "= pc_next",
+        "port": "out"
+      },
+      "to": {
+        "block": "pc_reg",
+        "port": "pc_next"
+      }
+    },
+    "branch_target": {
+      "net": "branch_target",
+      "bits": 32,
+      "from": {
+        "block": "= branch_target",
+        "port": "out"
+      },
+      "to": {
+        "block": "= pc_next",
+        "port": "in3"
+      }
+    },
+    "branch_taken": {
+      "net": "branch_taken",
+      "bits": 1,
+      "from": {
+        "block": "branch_cond",
+        "port": "branch_taken"
+      },
+      "to": {
+        "block": "= pc_next",
+        "port": "in2"
+      }
+    },
+    "rs1_data": {
+      "net": "rs1_data",
+      "bits": 32,
+      "from": {
+        "block": "regfile",
+        "port": "rs1_data"
+      },
+      "to": {
+        "block": "branch_cond",
+        "port": "rs1_data"
+      }
+    },
+    "alu_result": {
+      "net": "alu_result",
+      "bits": 32,
+      "from": {
+        "block": "alu",
+        "port": "result"
+      },
+      "to": {
+        "block": "= rd_data",
+        "port": "in1"
+      }
+    },
+    "rd_data": {
+      "net": "rd_data",
+      "bits": 32,
+      "from": {
+        "block": "= rd_data",
+        "port": "out"
+      },
+      "to": {
+        "block": "regfile",
+        "port": "rd_data"
+      }
+    },
+    "reg_write_final": {
+      "net": "reg_write_final",
+      "bits": 1,
+      "from": {
+        "block": "= reg_write_final",
+        "port": "out"
+      },
+      "to": {
+        "block": "regfile",
+        "port": "rd_we"
+      }
+    },
+    "data_we": {
+      "net": "data_we",
+      "bits": 1,
+      "from": {
+        "block": "= data_we",
+        "port": "out"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "data_we"
+      }
+    },
+    "data_addr": {
+      "net": "data_addr",
+      "bits": 32,
+      "from": {
+        "block": "= data_addr",
+        "port": "out"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "data_addr"
+      }
+    },
+    "data_wdata": {
+      "net": "data_wdata",
+      "bits": 32,
+      "from": {
+        "block": "= data_wdata",
+        "port": "out"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "data_wdata"
+      }
+    },
+    "data_ptw_addr1": {
+      "net": "data_ptw_addr1",
+      "bits": 32,
+      "from": {
+        "block": "= data_ptw_addr1_calc",
+        "port": "out"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "data_ptw_addr1"
+      }
+    },
+    "data_ptw_addr0": {
+      "net": "data_ptw_addr0",
+      "bits": 32,
+      "from": {
+        "block": "= data_ptw_addr0_calc",
+        "port": "out"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "data_ptw_addr0"
+      }
+    },
+    "data_eff_perm_w": {
+      "net": "data_eff_perm_w",
+      "bits": 1,
+      "from": {
+        "block": "= data_eff_perm_w",
+        "port": "out"
+      },
+      "to": {
+        "block": "= data_write_ok",
+        "port": "in1"
+      }
+    },
+    "data_ptw_pte1": {
+      "net": "data_ptw_pte1",
+      "bits": 32,
+      "from": {
+        "block": "Input",
+        "port": "data_ptw_pte1"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "data_ptw_pte1"
+      }
+    },
+    "data_ptw_pte0": {
+      "net": "data_ptw_pte0",
+      "bits": 32,
+      "from": {
+        "block": "Input",
+        "port": "data_ptw_pte0"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "data_ptw_pte0"
+      }
+    },
+    "data_page_fault": {
+      "net": "data_page_fault",
+      "bits": 1,
+      "from": {
+        "block": "= data_page_fault",
+        "port": "out"
+      },
+      "to": {
+        "block": "= data_we",
+        "port": "in2"
+      }
+    },
+    "trap_taken": {
+      "net": "trap_taken",
+      "bits": 1,
+      "from": {
+        "block": "= trap_taken",
+        "port": "out"
+      },
+      "to": {
+        "block": "csrfile",
+        "port": "write_we2"
+      }
+    },
+    "trap_cause": {
+      "net": "trap_cause",
+      "bits": 32,
+      "from": {
+        "block": "= trap_cause",
+        "port": "out"
+      },
+      "to": {
+        "block": "csrfile",
+        "port": "write_data2"
+      }
+    },
+    "trap_tval": {
+      "net": "trap_tval",
+      "bits": 32,
+      "from": {
+        "block": "= trap_tval",
+        "port": "out"
+      },
+      "to": {
+        "block": "csrfile",
+        "port": "write_data4"
+      }
+    },
+    "rs1": {
+      "net": "rs1",
+      "bits": 5,
+      "from": {
+        "block": "decoder",
+        "port": "rs1"
+      },
+      "to": {
+        "block": "regfile",
+        "port": "rs1_addr"
+      }
+    },
+    "rs2": {
+      "net": "rs2",
+      "bits": 5,
+      "from": {
+        "block": "decoder",
+        "port": "rs2"
+      },
+      "to": {
+        "block": "regfile",
+        "port": "rs2_addr"
+      }
+    },
+    "rd": {
+      "net": "rd",
+      "bits": 5,
+      "from": {
+        "block": "decoder",
+        "port": "rd"
+      },
+      "to": {
+        "block": "regfile",
+        "port": "rs3_addr"
+      }
+    },
+    "rs2_data": {
+      "net": "rs2_data",
+      "bits": 32,
+      "from": {
+        "block": "regfile",
+        "port": "rs2_data"
+      },
+      "to": {
+        "block": "branch_cond",
+        "port": "rs2_data"
+      }
+    },
+    "imm": {
+      "net": "imm",
+      "bits": 32,
+      "from": {
+        "block": "imm_gen",
+        "port": "imm"
+      },
+      "to": {
+        "block": "= jal_target",
+        "port": "in1"
+      }
+    },
+    "alu_a": {
+      "net": "alu_a",
+      "bits": 32,
+      "from": {
+        "block": "= alu_a",
+        "port": "out"
+      },
+      "to": {
+        "block": "alu",
+        "port": "a"
+      }
+    },
+    "alu_b": {
+      "net": "alu_b",
+      "bits": 32,
+      "from": {
+        "block": "= alu_b",
+        "port": "out"
+      },
+      "to": {
+        "block": "alu",
+        "port": "b"
+      }
+    },
+    "branch": {
+      "net": "branch",
+      "bits": 1,
+      "from": {
+        "block": "decoder",
+        "port": "branch"
+      },
+      "to": {
+        "block": "= pc_next",
+        "port": "in1"
+      }
+    },
+    "pc_plus4": {
+      "net": "pc_plus4",
+      "bits": 32,
+      "from": {
+        "block": "= pc_plus4",
+        "port": "out"
+      },
+      "to": {
+        "block": "= pc_next",
+        "port": "in10"
+      }
+    },
+    "data_vaddr": {
+      "net": "data_vaddr",
+      "bits": 32,
+      "from": {
+        "block": "= data_vaddr",
+        "port": "out"
+      },
+      "to": {
+        "block": "= data_ptw_addr1_calc",
+        "port": "in1"
+      }
+    },
+    "data_paddr": {
+      "net": "data_paddr",
+      "bits": 32,
+      "from": {
+        "block": "= data_paddr",
+        "port": "out"
+      },
+      "to": {
+        "block": "= data_addr",
+        "port": "in2"
+      }
+    },
+    "data_funct3": {
+      "net": "data_funct3",
+      "bits": 3,
+      "from": {
+        "block": "= data_funct3",
+        "port": "out"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "data_funct3"
+      }
+    },
+    "satp_translate": {
+      "net": "satp_translate",
+      "bits": 1,
+      "from": {
+        "block": "= satp_translate",
+        "port": "out"
+      },
+      "to": {
+        "block": "itlb",
+        "port": "lookup_en"
+      }
+    },
+    "priv_mode": {
+      "net": "priv_mode",
+      "bits": 2,
+      "from": {
+        "block": "priv_mode_reg",
+        "port": "mode"
+      },
+      "to": {
+        "block": "= priv_is_u",
+        "port": "in1"
+      }
+    },
+    "debug_x1": {
+      "net": "debug_x1",
+      "bits": 32,
+      "from": {
+        "block": "regfile",
+        "port": "debug_x1"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "debug_x1"
+      }
+    },
+    "debug_x2": {
+      "net": "debug_x2",
+      "bits": 32,
+      "from": {
+        "block": "regfile",
+        "port": "debug_x2"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "debug_x2"
+      }
+    },
+    "debug_x10": {
+      "net": "debug_x10",
+      "bits": 32,
+      "from": {
+        "block": "regfile",
+        "port": "debug_x10"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "debug_x10"
+      }
+    },
+    "debug_x11": {
+      "net": "debug_x11",
+      "bits": 32,
+      "from": {
+        "block": "regfile",
+        "port": "debug_x11"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "debug_x11"
+      }
+    }
+  }
+}

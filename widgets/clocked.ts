@@ -1,3 +1,4 @@
+import { probe } from './probe';
 import { html } from 'lit-html';
 import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
 import { renderTiming } from '@circt/visualizer';
@@ -5,7 +6,7 @@ import type { Sample } from './protocol';
 
 export const hex = (value: number, length = 2) => '$' + value.toString(16).toUpperCase().padStart(length, '0');
 
-export function counterView(samples: Sample[], cursor: number, narrow: boolean, inspect: (index: number) => void) {
+export function counterView(samples: Sample[], cursor: number, narrow: boolean, inspect: (index: number) => void, debuggerOpen = false) {
   const size = narrow ? 8 : 14;
   const selected = samples.findIndex(s => s.ticks === cursor);
   const end = selected < 0 ? samples.length : Math.min(samples.length, Math.max(size, selected + size));
@@ -13,6 +14,15 @@ export function counterView(samples: Sample[], cursor: number, narrow: boolean, 
   const index = Math.max(0, cursor < 0 ? visible.length - 1 : visible.findIndex(s => s.ticks === cursor));
   const current = visible[index];
   const count = current.pins.count;
+  if (debuggerOpen) return html`<div class="counter-body">
+    <div class="count-line"><span>${cursor < 0 ? 'Live' : 'Selected'} clock edge</span><strong>${current.ticks}</strong></div>
+    <div class="count-word">
+      <div class="count-cells" aria-label="Counter bits, most significant first">
+        ${[3,2,1,0].map(i => html`<div><span>Q${i}</span><b data-on=${count >> i & 1}>${count >> i & 1}</b></div>`)}
+      </div>
+      <div class="count-line">count[3:0]<output data-pin="count">${count}</output></div>
+    </div>
+  </div>`;
   const width = narrow ? 346 : 566;
   const lanes = [3, 2, 1, 0].map(bit => ({
     name: 'Q' + bit,
@@ -47,11 +57,11 @@ export function counterView(samples: Sample[], cursor: number, narrow: boolean, 
   </div>`;
 }
 
-export function cpuView({ pins, ticks }: Sample, load: (a: number, b: number) => void) {
+export function cpuView({ pins, ticks }: Sample, load: (a: number, b: number) => void, inspect = false) {
   const { lhs, rhs, pc_out: pc, acc_out: acc, zero, halted, temp, result } = pins;
   const instructions = [
     [0x20, 'LDI', '#' + hex(lhs), 'Load ' + lhs],
-    [0x22, 'STA', '$0E', 'Save it'],
+    [0x22, 'STA', '$0E', 'Store operand'],
     [0x23, 'LDI', '#' + hex(rhs), 'Load ' + rhs],
     [0x25, 'ADD', '$0E', 'Add saved byte'],
     [0x26, 'STA', '$0F', 'Store result'],
@@ -78,8 +88,10 @@ export function cpuView({ pins, ticks }: Sample, load: (a: number, b: number) =>
           </li>`)}
       </ol>
       <dl aria-label="Register and memory values">
-        ${[['PC', hex(pc)], ['ACC', hex(acc)], ['Z', zero], ['$0E', hex(temp)], ['$0F', hex(result)]].map(
-          ([name, value]) => html`<div><dt>${name}</dt><dd data-register=${name}>${value}</dd></div>`)}
+        ${[['PC', hex(pc), 'pc_out'], ['ACC', hex(acc), 'acc_out'], ['Z', zero, 'zero'],
+          ['$0E', hex(temp), ''], ['$0F', hex(result), '']].map(
+          ([name, value, pin]) => html`<div><dt>${name}</dt><dd>${probe(String(pin),
+            html`<span data-register=${name}>${value}</span>`, inspect)}</dd></div>`)}
       </dl>
     </div>
   </div>`;

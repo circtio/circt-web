@@ -92,9 +92,13 @@ export function createSimStatusRuntimeService({
     return (1n << BigInt(width)) - 1n;
   }
 
+  // The picker previews a runner and its default backend before Load.
+  // Keep rates and status tied to the machine that still owns the clock.
+  let loaded: { sim: Unsafe; preset: Unsafe; backend: Unsafe } | null = null;
   function describeStatus(clockValue: Unsafe) {
-    const backendDef = getBackendDef(state.backend);
     if (!runtime.sim) {
+      loaded = null;
+      const backendDef = getBackendDef(state.backend);
       return {
         simStatus: runtime.workerError || 'Simulator not initialized',
         traceStatus: 'Trace disabled',
@@ -106,12 +110,17 @@ export function createSimStatusRuntimeService({
       };
     }
 
+    const selection = currentRunnerPreset();
+    if (!loaded || loaded.sim !== runtime.sim) {
+      loaded = { sim: runtime.sim, preset: selection, backend: state.backend };
+    }
+    const preset = loaded.preset;
+    const backendDef = getBackendDef(loaded.backend);
     const sigs = resolveSignalCount(runtime);
     const regs = runtime.sim.reg_count();
     const clk = selectedClock(clockValue);
     const mode = clk ? runtime.sim.clock_mode(clk) : null;
     const clockPart = clk ? ` | clock ${clk}${mode && mode !== 'unknown' ? ` (${mode})` : ''}` : '';
-    const preset = currentRunnerPreset();
     const timing = resolveTimingConfig(preset);
     const cyclesPerSecond = Math.max(0, Number(runtime.throughput?.cyclesPerSecond) || 0);
     const cpuHertz = cyclesPerSecond / timing.cyclesPerHertz;
@@ -146,6 +155,7 @@ export function createSimStatusRuntimeService({
       traceStatus,
       backendStatus,
       runnerStatus,
+      pendingSelection: selection.id !== preset.id,
       apple2KeyStatus: isApple2UiEnabled() ? `Keyboard queue: ${state.apple2.keyQueue.length}` : null,
       updateIoToggles: true,
       syncReason: 'refreshStatus'

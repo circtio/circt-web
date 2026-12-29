@@ -4,6 +4,31 @@ This Bun project provides the browser application, simulation workers,
 checks for packaged assets and production bundle. It consumes the
 [visualizer](https://github.com/circtio/circt-visualizer) from a sibling checkout.
 
+## Simulator controls
+
+In the [hosted simulator](https://circt.io/simulator/), choose a runner and
+select **Load**. The header keeps **Run**, **Pause**, **Step**, **Reset**,
+the cycle counter and **Terminal** accessible across views. Open **Settings**
+to choose a backend, set the clock and step size or switch between **Dark**
+and **Light**. The browser remembers the theme. On narrow screens, press
+**Escape** to close the settings drawer.
+
+With the tab bar focused, use **Left** or **Right** to switch views.
+**Home** selects **I/O** and **End** selects **Editor**. Under **Waveforms**,
+type part of a signal name to filter the suggestions. Press **Enter**
+to add a watch or a value breakpoint. Open **Trace settings** to start
+a recording and save VCD. **Components** shows the hierarchy and
+available source files.
+
+In **Schematic**, search for a signal or module, then choose **Find**.
+Select a wire or a routed name in **Live Signals** to inspect its width
+and current value. **Start trace** enables
+wire activity. With the canvas focused, arrows pan, `+` and `-` zoom,
+`F` fits the diagram and `0` restores the initial view. **Enter** opens
+a selected child module and **Escape** clears the selection. See the
+[schematic controls](https://github.com/circtio/circt-docs/blob/main/docs/web_simulator.md#schematic-renderer)
+for pointer and touch navigation.
+
 ## Test the web UI independently
 
 Install [Bun](https://bun.sh/) and check out both repositories under the
@@ -57,9 +82,10 @@ the workspace's absolute path to run them from another checkout. The
 
 ## Embeddable widgets
 
-Try the [interactive journal](https://circt.io/blog/) or configure a live
-model in the [embed builder](https://circt.io/#embed). Load the module
-once per page. Each instance has its own simulation worker.
+The [embed builder](https://circt.io/#embed) generates markup for a compiled
+model, preset and initial inputs. Load the module once per page. Each
+`circt-widget` runs in its own worker. The [blog](https://circt.io/blog/)
+pairs these models with local Ruby tests.
 
 ```html
 <script type="module" src="https://circt.io/embed/v1/embed.js"></script>
@@ -78,11 +104,25 @@ module. The **iframe** option in each widget provides a suggested height.
 
 ### Configure a widget
 
-`demo` selects a model. The default `compact` view preserves the original
-v1 embed. Use `view="inspect"` to explore measured signal paths, compare
-waveforms and open the corresponding Ruby implementation. The Game Boy
-also has a `cutaway` view for the complete handheld with a live LCD.
-It requires the media build and cannot be combined with a preset.
+`demo` selects a model. The default `compact` view provides the model's
+input and simulation controls. `view="inspect"` links the schematic to
+three inspection views.
+
+- **Waveforms** plots measured pins from the compiled model. Use **Probe**
+  or select a waveform. Direct probe buttons on values such as CPU8's
+  accumulator select that pin at the live sample. **Ruby** opens its source.
+- **Trace** lists the measured values by clock, read, input vector or LCD
+  dot. **Mark** retains a comparison point. **Live** follows the latest sample.
+- **Tests** runs the [built-in cases](widgets/checks.ts) automatically the
+  first time it opens. **Run tests** or `runTests()` repeats the checks on a
+  fresh model in a separate worker. The current inputs, state and trace
+  stay intact. The results list failed checks first.
+
+Use **Check** in Waveforms or Trace to compare a pin at the cursor with
+an unsigned decimal, hexadecimal (`0x`) or binary (`0b`) value. On clocked
+models, **Run until** starts at the next observation and stops on a match,
+a halt or the 64-sample limit. The Game Boy `cutaway` view shows the
+handheld with a live LCD. It requires the media build and a blank preset.
 
 `preset` selects a named program. CPU8 has `hash` and `x`, MOS 6502 has
 `absolute`, Apple II has `keyboard`, RISC-V has `registers` and `store`,
@@ -94,45 +134,114 @@ for presets and supported inputs with minimum, maximum and initial values.
 `options.js` exports `catalog`, `validOptions`, `parseInputs`, `frameHeight`
 and `embedCode` for tools that generate markup.
 
+### Inspect a schematic at a specific clock
+
+Click a wire or tab to its **Inspect** button and press Enter. The
+**Probe** selector, waveform lane and **Ruby** source link follow that
+signal. A slash across a bus marks its width in bits. The readout shows
+the probe ID, any different HDL net name and the value at the cursor.
+A dashed wire and a dash in the trace indicate a missing measurement.
+Use **Hex** or **Dec** to switch the display of buses wider than four bits.
+
+In **Waveforms**, select a sample to inspect both its signal and time.
+In **Trace**, select the clock in the first column, then a column heading
+to change signals at that clock. The history slider moves one retained
+sample at a time. **Previous change** and **Next change** find the nearest
+different reading on the active pin. Selecting history pauses playback.
+**Mark** holds a reference sample, **Clear** removes it and **Live** follows
+the newest sample. Stepping resumes from the current machine state.
+
+Where available, **Probes** opens **Schematic probes** and pauses playback.
+For longer lists, filter by signal ID, description, HDL net or module name.
+Changing the filter keeps all checked signals, including hidden matches.
+Choose one to eight signals and select **Apply** to update the diagram,
+waveform lanes and trace columns together. **Defaults** restores the
+preset's selection in the dialog. Use **Apply** to save or **Cancel**
+to discard changes. **Schematic** collapses the drawing independently.
+
+**Embed** copies the selected probes and the highlighted signal into the
+custom element or iframe. A fresh instance starts with the configured
+inputs. Export the CSV separately to retain the current measurements.
+
+```html
+<circt-widget demo="cpu" view="inspect"
+  probes="mem_addr,mem_write_en,mem_data_out"
+  probe="mem_write_en"></circt-widget>
+```
+
+Use one to eight distinct IDs from the circuit's `probes` in the catalog,
+in display order. `probe` defaults to the first ID in a custom list.
+Use `probe` alone for fixed diagrams such as the adder and counter.
+For logic gates, select the gate by its output, for example `probe="or_out"`.
+These options require Inspect view. An unknown signal or a highlight
+outside the specified list rejects the configuration.
+
+The drawing depends on the hardware.
+
+- `gates` draws the selected Boolean gate. In `adder`, probe either AND
+  gate and the final OR gate to distinguish generated and propagated
+  carry. **Truth table** selects input vectors and **Circuit** returns
+  to the gate drawing.
+- `counter`, `register`, `ram` and `alu` use component symbols. A triangle
+  marks the rising clock edge on the first three. The four-bit counter
+  feeds Q through an incrementer back to D. Its `count` probe reads Q.
+- Processor and board views show one representative connection per
+  selected signal. CPU8's `acc_out` runs from `acc.q` to `alu.a`.
+  The Apple II probe `byte` reads the eight-bit net `d` driven by
+  `cpu.do_out`. MOS 6502 `addr` and `nextAddr` sample the same address
+  bus before and after the edge. Use probe IDs in host commands.
+
 ### Drive a widget from your page
 
-The custom element handles sizing and sends commands to its own iframe.
-Listen for `ready` on that element after the first load and `sample` for
-new values. Each sample includes numeric `detail.pins`, `detail.ticks` and
-a boolean `detail.running`. Gates also include `detail.gate`. Read the
-pins after the worker responds. A command returns before the circuit has
-advanced. Commands sent before startup queue the latest 32 requests.
+Subscribe to events on the custom element. The methods below return before
+the worker responds. At startup, the element queues up to 32 commands,
+keeping the most recent. `ready` signals that the first sample is available.
 
-Use `widget.action('step')`, `'run'`, `'pause'` or `'reset'` on clocked
-designs. Use `widget.control(name, value)` to drive an input. For example,
-`widget.control('lhs', 253)` changes the first byte of the CPU8 program.
+| Method | Behavior and events |
+| --- | --- |
+| `action(name)` | Issue `step`, `run`, `pause` or `reset` on a clocked model. `sample` reports live `pins`, `ticks`, `running` and an optional `gate` in `event.detail`. |
+| `control(name, value)` | Drive a model input. In Inspect view, `probe` selects a pin by ID. `cursor` selects a retained row, starting at zero for the oldest, or `-1` for live data. The `inspect` event reports `signal`, `pins`, `ticks`, `unit`, `index`, `live` and the optional comma-separated `probes` list. |
+| `runUntil(signal, expected)` | Set a one-shot value breakpoint on a clocked model in Inspect view. Supply an unsigned integer that fits the pin. Inspect the next stopped `sample` to verify the value and time. |
+| `requestTrace()` | In Inspect view, emit a `trace` event immediately and after each subsequent sample. Its detail contains `unit` and up to 64 `rows` with `ticks` and `pins`. |
+| `runTests()` | Run the preset's regression suite. `testresult` reports `passed`, `total` and `results`. Each row includes `label`, `signal`, `ticks`, `expected` and `actual`. A worker error emits `testerror` with a `message`. |
+| `compareFrames()` | On the default Game Boy model with media, replay frames 801–831 from the same checkpoint with and without Right held. Each `frames` event reports `offset`, `frame`, `ticks` and two 160 × 144 pixel arrays, `neutral` and `right`. Listen for `frameerror` on failure. |
 
-In Inspect view, `probe` selects a named pin and `cursor` selects a
-zero-based history row. Passing −1 returns to live state. A historical
-cursor pauses playback without changing the hardware. The `inspect` event
-reports `signal`, `pins`, `ticks`, `unit`, `index` and `live` for the selection.
-The `sample` event always describes live hardware. At most 64 observations
-are retained. Timing columns follow observed samples and can skip clock
-edges. **Mark** keeps a reference for comparison until cleared, evicted
-or reset. Check the [guide](https://circt.io/docs/tools/embedding) for
-sample units and controls. **CSV ↓** saves the retained window with the
-observation time in the first column and numeric probe values after it.
-An empty field indicates a missing observation, distinct from zero.
+For a reproducible [CPU8 store](https://circt.io/blog/cpu8/), use
+`demo="cpu" view="inspect"`. Subscribe to `trace` and `sample`, call
+`requestTrace()` and then `runUntil('mem_addr', 15)`. The default program
+asserts `mem_write_en` at clock 18 with `mem_data_out = 8`. At clock 19
+the RAM byte at address 15 changes to 8. The `sample` event exposes
+that byte in `pins.result`. `runTests()` also checks a zero store, where
+the write strobe is the only evidence of a write to initially empty RAM.
 
-| Demo | What to try | Example sampled pins |
+Selecting a historical row pauses playback and leaves hardware state
+intact. Use `ticks` to compare observations. Consecutive rows can span
+multiple clocks. **CSV** exports the current view.
+
+- In **Waveforms** or **Trace**, `circt-<demo>-trace.csv` contains sample
+  times and available probes, including those outside the visible set.
+  A blank cell means the pin was unavailable.
+- In **Tests**, `circt-<demo>-tests.csv` contains one row per assertion.
+  A clocked CPU uses `case,clock,signal,expected,actual,passed`. The second
+  column uses the model's time unit.
+
+The [embedding guide](https://circt.io/docs/tools/embedding)
+includes a Ruby trace check.
+
+| Demo | Inputs and operations | Example sampled pins |
 | --- | --- | --- |
-| `adder` | Set `a`, `b` and `cin` to 0 or 1. Pick a gate to probe it. | `sum`, `cout`, `propagate_bit` |
+| `adder` | Set `a`, `b` and `cin` to 0 or 1. Probe sum and carry for all eight vectors. | `sum`, `cout`, `propagate_bit` |
 | `gates` | Change `a`, `b` or `gate` (and, or, xor, not, nand, nor). | `and_out`, `xor_out`, `not_out` |
 | `counter` | Step one rising edge or reset to zero. | `count` |
 | `register` | Set `d`, `en` and `rst`, then clock a new byte in or hold it. | `q`, `en` |
 | `alu` | Set byte operands, `cin` and `op` (0–15). Compare carry with signed overflow. | `result`, `cout`, `overflow` |
 | `ram` | Set `addr` and `din` to bytes. Step with `we` asserted to write. | `dout`, `we` |
 | `pipeline` | Change `example` (0–4) to exercise forwarding, a load-use dependency, redirection and x0. | `forward_a`, `stall`, `flush_if_id` |
-| `cpu` | Set `lhs` and `rhs` to bytes. Step one instruction. | `pc_out`, `acc_out`, `result` |
+| `cpu` | Set `lhs` and `rhs` to bytes. Step one instruction. | `pc_out`, `acc_out`, `mem_write_en` |
 | `mos6502` | Set `pointer` to 254 or 255. Change any of `m12fe`, `m12ff`, `m1200` and `m1300` and `seek` to replay a bus read. | `addr`, `data`, `pc` |
 | `apple2` | Set `address` (0x400–0x7ff) or `byte` (0xa0–0xdf). Step to the next store. | `addr`, `byte`, `we` |
-| `riscv` | Set `example` to 0 or 1 for a complete signed or unsigned run, or set `bit13` and `seek` to a clock edge. | `debug_pc`, `taken`, `uartByte` |
-| `gameboy` | Set `scene` to title, menu or level1. Use `tap` with a button name. Step one LCD frame. | `frame`, `pc`, `buttons` |
+| `riscv` | Set `example` to 0 or 1 for a complete signed or unsigned run, or set `bit13` and `seek` to a clock edge. | `debug_pc`, `branch_taken`, `pc_next` |
+| `gameboy` | Set `scene` to title, menu or level1. Use `tap` with a button name. Step one LCD frame. | `debug_pc`, `debug_ir`, `joystick` |
 
 Widgets load lazily. Use `loading="eager"` for a widget at the top of a
 page. Explicit input and step commands work offscreen, while automatic
@@ -144,7 +253,7 @@ or `inputs` starts a fresh one.
 
 With the two sibling checkouts from the independent build above,
 `bun run build:widgets` creates `dist/embed/v1/` for eleven designs plus
-the three self-contained Game Boy teaching programs. The default Game Boy
+the three self-contained Game Boy programs. The default Game Boy
 checkpoint and cutaway need additional media. Serve the whole directory over HTTPS or
 localhost, preserving all relative paths. A separate origin needs CORS
 for the module and permission to load the publisher in a frame. Restrict
@@ -153,6 +262,9 @@ The frame checks message source and origin. The worker verifies model and
 binary digests before running. Each build uses local Wasm and compiled
 designs, so readers need neither Ruby nor compiler tools.
 
+Run `bun test test/components/widgets/checks.test.ts` to verify the built-in
+cases for every demo and preset against the compiled models. Only the
+checkpoint test is skipped when the optional Game Boy media are missing.
 After a media-free build, run `bunx playwright install chromium --only-shell`
 and `bun run test:widgets:standalone` to check every preset and verify that
 cartridge assets were excluded.
@@ -175,11 +287,17 @@ bun run test:widgets
 The small designs in [widgets/rtl](widgets/rtl) compile through CIRCT.
 The register, ALU, RAM and pipeline use the Ruby component and example
 libraries. [Probe generation](tools/widget_probes.rb) resolves the pin
-labels, widths and source anchors. `--check` also verifies that directory.
+labels, widths and Ruby source anchors. [Route generation](tools/widget_schematics.rb)
+maps probe IDs to HDL nets and verifies the endpoints and bus widths
+against the design. `--check` compares both generated manifests with
+`widgets/models/probes.json`, `widgets/models/probe_names.json` and
+`widgets/models/schematics.json`.
 CPU8, MOS 6502, RISC-V and Game Boy use the generated models from the
 full simulator. Apple II uses the packaged Verilator runner. After changing a
 design, regenerate the full simulator fixtures and run
 `bundle exec ruby web/tools/compile_widgets.rb` from the workspace to
 refresh the checked-in models. Run the check again before committing.
-The [interactive articles](https://circt.io/blog/)
-show how to connect controls, figures and text to live results.
+For a [coding agent task](https://circt.io/docs/tools/coding-agents),
+include the demo, preset, inputs and first mismatched pin and timestamp.
+Reproduce the failure in Ruby and rerun the [same checks](https://circt.io/docs/tools/verification)
+after rebuilding the model.

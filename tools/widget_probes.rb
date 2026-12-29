@@ -85,11 +85,14 @@ module WidgetProbes
       pipeline: example('riscv', 'pipeline/forwarding_unit', {
         forward_a: ['Bypass A', 2, 'forward_a <='], forward_b: ['Bypass B', 2, 'forward_b <='],
         ex_rs1_addr: ['EX rs1', 5, 'input :ex_rs1_addr'], mem_rd_addr: ['MEM rd', 5, 'input :mem_rd_addr'],
-        wb_rd_addr: ['WB rd', 5, 'input :wb_rd_addr']
+        wb_rd_addr: ['WB rd', 5, 'input :wb_rd_addr'], ex_rs2_addr: ['EX rs2', 5, 'input :ex_rs2_addr'],
+        mem_reg_write: ['MEM write', 1, 'input :mem_reg_write'], wb_reg_write: ['WB write', 1, 'input :wb_reg_write']
       }).merge(example('riscv', 'pipeline/hazard_unit', {
         stall: ['Stall', 1, 'stall <='], flush_if_id: ['IF flush', 1, 'flush_if_id <='],
         flush_id_ex: ['ID flush', 1, 'flush_id_ex <='], branch_taken: ['Branch', 1, 'redirect ='],
-        ex_mem_read: ['Load', 1, 'load_use_hazard =']
+        ex_mem_read: ['Load', 1, 'load_use_hazard ='], id_rs1_addr: ['ID rs1', 5, 'input :id_rs1_addr'],
+        id_rs2_addr: ['ID rs2', 5, 'input :id_rs2_addr'], ex_rd_addr: ['EX rd', 5, 'input :ex_rd_addr'],
+        mem_mem_read: ['MEM read', 1, 'input :mem_mem_read'], jump: ['Jump', 1, 'input :jump']
       })),
       cpu: example('cpu8', 'cpu/cpu', {
         pc_out: ['PC', 16, 'port :pc_current => :pc_out'], acc_out: ['ACC', 8, 'port [:acc, :q]'],
@@ -134,7 +137,20 @@ module WidgetProbes
         debug_pc: ['PC', 16, 'port [:gb_core, :debug_cpu_pc]'], debug_ir: ['Opcode', 8, 'port [:gb_core, :debug_ir]'],
         debug_acc: ['A', 8, 'port [:gb_core, :debug_cpu_acc]'], debug_t_state: ['T state', 3, 'port [:gb_core, :debug_t_state]'],
         joystick: ['Joypad', 8, 'input :joystick'], debug_clken: ['Clock en.', 1, 'port [:gb_core, :debug_clken]'],
-        boot_rom_addr: ['ROM addr', 8, 'port [:gb_core, :boot_rom_addr]']
+        boot_rom_addr: ['ROM addr', 8, 'port [:gb_core, :boot_rom_addr]'],
+        debug_f: ['Flags', 8, 'port [:gb_core, :debug_f]'], debug_b: ['B', 8, 'port [:gb_core, :debug_b]'],
+        debug_h: ['H', 8, 'port [:gb_core, :debug_h]'], debug_l: ['L', 8, 'port [:gb_core, :debug_l]'],
+        debug_m_cycle: ['M cycle', 3, 'port [:gb_core, :debug_m_cycle]'],
+        debug_halt_n: ['HALT n', 1, 'port [:gb_core, :debug_halt_n]'],
+        debug_bus_a: ['ALU A', 8, 'port [:gb_core, :debug_bus_a]'], debug_bus_b: ['ALU B', 8, 'port [:gb_core, :debug_bus_b]'],
+        debug_alu_op: ['ALU op', 4, 'port [:gb_core, :debug_alu_op]'],
+        debug_alu_result: ['ALU result', 8, 'port [:gb_core, :debug_alu_result]'],
+        ext_bus_addr: ['Cart addr', 15, 'port [:gb_core, :ext_bus_addr]'],
+        ext_bus_a15: ['Cart A15', 1, 'port [:gb_core, :ext_bus_a15]'],
+        cart_rd: ['Cart read', 1, 'port [:gb_core, :cart_rd]'], cart_wr: ['Cart write', 1, 'port [:gb_core, :cart_wr]'],
+        cart_do: ['From cart', 8, 'port :cart_do =>'], cart_di: ['To cart', 8, 'port [:gb_core, :cart_di]'],
+        lcd_ce: ['LCD clock', 1, 'lcd_ce <='], lcd_clkena: ['Pixel en.', 1, 'port [:gb_core, :lcd_clkena]'],
+        lcd_mode: ['LCD mode', 2, 'port [:gb_core, :lcd_mode]']
       }).merge(example('gameboy', 'gb', {
         lcd_data_gb: ['Shade', 2, 'port [:video_unit, :lcd_data_gb]'], lcd_on: ['LCD', 1, 'port [:video_unit, :lcd_on]'],
         lcd_vsync: ['VSync', 1, 'port [:video_unit, :lcd_vsync]'], boot_rom_do: ['ROM data', 8, 'boot_do <=']
@@ -151,7 +167,16 @@ module WidgetProbes
         data_ptw_pte1: ['L1 PTE', 32, 'input :data_ptw_pte1'], data_ptw_pte0: ['L0 PTE', 32, 'input :data_ptw_pte0'],
         data_page_fault: ['Page fault', 1, 'data_page_fault ='],
         trap_taken: ['Trap', 1, 'trap_taken ='], trap_cause: ['Cause', 32, 'trap_cause ='],
-        trap_tval: ['Value', 32, 'trap_tval =']
+        trap_tval: ['Value', 32, 'trap_tval ='],
+        rs1: ['rs1 index', 5, 'port [:decoder, :rs1]'], rs2: ['rs2 index', 5, 'port [:decoder, :rs2]'],
+        rd: ['rd index', 5, 'port [:decoder, :rd]'], rs2_data: ['rs2', 32, 'port [:regfile, :rs2_data]'],
+        imm: ['Immediate', 32, 'port [:imm_gen, :imm]'], alu_a: ['ALU A', 32, 'alu_a <='], alu_b: ['ALU B', 32, 'alu_b <='],
+        branch: ['Branch', 1, 'port [:decoder, :branch]'], pc_plus4: ['Sequential', 32, 'pc_plus4 <='],
+        data_vaddr: ['Virtual', 32, 'data_vaddr ='], data_paddr: ['Physical', 32, 'data_paddr ='],
+        data_funct3: ['Size', 3, 'data_funct3 <='], satp_translate: ['Translate', 1, 'satp_translate ='],
+        priv_mode: ['Privilege', 2, 'port [:priv_mode_reg, :mode]'],
+        debug_x1: ['x1', 32, 'port [:regfile, :debug_x1]'], debug_x2: ['x2', 32, 'port [:regfile, :debug_x2]'],
+        debug_x10: ['x10', 32, 'port [:regfile, :debug_x10]'], debug_x11: ['x11', 32, 'port [:regfile, :debug_x11]']
       })
     }
     JSON.pretty_generate(data) + "\n"

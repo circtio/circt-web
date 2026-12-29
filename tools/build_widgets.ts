@@ -63,7 +63,7 @@ await bundle('embed');
 await bundle('options');
 await Bun.write(join(staging, 'catalog.json'), JSON.stringify(catalog, null, 2) + '\n');
 await cp(join(root, 'fonts'), join(staging, 'fonts'), { recursive: true });
-const css = await Promise.all(['widget.css', 'inspection.css', 'cutaway.css', 'cpu/style.css', 'gameboy/style.css', 'apple2/style.css', 'mos6502/style.css', 'riscv/style.css'].map(name => Bun.file(join(root, name)).text()));
+const css = await Promise.all(['widget.css', 'inspection.css', 'schematic.css', 'cutaway.css', 'cpu/style.css', 'gameboy/style.css', 'apple2/style.css', 'mos6502/style.css', 'riscv/style.css'].map(name => Bun.file(join(root, name)).text()));
 await Bun.write(join(staging, 'widget.css'), css.join('\n'));
 const html = await Bun.file(join(root, 'index.html')).text();
 await Bun.write(join(staging, 'index.html'), html.replace('./widget.js', ui));

@@ -15,6 +15,7 @@ interface GraphViewport {
 
 interface HitElement {
   type?: string;
+  label?: string;
   componentId?: string;
   signalName?: string;
   liveName?: string;
@@ -27,6 +28,7 @@ interface HitElement {
 interface InteractionState {
   components: {
     selectedNodeId: string | null;
+    graphSelectedId?: string | null;
     graphLastTap: { nodeId: string; timeMs: number } | null;
     graphFocusId: string | null;
     graphShowChildren: boolean;
@@ -39,10 +41,12 @@ interface InteractionModel {
 }
 
 interface SpatialIndexLike {
-  queryPoint: (x: number, y: number) => HitElement | null;
+  queryPoint: (x: number, y: number, wireTolerance?: number) => HitElement | null;
 }
 
 interface CanvasLike {
+  title?: string;
+  setPointerCapture?: (id: number) => void;
   width: number;
   height: number;
   getBoundingClientRect: () => { left: number; top: number; width: number; height: number };
@@ -185,15 +189,19 @@ export function bindD3Interactions({
 
     const point = readMousePosition(event);
     const world = toWorldCoords(point.x, point.y);
-    const hit = spatialIndex.queryPoint(world.x, world.y);
+    const radius = (event as PointerEvent).pointerType === 'touch' ? 12 : 6;
+    const hit = spatialIndex.queryPoint(world.x, world.y, radius / (viewport?.scale || 1));
 
+    state.components.graphSelectedId = null;
     if (!hit) {
+      state.components.graphLastTap = null;
       state.components.graphHighlightedSignal = null;
       renderComponentViews();
       return;
     }
 
     if (isNetOrPin(hit)) {
+      state.components.graphLastTap = null;
       state.components.graphHighlightedSignal = readSignalHighlight(hit);
       renderComponentViews();
       return;
@@ -214,6 +222,8 @@ export function bindD3Interactions({
       );
 
       state.components.graphLastTap = { nodeId: componentId, timeMs: nowMs };
+      state.components.graphSelectedId = componentId;
+      state.components.graphHighlightedSignal = null;
 
       if (state.components.selectedNodeId !== componentId) {
         state.components.selectedNodeId = componentId;
@@ -237,7 +247,7 @@ export function bindD3Interactions({
 
     const prevScale = Number.isFinite(viewport.scale) ? viewport.scale : 1;
     const zoom = Math.exp(-(Number(event.deltaY) || 0) * ZOOM_SENSITIVITY);
-    const nextScale = clamp(prevScale * zoom, MIN_ZOOM_SCALE, MAX_ZOOM_SCALE);
+    const nextScale = clamp(prevScale * zoom, Math.min(prevScale, MIN_ZOOM_SCALE), MAX_ZOOM_SCALE);
     if (!Number.isFinite(nextScale) || Math.abs(nextScale - prevScale) < 1e-6) {
       return;
     }
@@ -262,6 +272,7 @@ export function bindD3Interactions({
       return;
     }
 
+    suppressClick = false;
     const tx = Number.isFinite(viewport.x) ? viewport.x : 0;
     const ty = Number.isFinite(viewport.y) ? viewport.y : 0;
     panState = {
@@ -305,6 +316,56 @@ export function bindD3Interactions({
     panState = null;
   }
 
+  const touches = new Map<number, { x: number; y: number }>();
+  function touchStart(event: PointerEvent) {
+    if (!viewport || event.pointerType !== 'touch' || touches.size >= 2) return;
+    suppressClick = touches.size > 0;
+    canvas.setPointerCapture?.(event.pointerId);
+    touches.set(event.pointerId, toScreenCoords(event.clientX, event.clientY));
+  }
+
+  function touchMove(event: PointerEvent) {
+    const prev = touches.get(event.pointerId);
+    if (!viewport || !prev) return;
+    const next = toScreenCoords(event.clientX, event.clientY);
+    if (!suppressClick && Math.hypot(next.x - prev.x, next.y - prev.y) < PAN_DRAG_THRESHOLD) return;
+    suppressClick = true;
+    // With two contacts, the untouched finger is a fixed point. Applying
+    // each update about it also handles a simultaneous two-finger pan.
+    const anchor = [...touches.values()].find(p => p !== prev);
+    if (anchor) {
+      const distance = (p: { x: number; y: number }) => Math.hypot(p.x - anchor.x, p.y - anchor.y);
+      const scale = clamp(viewport.scale * distance(next) / Math.max(1, distance(prev)),
+        Math.min(viewport.scale, MIN_ZOOM_SCALE), MAX_ZOOM_SCALE);
+      const ratio = scale / viewport.scale;
+      viewport.x = (next.x + anchor.x) / 2 + (viewport.x - (prev.x + anchor.x) / 2) * ratio;
+      viewport.y = (next.y + anchor.y) / 2 + (viewport.y - (prev.y + anchor.y) / 2) * ratio;
+      viewport.scale = scale;
+    } else {
+      viewport.x += next.x - prev.x;
+      viewport.y += next.y - prev.y;
+    }
+    touches.set(event.pointerId, next);
+    renderNow();
+  }
+
+  function touchEnd(event: PointerEvent) {
+    touches.delete(event.pointerId);
+  }
+
+  function hover(event: MouseEvent) {
+    if (panState || touches.size) return;
+    const point = toWorldCoords(event.clientX, event.clientY);
+    const hit = spatialIndex.queryPoint(point.x, point.y, 6 / (viewport?.scale || 1));
+    const title = hit?.signalName || hit?.liveName || hit?.label || '';
+    if (canvas.title !== title) canvas.title = title;
+  }
+
+  addListener(canvas, 'pointerdown', touchStart as EventListener);
+  addListener(canvas, 'pointermove', touchMove as EventListener);
+  addListener(canvas, 'pointerup', touchEnd as EventListener);
+  addListener(canvas, 'pointercancel', touchEnd as EventListener);
+  addListener(canvas, 'mousemove', hover as EventListener);
   addListener(canvas, 'click', handleClick as EventListener);
   addListener(canvas, 'wheel', handleWheel as EventListener, wheelListenerOptions);
   addListener(canvas, 'mousedown', handleMouseDown as EventListener);
@@ -312,6 +373,11 @@ export function bindD3Interactions({
   addListener(globalTarget, 'mouseup', handleMouseUp as EventListener);
 
   function destroy(): void {
+    removeListener(canvas, 'pointerdown', touchStart as EventListener);
+    removeListener(canvas, 'pointermove', touchMove as EventListener);
+    removeListener(canvas, 'pointerup', touchEnd as EventListener);
+    removeListener(canvas, 'pointercancel', touchEnd as EventListener);
+    removeListener(canvas, 'mousemove', hover as EventListener);
     removeListener(canvas, 'click', handleClick as EventListener);
     removeListener(canvas, 'wheel', handleWheel as EventListener, wheelListenerOptions);
     removeListener(canvas, 'mousedown', handleMouseDown as EventListener);

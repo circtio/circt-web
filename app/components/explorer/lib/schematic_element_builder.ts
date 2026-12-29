@@ -1,4 +1,5 @@
 import type { SchematicElement } from '@circt/visualizer';
+import { schematicConnectionWidth } from './inspector_model';
 import {
   asRecord,
   asStringArray,
@@ -391,7 +392,7 @@ export function createSchematicElementBuilder({
 
       const netSignal = netSignalById.get(netId);
       const direction = normalizeDirection(wireRecord.direction || 'inout');
-      const width = readWidth(wireRecord.width, netSignal?.width || 1);
+      const width = schematicConnectionWidth(netSignal?.width, wireRecord.width);
       const signalName = String(wireRecord.signal || netSignal?.name || '').trim();
       const liveName = String(wireRecord.live_name || netSignal?.liveName || '').trim();
       const valueKey = String(netSignal?.valueKey || (signalName ? `${focusNode.path}::${signalName}` : '')).trim();

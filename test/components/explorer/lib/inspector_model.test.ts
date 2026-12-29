@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  collectConnectionRows,
   findComponentSourceEntry,
   summarizeExpr,
   componentSignalLookup,
@@ -86,4 +87,23 @@ test('explorer inspector model builds lookup across signal aliases', () => {
   } as unknown as Parameters<typeof componentSignalLookup>[0]);
   assert.equal(lookup.has('clk'), true);
   assert.equal(lookup.has('top.clk'), true);
+});
+
+test('connection rows use declared bus widths and retain widths for unbound wires', () => {
+  const wire = { from_pin_id: 'from', to_pin_id: 'to', direction: 'out', width: 1 };
+  const schematic = {
+    nets: [{ id: 'pc', name: 'pc_debug', width: 16 }, { id: 'bit', name: 'write_en', width: 1 }],
+    wires: [
+      { ...wire, net_id: 'pc', kind: 'assign_target' },
+      { ...wire, net_id: 'bit', kind: 'assign_source' },
+      { ...wire, signal: 'dout', width: 8 }
+    ]
+  };
+  const state = {
+    components: { schematicBundleByPath: new Map([['top', { schematic }]]) }
+  } as unknown as Parameters<typeof collectConnectionRows>[0];
+  const rows = collectConnectionRows(state, { path: 'top' } as Parameters<typeof collectConnectionRows>[1]);
+  assert.deepEqual(rows.map(row => row.details), [
+    'net=pc_debug dir=out w=16', 'net=write_en dir=out w=1', 'net=dout dir=out w=8'
+  ]);
 });

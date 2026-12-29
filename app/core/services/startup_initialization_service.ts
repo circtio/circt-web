@@ -4,6 +4,8 @@ import {
   RUNNER_SELECT_OPTIONS,
   SAMPLE_SELECT_OPTIONS
 } from '../../components/runner/config/presets';
+import { COMPACT_WORKSPACE } from '../../components/shell/config/constants';
+import { requestsHalfAdder } from '../../components/editor/lib/half_adder';
 import type { SelectOption, ThemeId } from '../../types/models';
 import type {
   StartupInitializationService,
@@ -195,6 +197,9 @@ export function createStartupInitializationService({
     }
     try {
       await initializePreset();
+      // Loading a runner chooses its preferred tab. Only select the editor
+      // after that reset, so the exercise remains visible on first paint.
+      if (requestsHalfAdder(globalThis.location?.search || '')) resolvedShell.setActiveTab('editorTab');
     } finally {
       for (const control of controls) {
         control?.removeAttribute?.('disabled');
@@ -212,7 +217,7 @@ export function createStartupInitializationService({
     await resolveAvailableBackends(preferredBackend);
 
     const { collapsed, terminalOpen, savedTheme } = readSavedShellState();
-    resolvedShell.setSidebarCollapsed(collapsed);
+    resolvedShell.setSidebarCollapsed(collapsed || !!globalThis.matchMedia?.(COMPACT_WORKSPACE).matches);
     resolvedShell.setTerminalOpen(terminalOpen, { persist: false });
     resolvedShell.applyTheme(savedTheme, { persist: false });
 

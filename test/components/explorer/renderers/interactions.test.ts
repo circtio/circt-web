@@ -4,6 +4,8 @@ import { bindD3Interactions } from '../../../../app/components/explorer/renderer
 
 type HighlightSignal = { signalName: string | null; liveName: string | null } | null;
 type MockCanvasEvent = {
+  pointerType?: string;
+  pointerId?: number;
   clientX: number;
   clientY: number;
   button: number;
@@ -344,4 +346,41 @@ test('destroy removes click listener', () => {
   handle.destroy();
   const after = (canvas.listeners.get('click') || []).length;
   assert.ok(after < before, 'click listener should be removed');
+});
+
+test('a two-finger gesture keeps its anchor, then pans without selecting a wire', () => {
+  const canvas = createMockCanvas();
+  const state = createState();
+  const viewport = { x: 0, y: 0, scale: 1 };
+  const radii: number[] = [];
+  const behavior = bindD3Interactions({
+    canvas, viewport, state, model: { nodes: new Map() },
+    spatialIndex: { queryPoint(x, y, radius) {
+      radii.push(radius!);
+      return { type: 'net', signalName: 'data' };
+    } },
+    renderComponentTree() {}, renderComponentViews() {}
+  });
+  const a = { pointerId: 11, pointerType: 'touch' };
+  const b = { pointerId: 12, pointerType: 'touch' };
+  canvas.emit('pointerdown', 100, 150, a);
+  canvas.emit('pointerdown', 200, 150, b);
+  canvas.emit('pointermove', 300, 150, b);
+  assert.deepEqual(viewport, { x: -100, y: -150, scale: 2 });
+  canvas.emit('pointerup', 300, 150, b);
+  canvas.emit('pointermove', 140, 170, a);
+  canvas.emit('pointerup', 140, 170, a);
+  canvas.emit('click', 140, 170, a);
+  assert.deepEqual(viewport, { x: -60, y: -130, scale: 2 });
+  assert.deepEqual(radii, []);
+  canvas.emit('pointerdown', 140, 170, a);
+  canvas.emit('pointerup', 140, 170, a);
+  canvas.emit('click', 140, 170, a);
+  canvas.emit('click', 140, 170, { pointerType: 'mouse' });
+  assert.deepEqual(radii, [6, 3], 'world-space tolerance follows scale and input device');
+  assert.equal(state.components.graphHighlightedSignal?.signalName, 'data');
+  behavior.destroy();
+  canvas.emit('pointerdown', 140, 170, a);
+  canvas.emit('pointermove', 240, 180, a);
+  assert.equal(viewport.x, -60);
 });

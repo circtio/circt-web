@@ -387,6 +387,15 @@ function mapById(entries: unknown[]): Map<string, UnknownRecord> {
   return mapped;
 }
 
+// The schematic exporter can write a provisional width of one for an
+// assignment endpoint. Its net carries the resolved bus declaration.
+export function schematicConnectionWidth(netWidth: unknown, wireWidth: unknown): number {
+  const declared = Number.parseInt(String(netWidth), 10);
+  if (declared > 1) return declared;
+  const fallback = Number.parseInt(String(wireWidth), 10);
+  return fallback > 0 ? fallback : 1;
+}
+
 export function collectConnectionRows(
   state: ExplorerStateLike,
   node: ComponentNode | null
@@ -433,7 +442,7 @@ export function collectConnectionRows(
 
         const net = netById.get(String(wireRecord.net_id || '').trim());
         const netName = String(net?.name || wireRecord.signal || '?');
-        const width = Number.parseInt(String(wireRecord.width || net?.width || ''), 10) || 1;
+        const width = schematicConnectionWidth(net?.width, wireRecord.width);
         const direction = String(wireRecord.direction || '?').toLowerCase();
         rows.push({
           type: String(wireRecord.kind || 'wire'),

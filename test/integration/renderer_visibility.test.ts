@@ -46,8 +46,11 @@ async function installProbe(page: Page) {
         const root = this.canvas.getRootNode();
         const host = root instanceof ShadowRoot ? root.host : this.canvas;
         const panel = host.closest('.tab-panel, #terminalPanel');
-        if (panel?.id === 'componentGraphTab' && (host as HTMLElement).style.position === 'absolute') {
-          count('componentGraphTab:legend');
+        // Both labels and the legend are absolutely positioned. Only the
+        // labels should repaint when the simulator supplies a new sample.
+        const layer = (host as HTMLElement).dataset.schematicLayer;
+        if (panel?.id === 'componentGraphTab' && layer && layer !== 'drawing') {
+          count('componentGraphTab:' + layer);
         } else if (panel) count(panel.id);
         if (panel?.id === 'vcdTab' && name === 'stroke') count('vcdTab:strokes');
         return Reflect.apply(method, this, args);
@@ -205,7 +208,9 @@ test('hidden panels stop rendering during live simulation and resume on demand',
   assert.ok(graph.componentGraphTab > 0, 'traced wires');
   assert.equal(graph['componentGraphTab:geometry'] || 0, 0, 'copied the full schematic for live signal updates');
   assert.ok(graph['componentGraphTab:activity'] > 0, 'the rendering worker must receive live wire activity');
+  assert.ok(graph['componentGraphTab:labels'] > 0, 'live signal labels must refresh');
   assert.equal(graph['componentGraphTab:legend'] || 0, 0, 'repainted static legend');
+  assert.equal(graph['componentGraphTab:overview'] || 0, 0, 'repainted static overview');
   assert.equal(graph['componentGraphTab:render:componentConnectionBody'] || 0, 0, 'rebuilt static connections');
   assert.ok(signals['vcdTab:render:watchTableBody'] > 0);
   assert.ok(signals.vcdTab > 0);

@@ -97,3 +97,22 @@ test('layout and viewport changes reuse static connections until a source or sel
   controller.renderComponentConnections(replacement);
   assert.equal(renders, 4, 're-entering after view was cleared');
 });
+
+test('schematic probes distinguish an unexposed IR net from a measured zero', () => {
+  const reads: string[] = [];
+  const inspector = createExplorerInspectorController({
+    dom: {},
+    state: { components: {} } as unknown as Parameters<typeof createExplorerInspectorController>[0]['state'],
+    runtime: {
+      irMeta: { widths: new Map([['pc', 16], ['core__pc', 16]]) },
+      sim: {
+        has_signal: name => name === 'pc',
+        peek: name => { reads.push(name); return 0; }
+      }
+    },
+    ...createNoopRenderers()
+  });
+  assert.equal(inspector.signalLiveValueByName('core__pc'), null);
+  assert.equal(inspector.signalLiveValueByName('pc'), 0);
+  assert.deepEqual(reads, ['pc']);
+});

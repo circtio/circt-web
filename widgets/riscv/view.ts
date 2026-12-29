@@ -1,3 +1,4 @@
+import { probe } from '../probe';
 import { html, type TemplateResult } from 'lit-html';
 import type { Command, Sample } from '../protocol';
 
@@ -21,7 +22,7 @@ function serial(p: Sample['pins'], text?: string) {
   </div>`;
 }
 
-function storeView(p: Sample['pins'], ticks: number, text: string | undefined, control: Control) {
+function storeView(p: Sample['pins'], ticks: number, text: string | undefined, control: Control, inspect: boolean) {
   const store = p.data_we || p.data_page_fault;
   const mode = p.priv_mode === 3 ? 'Machine' : 'Supervisor';
   const status = p.faulted ? 'Reached trap vector' : p.data_page_fault ? 'Store page fault · ' + p.trap_cause
@@ -41,13 +42,13 @@ function storeView(p: Sample['pins'], ticks: number, text: string | undefined, c
       <div><dt>Virtual address</dt><dd data-rv="virtual">${address(p.data_vaddr)}</dd></div>
       ${p.mapping ? [1, 0].map(i => html`
         <div><dt>Level ${i} entry</dt><dd>${store ? address(p['data_ptw_addr' + i]) + ' → ' : ''}
-          <b data-rv=${'pte' + i}>${address(p['data_ptw_pte' + i])}</b></dd></div>`) : null}
-      <div><dt>Bus address</dt><dd data-rv="physical">${address(p.data_addr)}</dd></div>
-      <div><dt>Write enable</dt><dd data-pin="data_we">${p.data_we}</dd></div>
+          ${probe('data_ptw_pte' + i, html`<b data-rv=${'pte' + i}>${address(p['data_ptw_pte' + i])}</b>`, inspect)}</dd></div>`) : null}
+      <div><dt>Bus address</dt><dd>${probe('data_addr', html`<span data-rv="physical">${address(p.data_addr)}</span>`, inspect)}</dd></div>
+      <div><dt>Write enable</dt><dd>${probe('data_we', html`<span data-pin="data_we">${p.data_we}</span>`, inspect)}</dd></div>
     </dl>
     ${serial(p, text)}
     <div class="rv-details">
-      <span>PC <b data-pin="pc">0x${hex(p.debug_pc)}</b></span>
+      <span>PC ${probe('debug_pc', html`<b data-pin="pc">0x${hex(p.debug_pc)}</b>`, inspect)}</span>
       <span>Instruction <b>0x${hex(p.debug_inst)}</b></span>
     </div>
     ${clock(ticks, p.mapping ? 13 : p.taken ? 6 : 7, control)}
@@ -67,7 +68,7 @@ function writeback(p: Sample['pins']) {
 
 export function riscvView({ pins: p, ticks, text }: Sample, send: (command: Command) => void, inspect = false): TemplateResult {
   const control = (name: string, value: number) => send({ type: 'control', name, value });
-  if (p.mapping !== undefined) return storeView(p, ticks, text, control);
+  if (p.mapping !== undefined) return storeView(p, ticks, text, control, inspect);
   const operand = (name: 'lhs' | 'rhs', reg: string) => html`
     <label>${reg}
       <input type="number" min="-2048" max="2047" step="1" aria-label=${'Immediate for ' + reg}
@@ -137,14 +138,14 @@ export function riscvView({ pins: p, ticks, text }: Sample, send: (command: Comm
         <div class="rv-caption">Registers <span>hex</span></div>
         <dl>
           ${registers.map(([name, key]) => html`<div>
-            <dt>${name}</dt><dd data-register=${name}>${hex(p[key])}</dd>
+            <dt>${name}</dt><dd>${probe(key, html`<span data-register=${name}>${hex(p[key])}</span>`, inspect)}</dd>
           </div>`)}
         </dl>
         ${serial(p, text)}
       </div>
     </div>
     <div class="rv-details">
-      <span>PC <b data-pin="pc">${hex(p.debug_pc)}</b></span>
+      <span>PC ${probe('debug_pc', html`<b data-pin="pc">${hex(p.debug_pc)}</b>`, inspect)}</span>
       <span>${detail}</span>
     </div>
     ${inspect ? writeback(p) : null}

@@ -82,6 +82,11 @@ export async function createGameBoy(sim: WasmIrSimulator, json: string, read: Re
   function current(): Sample {
     const sample = snapshot();
     if (!stop && preset !== 'fetch') sample.pixels = readGameBoyFrame(sim);
+    // Expose the first tile row to the host without copying a full framebuffer
+    // across the iframe boundary. Column zero occupies bits 15 and 14.
+    if (preset === 'stripes' && sample.pixels) {
+      sample.pins.firstShades = sample.pixels.subarray(0, 8).reduce((word, shade) => (word << 2) | shade, 0);
+    }
     // A measurement of the presented image. Never attach pixels to a trace.
     if (checkpoint && sample.pixels) {
       let changed = 0;

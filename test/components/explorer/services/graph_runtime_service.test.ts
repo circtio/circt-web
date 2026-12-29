@@ -11,7 +11,6 @@ type GraphKeyFocusNode = {
 
 type BuildGraphKeyOptions = {
   sourceKey?: string;
-  theme?: string;
   focusNode: GraphKeyFocusNode;
   showChildren?: boolean;
 };
@@ -56,8 +55,8 @@ function createService(overrides: Record<string, unknown> = {}) {
   });
 }
 
-function buildGraphKey({ sourceKey = 'k', theme = 'default', focusNode, showChildren = true }: BuildGraphKeyOptions) {
-  return `${sourceKey}:d3:${theme}:none:${focusNode.id}:${showChildren ? 1 : 0}:${focusNode.children.length}:${focusNode.signals.length}`;
+function buildGraphKey({ sourceKey = 'k', focusNode, showChildren = true }: BuildGraphKeyOptions) {
+  return `${sourceKey}:d3:none:${focusNode.id}:${showChildren ? 1 : 0}:${focusNode.children.length}:${focusNode.signals.length}`;
 }
 
 test('explorer graph runtime service resets graph runtime state on destroy', () => {

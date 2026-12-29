@@ -190,12 +190,57 @@ export function bindSimBindings({
     log('Saved VCD file');
   });
 
+  // Keep the native suggestions bounded even for runners with large netlists.
+  // Re-read metadata on every focus so a runner change cannot leave stale names.
+  function suggestSignals(input: HTMLInputElement) {
+    const list = dom.signalOptions;
+    if (!list) return;
+    const query = input.value.toLowerCase().trim();
+    const options: HTMLOptionElement[] = [];
+    for (const name of runtime.irMeta?.names || []) {
+      if (!name.toLowerCase().includes(query)) continue;
+      const option = list.ownerDocument.createElement('option');
+      option.value = name;
+      const width = runtime.irMeta.widths?.get(name);
+      if (width) option.label = width + (width === 1 ? ' bit' : ' bits');
+      options.push(option);
+      if (options.length === 80) break;
+    }
+    list.replaceChildren(...options);
+  }
+
+  for (const input of [dom.watchSignal, dom.bpSignal]) {
+    listeners.on(input, 'focus', () => suggestSignals(input));
+    listeners.on(input, 'input', () => suggestSignals(input));
+  }
+  for (const [input, button, error] of [
+    [dom.watchSignal, dom.addWatchBtn, dom.watchError],
+    [dom.bpSignal, dom.addBpBtn, dom.breakpointError],
+    [dom.bpValue, dom.addBpBtn, dom.breakpointError]
+  ]) {
+    listeners.on(input, 'input', () => {
+      if (error) error.textContent = '';
+    });
+    listeners.on(input, 'keydown', (event) => {
+      if (event instanceof KeyboardEvent && event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        button.click();
+      }
+    });
+  }
+
   listeners.on(dom.addWatchBtn, 'click', () => {
     const signal = String(dom.watchSignal?.value || '').trim();
     if (!signal) {
+      if (dom.watchError) dom.watchError.textContent = 'Enter a signal name.';
       return;
     }
-    watch.addSignal(signal);
+    if (watch.addSignal(signal) === false) {
+      if (dom.watchError) dom.watchError.textContent = state.watches?.has(signal)
+        ? `${signal} is already on the watch list.` : `Unknown signal: ${signal}`;
+      return;
+    }
+    if (dom.watchError) dom.watchError.textContent = '';
     dom.watchSignal.value = '';
   });
 
@@ -215,16 +260,20 @@ export function bindSimBindings({
     const signal = String(dom.bpSignal?.value || '').trim();
     const valueRaw = String(dom.bpValue?.value || '').trim();
     if (!signal || !valueRaw) {
+      if (dom.breakpointError) dom.breakpointError.textContent = 'Enter a signal and a value.';
       return;
     }
 
     try {
       watch.addBreakpoint(signal, valueRaw);
+      if (dom.breakpointError) dom.breakpointError.textContent = '';
       log(`Breakpoint added: ${signal}=${valueRaw}`);
       dom.bpSignal.value = '';
       dom.bpValue.value = '';
     } catch (err) {
-      log(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      if (dom.breakpointError) dom.breakpointError.textContent = message;
+      log(message);
     }
   });
 

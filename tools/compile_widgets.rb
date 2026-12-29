@@ -22,12 +22,13 @@ files = {
   'gameboy.rhdp' => File.join(source, 'gameboy/ir/gameboy.rhdp'),
   'gameboy.json' => File.join(source, 'gameboy/ir/gameboy.json')
 }
-{
+circuits = {
   adder: FullAdder, gates: LogicGates, counter: Counter4,
   alu: CIRCT::HDL::ALU, register: CIRCT::HDL::Register, ram: CIRCT::HDL::RAM,
   hazard: CIRCT::Examples::RISCV::Pipeline::HazardUnit,
   forwarding: CIRCT::Examples::RISCV::Pipeline::ForwardingUnit
-}.each do |name, circuit|
+}
+circuits.each do |name, circuit|
   design = circuit.to_circt_design
   model = RHDL::Sim::Native::IR.compiled_model(design, backend: :compiler, target: 'wasm32-unknown-unknown')
   files["#{name}.rhdp"] = model.path
@@ -47,10 +48,19 @@ files.each do |name, input|
 end
 
 require_relative 'widget_probes'
+require_relative 'widget_schematics'
 probes = WidgetProbes.generate
-manifest = File.join(destination, 'probes.json')
-if ARGV.empty?
-  File.write(manifest, probes)
-elsif !File.file?(manifest) || File.read(manifest) != probes
-  abort 'Stale source references. Run bundle exec ruby web/tools/compile_widgets.rb.'
+{
+  'probes.json' => probes,
+  # The loader validates names without shipping Ruby excerpts to the host page.
+  'probe_names.json' => JSON.generate(JSON.parse(probes).transform_values(&:keys)) + "\n",
+  'schematics.json' => WidgetSchematics.generate(probes, circuits, source)
+}.each do |name, contents|
+  manifest = File.join(destination, name)
+  if ARGV.empty?
+    File.write(manifest, contents)
+  elsif !File.file?(manifest) || File.read(manifest) != contents
+    abort "Stale widget manifest #{name}. Run bundle exec ruby web/tools/compile_widgets.rb."
+  end
+  puts "#{name} (#{contents.bytesize} bytes)"
 end

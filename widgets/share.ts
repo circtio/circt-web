@@ -2,6 +2,7 @@ import { html, render } from 'lit-html';
 import { embedCode, type EmbedOptions } from './options';
 import probes from './models/probes.json';
 import { icon } from './icons';
+import { showWidgetDialog } from './dialog';
 import { titles, type Demo } from './protocol';
 import adder from './rtl/adder.rb';
 import gates from './rtl/gates.rb';
@@ -51,5 +52,5 @@ export function showShare(demo: Demo, onClose: () => void, options: EmbedOptions
   }
   draw();
   dialog.addEventListener('close', () => { revision++; onClose(); }, { once: true });
-  dialog.showModal();
+  showWidgetDialog(dialog);
 }

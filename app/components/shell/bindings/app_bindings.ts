@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { COMPACT_WORKSPACE, SIDEBAR_COLLAPSED_KEY } from '../config/constants';
 import { supportsRunnerBackend } from '../../sim/runtime/backend_defs';
 import { createListenerGroup } from '../../../core/bindings/listener_group';
 
@@ -64,6 +65,7 @@ export function bindCoreBindings({
 
   function setRunnerLoading(loading: boolean) {
     runnerLoadInProgress = loading;
+    if (dom.loadRunnerBtn) dom.loadRunnerBtn.textContent = loading ? 'Loading…' : 'Load';
     // Both selectors describe the worker being started. A second
     // selection during startup would change the UI without reloading it.
     for (const control of [dom.runnerSelect, dom.backendSelect, dom.loadRunnerBtn]) {
@@ -130,11 +132,44 @@ export function bindCoreBindings({
     }
   });
 
+  const compact = globalWindow?.matchMedia?.(COMPACT_WORKSPACE);
+  function closeSettings() {
+    shell.setSidebarCollapsed(true);
+    dom.sidebarToggleBtn?.focus();
+  }
+  listeners.on(compact, 'change', () => {
+    let collapsed = compact.matches;
+    if (!collapsed) {
+      try {
+        collapsed = globalWindow.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+      } catch { /* Storage may be unavailable. */ }
+    }
+    shell.setSidebarCollapsed(collapsed);
+  });
   listeners.on(dom.sidebarToggleBtn, 'click', () => {
     shell.setSidebarCollapsed(!state.sidebarCollapsed);
+    if (compact?.matches && !state.sidebarCollapsed) dom.closeSettingsBtn?.focus();
+  });
+  listeners.on(dom.closeSettingsBtn, 'click', closeSettings);
+  listeners.on(dom.settingsBackdrop, 'click', closeSettings);
+  listeners.on(globalDocument, 'keydown', (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && compact?.matches && !state.sidebarCollapsed) closeSettings();
+  });
+  listeners.on(dom.traceSettingsBtn, 'click', () => {
+    shell.setSidebarCollapsed(false);
+    const panel = dom.traceStartBtn.closest('.trace-settings');
+    if (panel?.classList.contains('is-collapsed')) panel.querySelector('.panel-collapse-btn')?.click();
+    panel?.scrollIntoView({ block: 'nearest' });
+    dom.traceStartBtn.focus();
+  });
+  listeners.on(dom.viewWaveformsBtn, 'click', () => {
+    if (compact?.matches) shell.setSidebarCollapsed(true);
+    shell.setActiveTab('vcdTab');
+    dom.traceSettingsBtn?.focus();
   });
 
   listeners.on(dom.terminalToggleBtn, 'click', () => {
+    if (compact?.matches && !state.sidebarCollapsed) shell.setSidebarCollapsed(true);
     shell.setTerminalOpen(!state.terminalOpen, { focus: true });
   });
 
@@ -348,7 +383,19 @@ export function bindCoreBindings({
   });
 
   const tabButtons = Array.isArray(dom.tabButtons) ? dom.tabButtons : [];
-  for (const btn of tabButtons) {
+  for (const [index, btn] of tabButtons.entries()) {
+    listeners.on(btn, 'keydown', (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const count = tabButtons.length;
+      const target = {
+        ArrowRight: (index + 1) % count, ArrowLeft: (index + count - 1) % count,
+        Home: 0, End: count - 1
+      }[event.key];
+      if (target == null) return;
+      event.preventDefault();
+      tabButtons[target].focus();
+      shell.setActiveTab(tabButtons[target].dataset.tab);
+    });
     listeners.on(btn, 'click', () => {
       const tabId = btn.dataset.tab;
       if (!tabId) {

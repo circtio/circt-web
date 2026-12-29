@@ -1,3 +1,4 @@
+import { formatSignalValue } from '@circt/visualizer';
 import { toBigInt, formatValue } from '../../../core/lib/numeric_utils';
 import { createSchematicElementBuilder } from '../lib/schematic_element_builder';
 import { nodeDisplayPath, ellipsizeText } from '../lib/model_utils';
@@ -135,25 +136,18 @@ export function createExplorerInspectorController({
   });
 
   function signalLiveValue(signal: ComponentSignal): unknown {
-    if (!runtime.sim || !signal?.liveName) {
-      return null;
-    }
-    if (!runtime.irMeta?.widths?.has(signal.liveName)) {
-      return null;
-    }
-    try {
-      return runtime.sim.peek(signal.liveName);
-    } catch {
-      return null;
-    }
+    return signal?.liveName ? signalLiveValueByName(signal.liveName) : null;
   }
 
   function signalLiveValueByName(liveName: string): unknown {
-    if (!runtime.sim || !liveName) {
-      return null;
-    }
+    const sim = runtime.sim;
+    if (!sim || !liveName) return null;
     try {
-      return runtime.sim.peek(liveName);
+      // The worker exposes the backend's sampled slots. The source IR can
+      // contain many more signals, and peek on an absent slot returns zero.
+      if (sim.has_signal ? !sim.has_signal(liveName) :
+        runtime.irMeta?.widths && !runtime.irMeta.widths.has(liveName)) return null;
+      return sim.peek(liveName);
     } catch {
       return null;
     }
@@ -223,33 +217,47 @@ export function createExplorerInspectorController({
 
   function renderComponentLiveSignals(node: ComponentNode | null): void {
     const highlight = state.components.graphHighlightedSignal;
-    const limitedSignals = Array.isArray(node?.signals) ? node.signals.slice(0, 120) : [];
-    const rows: Array<ComponentSignal & { matchesHighlight: boolean; value: unknown }> = [];
-    let highlightedRows = 0;
-
-    for (const signal of limitedSignals) {
-      const matchesHighlight = !!highlight && (
+    const signals = node?.signals || [];
+    const nets = state.components.graph?.renderList?.nets || [];
+    const routes = new Map<string, string>();
+    for (const net of nets) {
+      if (net.liveName) routes.set(net.liveName, net.id);
+      if (net.signalName) routes.set(net.signalName, net.id);
+    }
+    const rows = signals.slice(0, 120).map(signal => ({
+      fullName: signal.fullName || signal.name,
+      width: signal.width,
+      netId: routes.get(signal.liveName || '') || routes.get(signal.fullName) || routes.get(signal.name),
+      value: signalLiveValue(signal),
+      matchesHighlight: !!highlight && (
         (!!highlight.liveName && (signal.liveName === highlight.liveName || signal.fullName === highlight.liveName))
         || (!!highlight.signalName && (signal.name === highlight.signalName || signal.fullName === highlight.signalName))
-      );
-      if (matchesHighlight) {
-        highlightedRows += 1;
+      )
+    }));
+
+    // A flattened IR can omit a child module's declarations while its
+    // schematic still identifies sampled signals. Also retain a selected
+    // wire when it falls outside the bounded table.
+    if (!signals.length || (highlight && !rows.some(row => row.matchesHighlight))) {
+      for (const net of nets) {
+        const selected = !!net.selected;
+        if (!selected && (signals.length || rows.length >= 120)) continue;
+        rows.push({
+          fullName: net.signalName || net.liveName || net.id,
+          width: net.signalWidth || 1,
+          netId: net.id,
+          value: net.liveName ? signalLiveValueByName(net.liveName) : null,
+          matchesHighlight: selected
+        });
       }
-
-      rows.push({
-        ...signal,
-        matchesHighlight,
-        value: signalLiveValue(signal)
-      });
     }
-
     renderComponentLiveSignalsView(dom, {
       signals: rows,
       highlight,
-      highlightedRows,
+      highlightedRows: rows.filter(row => row.matchesHighlight).length,
       highlightLabel: node ? `Highlighted wire not in ${node.name}` : '',
-      extraSignals: Math.max(0, (node?.signals.length || 0) - limitedSignals.length)
-    }, formatValue);
+      extraSignals: Math.max(0, (signals.length || nets.length) - rows.length)
+    }, (v: unknown, width = 1) => formatSignalValue(toBigInt(v), Number(width) || 1));
   }
 
   function createSchematicElements(

@@ -1,3 +1,4 @@
+import { probe } from '../probe';
 import { html, nothing } from 'lit-html';
 import type { Command, Sample } from '../protocol';
 import { cpuView as addition, hex } from '../clocked';
@@ -69,7 +70,7 @@ function display({ pins: p }: Sample, send: Send) {
 
 export function cpuView(sample: Sample, send: Send, inspect = false) {
   const { ticks, pins: p } = sample;
-  const body = p.program ? display(sample, send) : addition(sample, (lhs, rhs) => send({ type: 'reset', lhs, rhs }));
+  const body = p.program ? display(sample, send) : addition(sample, (lhs, rhs) => send({ type: 'reset', lhs, rhs }), inspect);
   if (!inspect) return body;
 
   const control = (name: string, value: number) => send({ type: 'control', name, value });
@@ -78,7 +79,8 @@ export function cpuView(sample: Sample, send: Send, inspect = false) {
     <div class="cpu-clocks">
       ${p.program ? nothing : html`<dl class="cpu-probes" aria-label="ALU pins">
         ${[['A', 'alu__a'], ['B', 'alu__b'], ['Result', 'alu__result'], ['Carry', 'alu__cout'], ['Overflow', 'alu__overflow']].map(
-          ([label, pin], i) => html`<div><dt>${label}</dt><dd data-pin=${pin}>${i < 3 ? hex(p[pin]) : p[pin]}</dd></div>`)}
+          ([label, pin], i) => html`<div><dt>${label}</dt><dd>${probe(pin,
+            html`<span data-pin=${pin}>${i < 3 ? hex(p[pin]) : p[pin]}</span>`, inspect)}</dd></div>`)}
       </dl>`}
       <div class="cpu-clock-controls">
         <button type="button" @click=${() => control('cycle', 1)} ?disabled=${!!p.halted}>One clock</button>

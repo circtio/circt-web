@@ -5,6 +5,8 @@ import { describeLocalPlan } from '../../../app/components/sim/runtime/execution
 import { parseIrMeta } from '../../../app/core/lib/ir_meta_utils';
 import { createMachine } from '../../../widgets/machine';
 import probes from '../../../widgets/models/probes.json';
+import names from '../../../widgets/models/probe_names.json';
+import wiring from '../../../widgets/models/schematics.json';
 import { demos, presets, type Demo } from '../../../widgets/protocol';
 
 const root = new URL('../../../', import.meta.url);
@@ -23,12 +25,17 @@ const aliases: Partial<Record<Demo, Record<string, string>>> = {
 test('inspector probes match the compiled signal widths and complete Ruby source ranges', () => {
   assert.deepEqual(Object.keys(probes).sort(), [...demos].sort());
   for (const demo of demos) {
+    assert.deepEqual(Object.keys(probes[demo]), names[demo]);
+    assert.deepEqual(Object.keys(wiring[demo]), names[demo]);
     // Apple II embeds the Verilated circuit directly, without a separate signal directory.
     const plans = demo === 'apple2' ? [] : demo === 'pipeline' ? ['forwarding', 'hazard'] : [demo];
     const widths = new Map(plans.flatMap(name =>
       [...parseIrMeta(describeLocalPlan(read('widgets/models/' + name + '.rhdp'))).widths]));
     for (const [key, { bits, label, code, url }] of Object.entries(probes[demo])) {
       const pin = demo + '.' + key;
+      const route = (wiring[demo] as Record<string, typeof wiring.cpu.mem_addr>)[key];
+      assert.equal(route.bits, bits, pin);
+      assert.ok(route.net && route.from.block && route.from.port && route.to.block && route.to.port, pin);
       assert.ok(label.trim() && code.trim() && Number.isInteger(bits) && bits > 0 && bits <= 32, pin);
       if (plans.length) assert.equal(widths.get(aliases[demo]?.[key] ?? key), bits, pin);
       const match = /^https:\/\/github\.com\/circtio\/(circt-web|circt-rb(?:-examples)?)\/blob\/(main|[0-9a-f]{40})\/([\w/-]+\.rb)#L([1-9]\d*)(?:-L([1-9]\d*))?$/.exec(url);
@@ -58,6 +65,19 @@ for (const demo of demos) for (const preset of ['', ...Object.keys(presets[demo]
       const end = machine.apply(demo === 'cpu' || demo === 'mos6502'
         ? { type: 'control', name: 'seek', value: 64 } : { type: 'step' });
       const rows = [...(initial.trace ?? []), initial, ...(end.trace ?? []), end];
+      // These runners also report host settings and summaries. Every sampled
+      // hardware pin should be selectable in the inspector.
+      const hostFields = {
+        gameboy: ['pc','buttons','frame','ly','firstShades','tileByte','bgpByte','changed'],
+        pipeline: ['example'],
+        riscv: ['lhs','rhs','bit13','branchSeen','branchWord','funct3','taken','target',
+          'signedLt','fallthrough','afterBranch','uartByte','halted','mapping','faulted']
+      };
+      if (demo === 'gameboy' || demo === 'pipeline' || demo === 'riscv') {
+        const missing = Object.keys(initial.pins).filter(k =>
+          !hostFields[demo].includes(k) && !Object.hasOwn(probes[demo], k));
+        assert.deepEqual(missing, [], demo + ' missing inspector probes');
+      }
       if (preset === 'store') {
         for (const value of [1, 2]) rows.push(machine.apply({ type: 'control', name: 'mapping', value }));
       }

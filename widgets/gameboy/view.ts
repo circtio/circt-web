@@ -1,5 +1,6 @@
 import { html } from 'lit-html';
 import { hex } from '../clocked';
+import { probe } from '../probe';
 import type { Command, Sample } from '../protocol';
 
 type Send = (command: Command) => void;
@@ -16,17 +17,17 @@ export function dotControls(send: Send, stop = false) {
   </div>`;
 }
 
-function fetchView(p: Sample['pins'], send: Send) {
+function fetchView(p: Sample['pins'], send: Send, inspect: boolean) {
   const cartridge = p.ext_bus_addr | (p.ext_bus_a15 << 15);
   return html`
     <ol class="gb-phases" aria-label="Current T state">
       ${[1, 2, 3, 4].map(t => html`<li aria-current=${p.debug_t_state === t ? 'step' : 'false'}>T${t}</li>`)}
     </ol>
     <dl class="gb-values">
-      <div><dt>PC</dt><dd data-pin="pc">${hex(p.pc, 4)}</dd></div>
-      <div><dt>IR</dt><dd data-pin="debug_ir">${hex(p.debug_ir)}</dd></div>
+      <div><dt>PC</dt><dd data-pin="pc">${probe('debug_pc', html`${hex(p.pc, 4)}`, inspect)}</dd></div>
+      <div><dt>IR</dt><dd data-pin="debug_ir">${probe('debug_ir', html`${hex(p.debug_ir)}`, inspect)}</dd></div>
       <div><dt>HL</dt><dd data-gb="hl">${hex((p.debug_h << 8) | p.debug_l, 4)}</dd></div>
-      <div><dt>Cycle</dt><dd>M${p.debug_m_cycle}</dd></div>
+      <div><dt>Cycle</dt><dd>${probe('debug_m_cycle', html`M${p.debug_m_cycle}`, inspect)}</dd></div>
     </dl>
     <div class="gb-bus"><span>Boot ROM pins</span><b>${hex(p.boot_rom_addr)} → ${hex(p.boot_rom_do)}</b></div>
     <div class="gb-bus"><span>Cartridge read</span><b data-gb="cart">${p.cart_rd
@@ -39,13 +40,13 @@ function fetchView(p: Sample['pins'], send: Send) {
     </div>`;
 }
 
-function stopView(p: Sample['pins'], send: Send) {
+function stopView(p: Sample['pins'], send: Send, inspect: boolean) {
   const state = !p.debug_clken ? 'Clock gated' : p.debug_halt_n ? 'Running' : 'Halted';
   return html`
     <dl class="gb-values">
-      <div><dt>PC</dt><dd data-pin="pc">${hex(p.pc, 4)}</dd></div>
-      <div><dt>A</dt><dd data-pin="debug_acc">${hex(p.debug_acc)}</dd></div>
-      <div><dt>CPU enable</dt><dd data-pin="debug_clken">${p.debug_clken}</dd></div>
+      <div><dt>PC</dt><dd data-pin="pc">${probe('debug_pc', html`${hex(p.pc, 4)}`, inspect)}</dd></div>
+      <div><dt>A</dt><dd data-pin="debug_acc">${probe('debug_acc', html`${hex(p.debug_acc)}`, inspect)}</dd></div>
+      <div><dt>CPU enable</dt><dd data-pin="debug_clken">${probe('debug_clken', html`${p.debug_clken}`, inspect)}</dd></div>
       <div><dt>State</dt><dd data-gb="state">${state}</dd></div>
     </dl>
     <div class="gb-bus"><span>Joystick input</span>
@@ -64,7 +65,7 @@ function stopView(p: Sample['pins'], send: Send) {
     </div>`;
 }
 
-function lcdView({ pins: p, pixels }: Sample, send: Send) {
+function lcdView({ pins: p, pixels }: Sample, send: Send, inspect: boolean) {
   const valid = p.lcd_ce && p.lcd_clkena;
   const options = (label: string, name: string, selected: number, values: number[]) => html`
     <div class="gb-controls" role="group" aria-label=${label}>
@@ -79,8 +80,8 @@ function lcdView({ pins: p, pixels }: Sample, send: Send) {
       <div>
         <div class="gb-bus"><span>Frame</span><b data-pin="frame">${p.frame}</b></div>
         <div class="gb-bus"><span>Line LY</span><b data-pin="ly">${p.ly}</b></div>
-        <div class="gb-bus"><span>Mode</span><b>${p.lcd_on ? p.lcd_mode + ' · ' + modes[p.lcd_mode] : 'LCD off'}</b></div>
-        <div class="gb-bus"><span>LCD output</span><b data-gb="shade">${valid ? 'Shade ' + p.lcd_data_gb : 'Idle'}</b></div>
+        <div class="gb-bus"><span>Mode</span><b>${probe('lcd_mode', html`${p.lcd_on ? p.lcd_mode + ' · ' + modes[p.lcd_mode] : 'LCD off'}`, inspect)}</b></div>
+        <div class="gb-bus"><span>LCD output</span><b>${probe('lcd_data_gb', html`<span data-gb="shade">${valid ? 'Shade ' + p.lcd_data_gb : 'Idle'}</span>`, inspect)}</b></div>
         <div class="gb-zoom">Framebuffer · first eight pixels</div>
         <ol class="gb-pixels" aria-label="Shade at columns zero through seven of row zero">
           ${Array.from(pixels!.subarray(0, 8), shade => html`<li data-shade=${shade}>${shade}</li>`)}
@@ -97,14 +98,14 @@ function lcdView({ pins: p, pixels }: Sample, send: Send) {
     </div>`;
 }
 
-export function gameBoyLab(sample: Sample, send: Send, preset: string) {
+export function gameBoyLab(sample: Sample, send: Send, preset: string, inspect = false) {
   const stop = preset === 'stop', lcd = preset === 'stripes';
   return html`<div class="game gb-lab">
     <div class="gb-bus gb-head">
       <strong>${stop ? 'STOP wake-up' : lcd ? 'LCD scanout' : 'SM83 fetch'}</strong>
       <b data-gb="dot">Dot ${sample.ticks.toLocaleString('en-US')}</b>
     </div>
-    ${stop ? stopView(sample.pins, send) : lcd ? lcdView(sample, send) : fetchView(sample.pins, send)}
+    ${stop ? stopView(sample.pins, send, inspect) : lcd ? lcdView(sample, send, inspect) : fetchView(sample.pins, send, inspect)}
     ${dotControls(send, stop)}
   </div>`;
 }

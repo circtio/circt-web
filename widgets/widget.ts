@@ -12,7 +12,7 @@ import { riscvView } from './riscv/view';
 import { Handheld } from './handheld';
 import { icon } from './icons';
 import { isGate, logicView, type Gate } from './logic';
-import { isDemo, titles, type View, type Command, type Demo, type Reply, type Request, type Sample } from './protocol';
+import { isDemo, titles, type BenchReply, type BenchRequest, type View, type Command, type Demo, type Reply, type Request, type Sample } from './protocol';
 import { showShare } from './share';
 
 declare const WIDGET_WORKER_URL: string;
@@ -24,13 +24,16 @@ const host = query.get('host');
 const preset = query.get('preset') ?? '';
 const view = (query.get('view') ?? 'compact') as View;
 const inputs = query.get('inputs') ?? '';
+const probes = query.get('probes') ?? '';
+const focusProbe = query.get('probe') ?? '';
+const options = { view, preset, inputs, probes, probe: focusProbe };
 const inspect = view === 'inspect';
 const exploded = view === 'cutaway';
 const controlled = window.parent !== window && host && /^https?:\/\/[^/]+$/.test(host) &&
   URL.canParse(host) && new URL(host).origin === host;
 
-function notify(data: object) {
-  if (controlled) parent.postMessage(data, host!);
+function notify(data: object, transfer: Transferable[] = []) {
+  if (controlled) parent.postMessage(data, host!, transfer);
 }
 
 function errorPanel(message: string) {
@@ -49,12 +52,17 @@ function start(demo: Demo) {
   const logic = demo === 'adder' || demo === 'gates';
   const combinational = logic || demo === 'alu' || demo === 'pipeline';
   const narrow = matchMedia('(max-width: 470px)');
+  const split = matchMedia('(min-width: 790px)');
+  const splitNarrow = matchMedia('(min-width: 790px) and (max-width: 975px)');
   let worker: Worker | undefined;
+  const benches = new Map<BenchRequest['type'], Worker>();
+  let tracing = false;
   let stopped = false;
   let sample: Sample | undefined;
   let history: Sample[] = [];
   let cursor = -1;
-  let gate: Gate = 'xor';
+  const initialGate = (probes.split(',').at(-1) || focusProbe).split('_')[0];
+  let gate: Gate = isGate(initialGate) ? initialGate : 'xor';
   let probe: string | undefined;
   let requestedInputs: { a: number; b: number; cin?: number } | undefined;
   let table = false;
@@ -71,8 +79,21 @@ function start(demo: Demo) {
     if (demo === 'adder') probe = signal;
     if (demo === 'gates' && isGate(signal.split('_')[0])) gate = signal.split('_')[0] as Gate;
     paint();
-    notify({ type: 'circt:inspect', ...inspector!.detail() });
-  }) : null;
+    reportInspection();
+  }, {
+    pause, paint, test: () => runBench({ type: 'tests', demo, preset }),
+    until: condition => {
+      pause();
+      cursor = -1;
+      post({ type: 'until', ...condition });
+    }
+  }, options) : null;
+
+  function reportInspection() {
+    if (inspector && controlled) notify({
+      type: 'circt:inspect', ...inspector.detail(), probes: inspector.selection().probes
+    });
+  }
   const active = () => onScreen && hostVisible && !document.hidden && !sharing;
 
   function post(request: Request) { worker?.postMessage(request); }
@@ -103,7 +124,7 @@ function start(demo: Demo) {
   function play() {
     if (combinational || !sample) return;
     if (sample.pins.halted) send({ type: 'reset' });
-    inspector?.live(true);
+    inspector?.live();
     playing = true;
     cursor = -1;
     sync();
@@ -112,6 +133,8 @@ function start(demo: Demo) {
   function stop() {
     if (stopped) return;
     stopped = true;
+    for (const bench of benches.values()) bench.terminate();
+    benches.clear();
     worker?.terminate();
     worker = undefined;
     notify({ type: 'circt:loading' });
@@ -150,8 +173,10 @@ function start(demo: Demo) {
     const first = !sample;
     const changed = sample?.ticks !== data.sample.ticks;
     sample = data.sample;
-    inspector?.record(sample, data.history);
-    if (data.history) history = data.history;
+    inspector?.record(sample, data.history, data.stop);
+    if (tracing && inspector) notify({ type: 'circt:trace', ...inspector.trace() });
+    if (demo === 'counter' && inspector) history = inspector.trace().rows;
+    else if (data.history) history = data.history;
     else if (demo === 'counter' && changed) {
       // Keep the previous trace drawable until a queued reset reaches Wasm.
       history = sample.ticks === 0 ? [sample] : [...history.slice(inspect ? -63 : -13), sample];
@@ -170,20 +195,20 @@ function start(demo: Demo) {
       else paint();
       if (first) reportHeight();
       report(data.running);
-      if (inspector) notify({ type: 'circt:inspect', ...inspector.detail() });
+      reportInspection();
       if (data.timed) post({ type: 'presented' });
     } catch (error) { fail(String(error)); }
   }
 
   function controls() {
-    return html`<footer class="controls">
+    return html`<div class="controls" role="group" aria-label="Simulation controls">
       <button class="primary" data-action="run" @click=${() => {
         if (playing) { pause(); paint(); } else { play(); root.querySelector('canvas')?.focus({ preventScroll: true }); }
       }}>${icon(playing ? 'pause' : 'play')} ${playing ? 'Pause' : sample?.pins.halted ? 'Replay' : game ? 'Play' : 'Run'}</button>
       <button data-action="step" ?disabled=${!!sample?.pins.halted}
         @click=${() => send({ type: 'step' })}>${icon('step')} ${game ? (preset === 'stop' ? '+8 dots' : 'Frame') : 'Step'}</button>
       <button data-action="reset" @click=${() => send({ type: 'reset' })}>${icon('reset')} Reset</button>
-    </footer>`;
+    </div>`;
   }
 
   function report(running: boolean) {
@@ -209,14 +234,19 @@ function start(demo: Demo) {
   function content(current: Sample): TemplateResult {
     switch (demo) {
       case 'adder': case 'gates':
-        return logicView({ compact: narrow.matches, isAdder: demo === 'adder', pins: current.pins, rows: history, gate, table,
-          setInputs, setGate, probe, setProbe: value => { probe = value; if (value) inspector?.pick(value); paint(); } });
+        return logicView({ compact: narrow.matches || (inspect && splitNarrow.matches), isAdder: demo === 'adder',
+          pins: inspector?.detail().pins ?? current.pins, rows: history, gate, table,
+          setInputs, setGate, probe: inspector?.detail().signal ?? probe,
+          setProbe: value => {
+            if (inspector) inspector.pick(value ?? inspector.detail().signal);
+            else { probe = value; paint(); }
+          } });
       case 'cpu':
         return cpuView(current, send, inspect);
       case 'register': case 'ram': case 'alu': case 'pipeline':
         return componentView(demo, current, send);
       case 'counter':
-        return counterView(history, cursor, narrow.matches, edge => { pause(); cursor = edge; inspector?.atTick(edge); paint(); });
+        return counterView(history, cursor, narrow.matches, edge => { pause(); cursor = edge; paint(); }, inspect);
       case 'mos6502':
         return mos6502View(current, send, inspect);
       case 'apple2':
@@ -237,9 +267,22 @@ function start(demo: Demo) {
       game!.paint(root, sample);
       return;
     }
+    const drawing = inspector && !logic ? inspector.schematic(narrow.matches || splitNarrow.matches) : nothing;
+    const headerControls = inspector && split.matches && !combinational;
     render(html`<article aria-label=${titles[demo]}>
+      <div class="simulation-view" @click=${(event: Event) => {
+        const target = event.target as Element;
+        const selected = target.closest('.diagram [data-signal]')?.getAttribute('data-signal');
+        if (selected && inspector) { inspector.pick(selected); return; }
+        const pin = target.closest<HTMLElement>('[data-watch]')?.dataset.watch;
+        if (pin && inspector) {
+          inspector.live();
+          inspector.pick(pin);
+        }
+      }}>
       <header>
         <h1 class="title"><i aria-hidden="true" class=${combinational || playing ? 'live' : ''}></i>${titles[demo]}</h1>
+        ${headerControls ? controls() : nothing}
         <div class="options">
           ${demo === 'adder' ? html`<button class="view" data-action="truth"
             @click=${() => { table = !table; paint(); }}>
@@ -247,24 +290,74 @@ function start(demo: Demo) {
           <button class="share" data-action="embed" aria-label="Embed and source code" title="Embed and source code"
             @click=${() => {
               sharing = true; sync();
-              showShare(demo, () => { sharing = false; sync(); }, { view, preset, inputs });
+              showShare(demo, () => { sharing = false; sync(); }, { view, preset, inputs, ...inspector?.selection() });
             }}>${icon('code')} <span>Embed</span></button>
         </div>
       </header>
+      ${split.matches ? drawing : nothing}
       ${content(sample)}
-      ${combinational ? nothing : controls()}
-      ${inspector?.view(narrow.matches) ?? nothing}
+      ${combinational || headerControls ? nothing : controls()}
+      ${split.matches ? nothing : drawing}
+      </div>
+      ${inspector?.view(narrow.matches || splitNarrow.matches, split.matches) ?? nothing}
     </article>`, root);
+    inspector?.revealSelection(root);
     game?.paint(root, sample);
+  }
+
+  function runBench(request: BenchRequest) {
+    const kind = request.type;
+    if (stopped || benches.has(kind)) return;
+    function finish(message?: string) {
+      benches.get(kind)?.terminate();
+      benches.delete(kind);
+      if (!message) return;
+      if (kind === 'tests') inspector?.suite.failed(message);
+      notify({ type: kind === 'tests' ? 'circt:testerror' : 'circt:frameerror', message });
+    }
+    if (kind === 'frames' && (demo !== 'gameboy' || preset || !HAS_GAMEBOY)) {
+      return finish('Select the Level 1 Game Boy demo to compare input.');
+    }
+    if (kind === 'tests') inspector?.suite.start();
+    try {
+      const bench = new Worker(new URL(WIDGET_WORKER_URL, import.meta.url), { type: 'module', name: 'CIRCT ' + kind });
+      benches.set(kind, bench);
+      bench.onmessage = ({ data }: MessageEvent<BenchReply>) => {
+        if (data.type === 'error') return finish(data.message);
+        if (data.type === 'done') return finish();
+        if (data.type === 'tests') {
+          const { results } = data;
+          const passed = results.filter(r => r.actual === r.expected).length;
+          inspector?.suite.complete(results, passed);
+          finish();
+          notify({ type: 'circt:testresult', results, passed, total: results.length });
+          return;
+        }
+        const { offset, frame, ticks, neutral, right } = data;
+        notify({ type: 'circt:frames', offset, frame, ticks, neutral, right }, [neutral.buffer, right.buffer]);
+      };
+      bench.onerror = event => finish(event.message || 'Could not start the verification worker.');
+      bench.postMessage(request);
+    } catch (error) { finish(String(error)); }
   }
 
   function external(name: string, value: unknown) {
     if (!sample || stopped || sharing) return;
     if (value === undefined) {
+      if (name === 'frames') runBench({ type: 'frames' });
+      if (name === 'tests') runBench({ type: 'tests', demo, preset });
+      if (name === 'trace' && inspector) {
+        tracing = true;
+        notify({ type: 'circt:trace', ...inspector.trace() });
+      }
       if (name === 'step' && !combinational) send({ type: 'step' });
       if (name === 'reset' && !logic) send({ type: 'reset' });
       if (name === 'run') play();
       if (name === 'pause') { pause(); paint(); }
+      return;
+    }
+    if (name.startsWith('until:') && typeof value === 'number') {
+      inspector?.runUntil(name.slice(6), value);
       return;
     }
     if (name === 'probe' && typeof value === 'string') { inspector?.pick(value); return; }
@@ -321,6 +414,8 @@ function start(demo: Demo) {
     sync();
   }).observe(root);
   narrow.addEventListener('change', paint);
+  splitNarrow.addEventListener('change', paint);
+  split.addEventListener('change', paint);
   document.addEventListener('visibilitychange', () => sync());
   if (game) {
     window.addEventListener('blur', () => game.release());
@@ -334,6 +429,6 @@ function start(demo: Demo) {
 
 const demo = query.get('demo') ?? 'adder';
 if (!isDemo(demo)) errorPanel('Unknown demo. Check the name in the embed code.');
-else if (!validOptions(demo, { preset, view, inputs })) errorPanel('Invalid view, preset or inputs for this circuit.');
+else if (!validOptions(demo, options)) errorPanel('Invalid view, preset, inputs or probes for this circuit.');
 else if (demo === 'gameboy' && !HAS_GAMEBOY && !preset) errorPanel('This build does not include Game Boy media.');
 else start(demo);

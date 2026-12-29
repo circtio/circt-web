@@ -17,6 +17,21 @@ test('embed options validate fixed inputs, titles and published query strings', 
   assert.throws(() => embedCode('/', 'cpu', { preset: '"onload=' }));
 });
 
+test('copied probes are ordered, unique, limited to eight, and checked against the circuit', () => {
+  const options = { view: 'inspect' as const, probes: 'mem_addr,mem_write_en,mem_data_out', probe: 'mem_write_en' };
+  assert.match(embedCode('/', 'cpu', options), /probes="mem_addr,mem_write_en,mem_data_out" probe="mem_write_en"/);
+  assert.match(embedCode('/', 'cpu', options, 'iframe'), /probes=mem_addr%2Cmem_write_en%2Cmem_data_out&amp;probe=mem_write_en/);
+  for (const probes of ['pc_out,pc_out', 'acc_out,', 'debug_pc', '__proto__', 'bad"attr',
+    'acc_out,state_out,alu__a,alu__b,alu__cout,alu__result,pc_out,mem_addr,zero']) {
+    assert.throws(() => embedCode('/', 'cpu', { view: 'inspect', probes }));
+  }
+  assert.throws(() => embedCode('/', 'cpu', { probes: 'pc_out' }));
+  assert.throws(() => embedCode('/', 'cpu', { ...options, probe: 'pc_out' }));
+  assert.throws(() => embedCode('/', 'cpu', { view: 'inspect', probe: 'constructor' }));
+  assert.throws(() => embedCode('/', 'adder', { view: 'inspect', probes: 'a,b' }));
+  assert.match(embedCode('/', 'adder', { view: 'inspect', probe: 'cout' }), /probe="cout"/);
+});
+
 test('probes keep a bounded trace without pixel buffers, nested snapshots or duplicate releases', () => {
   const history = new Samples('gameboy');
   const sample = (ticks: number) => ({ ticks, pins: { pc: ticks }, pixels: new Uint8Array(160*144) });

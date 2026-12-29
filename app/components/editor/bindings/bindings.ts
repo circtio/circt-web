@@ -6,13 +6,8 @@ import { setupWaveformP5 } from '../../watch/ui/waveform_panel';
 import { createTerminalSessionService } from '../../terminal/services/session_service';
 import { buildMirbSessionReplaySource } from '../../terminal/lib/mirb_source';
 import { createMirbCommandRunner } from '../../terminal/services/mirb_runner_service';
-
-const DEFAULT_EDITOR_SOURCE = [
-  '# RHDL Editor',
-  "puts 'Editor ready'",
-  '',
-  '# Write Ruby and press Execute.'
-].join('\n');
+import { DEFAULT_EDITOR_SOURCE } from '../lib/half_adder';
+import { bindHalfAdderExercise } from './half_adder_exercise';
 
 const EDITOR_FILE_PATH = '/workspace/editor.rb';
 const MIRB_PRELUDE = "require 'rhdl'";
@@ -133,6 +128,7 @@ export function bindEditorBindings({
   }
 
   const listeners = createListenerGroup();
+  const disposeExercise = bindHalfAdderExercise(dom.editorTab, windowRef?.location?.search || '');
   const runMirb = createMirbCommandRunner({ documentRef });
   const eventCtor = windowRef?.Event || globalThis.Event;
   const editorTerminalState = {
@@ -264,9 +260,9 @@ export function bindEditorBindings({
     const names = syncEditorWatchesToIo();
     refreshEditorTrace();
     if (names.length > 0) {
-      setEditorTraceMeta(dom, `Tracing ${names.length} IO signals`);
+      setEditorTraceMeta(dom, `Tracing ${names.length} IO signals from the selected runner`);
     } else {
-      setEditorTraceMeta(dom, 'Initialize simulator to trace IO signals');
+      setEditorTraceMeta(dom, 'Load a runner to trace I/O signals.');
     }
   }
 
@@ -295,7 +291,7 @@ export function bindEditorBindings({
     }
   });
 
-  terminalSession.writeLine('Editor terminal ready. Type Ruby or press Execute.');
+  terminalSession.writeLine('Enter Ruby here or execute the editor buffer.');
 
   function focusEditorTerminal() {
     terminalSession.focusInput();
@@ -415,7 +411,7 @@ export function bindEditorBindings({
         terminalSession.writeLine('error: editor buffer is empty');
         return;
       }
-      terminalSession.writeLine('$ irb <editor-buffer>');
+      terminalSession.writeLine('$ mirb <editor-buffer>');
       const result = await runMirbChunk(source);
       if (result) {
         terminalSession.writeLine(result);
@@ -478,11 +474,15 @@ export function bindEditorBindings({
       }
 
       const workerScriptUrl = resolveAssetUrl(DEFAULT_VIM_WORKER_PATH, { documentRef, globalRef: windowRef });
+      // Vim focuses its hidden input during construction. Preserve navigation
+      // focus when a user is still moving through the workspace tabs.
+      const focused = documentRef?.activeElement;
       const vim = new mod.VimWasm({
         canvas: dom.editorVimCanvas,
         input: dom.editorVimInput,
         workerScriptPath: workerScriptUrl
       });
+      if (focused?.matches?.('[role="tab"]')) focused.focus({ preventScroll: true });
       vim.onError = (err: unknown) => {
         setEditorStatus(dom, `vim.wasm error: ${err?.message || err}`, 'warn');
       };
@@ -544,13 +544,14 @@ export function bindEditorBindings({
     listeners.on(windowRef, 'resize', () => { void startVim(); });
     void startVim();
   }
-  setEditorTraceMeta(dom, 'Initialize simulator to trace IO signals');
+  setEditorTraceMeta(dom, 'Execute Ruby to add the selected runner’s I/O signals to the trace.');
   requestFrame(() => {
-    focusEditorTerminal();
+    if (state.activeTab === 'editorTab' && dom.editorTab.dataset?.mode !== 'exercise' && documentRef?.activeElement === documentRef?.body) focusEditorTerminal();
   });
 
   return () => {
     disposed = true;
+    disposeExercise();
     vimState.pendingExport?.reject(new Error('Editor closed'));
     observer?.disconnect();
     listeners.dispose();

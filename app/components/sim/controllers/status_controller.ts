@@ -44,8 +44,14 @@ export function createSimStatusController({
       runtime.throughput?.cyclesPerSecond);
     const snapshot = runtimeService.describeStatus(dom.clockSignal.value);
     setReadoutText(dom.simStatus, snapshot.simStatus);
+    const execution = runtime.workerError ? 'Error' : !runtime.sim ? 'Idle' : state.running ? 'Running' : 'Paused';
+    setReadoutText(dom.executionState, execution);
+    setDomProperty(dom.executionState?.dataset, 'state', execution);
+    setReadoutText(dom.cycleCount, String(state.cycle));
+    if (state.activeTab === 'vcdTab') setReadoutText(dom.waveformStatus, snapshot.traceStatus);
     setDomProperty(dom.traceStatus, 'textContent', snapshot.traceStatus);
     setDomProperty(dom.backendStatus, 'textContent', snapshot.backendStatus);
+    setDomProperty(dom.loadRunnerBtn?.dataset, 'pending', String(!!snapshot.pendingSelection));
     setDomProperty(dom.runnerStatus, 'textContent', snapshot.runnerStatus);
     if (snapshot.apple2KeyStatus != null) setDomProperty(dom.apple2KeyStatus, 'textContent', snapshot.apple2KeyStatus);
     if (snapshot.updateIoToggles) {

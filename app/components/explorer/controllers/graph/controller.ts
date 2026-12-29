@@ -123,6 +123,7 @@ export function createExplorerGraphController({
         rerender: renderComponentGraphPanel
       });
     }
+    if (!traced && !showingActivity) runtimeService.refreshProbe();
     showingActivity = traced;
     renderComponentLiveSignals(currentComponentGraphFocusNode());
   }

@@ -38,7 +38,9 @@ export function setupWaveformP5({
   }
 
   const sketch = (p: Unsafe) => {
-    const leftPad = 170;
+    const rowMin = 24;
+    const margins = 26;
+    let rowCount = 0;
     let unsubscribe: (() => void) | undefined;
     let pendingFrame: number | undefined;
 
@@ -46,7 +48,9 @@ export function setupWaveformP5({
       if (!unsubscribe || pendingFrame !== undefined) return;
       pendingFrame = requestAnimationFrame(() => {
         pendingFrame = undefined;
-        if (unsubscribe) p.redraw();
+        if (!unsubscribe) return;
+        if (rowCount !== (state.watchRows?.length ?? 0)) resize();
+        p.redraw();
       });
     }
 
@@ -58,18 +62,21 @@ export function setupWaveformP5({
     }
 
     const resize = () => {
-      const w = Math.max(300, hostElement.clientWidth);
-      const h = Math.max(220, hostElement.clientHeight);
+      rowCount = state.watchRows?.length ?? 0;
+      const w = Math.max(200, hostElement.clientWidth);
+      const h = Math.max(hostElement.clientHeight, rowCount * rowMin + margins);
+      hostElement.tabIndex = h > hostElement.clientHeight ? 0 : -1;
       if (w !== p.width || h !== p.height) {
         p.resizeCanvas(w, h, true);
-        requestDraw();
       }
     };
 
     p.setup = () => {
-      const width = Math.max(300, hostElement.clientWidth);
+      const width = Math.max(200, hostElement.clientWidth);
       const height = Math.max(220, hostElement.clientHeight);
       p.createCanvas(width, height).parent(hostElement);
+      hostElement.setAttribute('role', 'region');
+      hostElement.setAttribute('aria-label', 'Watched signal waveforms');
       runtime[runtimeKey] = p;
       p.textFont(waveformFontFamily(state.theme));
       p.textSize(11);
@@ -80,14 +87,19 @@ export function setupWaveformP5({
         resize();
         requestDraw();
       });
+      // The sidebar and panel resize handles change the available space
+      // without a window resize. Hidden tabs resume at their current size.
+      const observer = new ResizeObserver(() => {
+        if (!unsubscribe) return;
+        resize();
+        requestDraw();
+      });
+      observer.observe(hostElement);
       p.registerMethod('remove', () => {
+        observer.disconnect();
         disconnect();
         suspend();
       });
-    };
-
-    p.windowResized = () => {
-      if (unsubscribe) resize();
     };
 
     p.draw = () => {
@@ -95,8 +107,6 @@ export function setupWaveformP5({
       if (!unsubscribe) return;
       const palette = waveformPalette(state.theme);
       p.background(...palette.bg);
-      p.stroke(...palette.axis);
-      p.line(leftPad, 0, leftPad, p.height);
 
       if (!runtime.sim) {
         p.noStroke();
@@ -116,8 +126,20 @@ export function setupWaveformP5({
       const latest = Math.max(1, runtime.parser.latestTime());
       const visibleTicks = 1200;
       const startT = Math.max(0, latest - visibleTicks);
-      const rowH = Math.max(28, Math.floor((p.height - 20) / rows.length));
-      const plotW = p.width - leftPad - 8;
+      // Keep hex values out of the trace. Reserve a stable number of digits
+      // for each bus so the time axis doesn't jump when the high bits change.
+      const glyph = p.textWidth('0');
+      const labels = rows.map((row: Unsafe) => `${row.name} [${row.width}]`);
+      const digits = Math.max(4, ...rows.map((row: Unsafe) => 2 + Math.ceil(Math.min(64, row.width) / 4)));
+      const valueWidth = Math.ceil(glyph * digits) + 16;
+      const labelWidth = Math.min(p.width * .48, p.width - valueWidth - 60, 280);
+      const longest = Math.max(...labels.map((text: string) => text.length));
+      const labelChars = Math.max(4, Math.min(longest, Math.floor((labelWidth - 16) / glyph)));
+      const leftPad = Math.ceil(labelChars * glyph) + 16;
+      const plotW = p.width - leftPad - valueWidth;
+      const rowH = Math.max(rowMin, Math.floor((p.height - margins) / rows.length));
+      p.stroke(...palette.axis);
+      p.line(leftPad, 0, leftPad, p.height - 20);
 
       const xFor = (t: Unsafe) => leftPad + ((t - startT) / Math.max(1, latest - startT)) * plotW;
       const yFor = (rowTop: Unsafe, rowHeight: Unsafe, value: Unsafe, width: Unsafe) => {
@@ -132,15 +154,19 @@ export function setupWaveformP5({
       };
 
       rows.forEach((row: Unsafe, i: Unsafe) => {
-        const top = 10 + i * rowH;
+        const top = 5 + i * rowH;
         const bottom = top + rowH;
+        const baseline = top + Math.floor(rowH / 2) + 4;
 
         p.stroke(...palette.grid);
         p.line(0, bottom, p.width, bottom);
 
         p.noStroke();
         p.fill(...palette.label);
-        p.text(`${row.name} [${row.width}]`, 8, top + 12);
+        const label = labels[i];
+        const tail = Math.floor(labelChars / 2);
+        p.text(label.length <= labelChars ? label :
+          label.slice(0, labelChars - tail - 1) + '…' + label.slice(-tail), 8, baseline);
 
         const series = runtime.parser.series(row.name);
         const fallback = runtime.parser.value(row.name);
@@ -152,12 +178,14 @@ export function setupWaveformP5({
 
         p.noStroke();
         p.fill(...palette.value);
-        p.text(formatValue(row.value, row.width), p.width - 95, top + 12);
+        const value = formatValue(row.value, row.width);
+        p.text(value, p.width - 8 - glyph * value.length, baseline);
       });
 
       p.noStroke();
       p.fill(...palette.time);
-      p.text(`t=${latest}`, p.width - 70, p.height - 8);
+      const time = `t=${latest}`;
+      p.text(time, p.width - 8 - glyph * time.length, p.height - 6);
     };
   };
 

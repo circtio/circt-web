@@ -252,6 +252,24 @@
       "code": "input :wb_rd_addr, width: 5",
       "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/forwarding_unit.rb#L32"
     },
+    "ex_rs2_addr": {
+      "label": "EX rs2",
+      "bits": 5,
+      "code": "input :ex_rs2_addr, width: 5",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/forwarding_unit.rb#L25"
+    },
+    "mem_reg_write": {
+      "label": "MEM write",
+      "bits": 1,
+      "code": "input :mem_reg_write",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/forwarding_unit.rb#L29"
+    },
+    "wb_reg_write": {
+      "label": "WB write",
+      "bits": 1,
+      "code": "input :wb_reg_write",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/forwarding_unit.rb#L33"
+    },
     "stall": {
       "label": "Stall",
       "bits": 1,
@@ -281,6 +299,36 @@
       "bits": 1,
       "code": "load_use_hazard = ex_mem_read & (\n  (rs1_used & (ex_rd_addr == id_rs1_addr)) |\n  (rs2_used & (ex_rd_addr == id_rs2_addr))\n)",
       "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/hazard_unit.rb#L43-L46"
+    },
+    "id_rs1_addr": {
+      "label": "ID rs1",
+      "bits": 5,
+      "code": "input :id_rs1_addr, width: 5",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/hazard_unit.rb#L16"
+    },
+    "id_rs2_addr": {
+      "label": "ID rs2",
+      "bits": 5,
+      "code": "input :id_rs2_addr, width: 5",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/hazard_unit.rb#L17"
+    },
+    "ex_rd_addr": {
+      "label": "EX rd",
+      "bits": 5,
+      "code": "input :ex_rd_addr, width: 5",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/hazard_unit.rb#L20"
+    },
+    "mem_mem_read": {
+      "label": "MEM read",
+      "bits": 1,
+      "code": "input :mem_mem_read            # Load instruction in MEM",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/hazard_unit.rb#L25"
+    },
+    "jump": {
+      "label": "Jump",
+      "bits": 1,
+      "code": "input :jump                    # Jump instruction",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/hazard_unit.rb#L29"
     }
   },
   "cpu": {
@@ -584,6 +632,120 @@
       "code": "port [:gb_core, :boot_rom_addr] => :boot_rom_addr",
       "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L198"
     },
+    "debug_f": {
+      "label": "Flags",
+      "bits": 8,
+      "code": "port [:gb_core, :debug_f] => :debug_f",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L174"
+    },
+    "debug_b": {
+      "label": "B",
+      "bits": 8,
+      "code": "port [:gb_core, :debug_b] => :debug_b",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L175"
+    },
+    "debug_h": {
+      "label": "H",
+      "bits": 8,
+      "code": "port [:gb_core, :debug_h] => :debug_h",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L179"
+    },
+    "debug_l": {
+      "label": "L",
+      "bits": 8,
+      "code": "port [:gb_core, :debug_l] => :debug_l",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L180"
+    },
+    "debug_m_cycle": {
+      "label": "M cycle",
+      "bits": 3,
+      "code": "port [:gb_core, :debug_m_cycle] => :debug_m_cycle",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L185"
+    },
+    "debug_halt_n": {
+      "label": "HALT n",
+      "bits": 1,
+      "code": "port [:gb_core, :debug_halt_n] => :debug_halt_n",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L171"
+    },
+    "debug_bus_a": {
+      "label": "ALU A",
+      "bits": 8,
+      "code": "port [:gb_core, :debug_bus_a] => :debug_bus_a",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L189"
+    },
+    "debug_bus_b": {
+      "label": "ALU B",
+      "bits": 8,
+      "code": "port [:gb_core, :debug_bus_b] => :debug_bus_b",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L190"
+    },
+    "debug_alu_op": {
+      "label": "ALU op",
+      "bits": 4,
+      "code": "port [:gb_core, :debug_alu_op] => :debug_alu_op",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L188"
+    },
+    "debug_alu_result": {
+      "label": "ALU result",
+      "bits": 8,
+      "code": "port [:gb_core, :debug_alu_result] => :debug_alu_result",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L191"
+    },
+    "ext_bus_addr": {
+      "label": "Cart addr",
+      "bits": 15,
+      "code": "port [:gb_core, :ext_bus_addr] => :ext_bus_addr",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L149"
+    },
+    "ext_bus_a15": {
+      "label": "Cart A15",
+      "bits": 1,
+      "code": "port [:gb_core, :ext_bus_a15] => :ext_bus_a15",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L150"
+    },
+    "cart_rd": {
+      "label": "Cart read",
+      "bits": 1,
+      "code": "port [:gb_core, :cart_rd] => :cart_rd",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L151"
+    },
+    "cart_wr": {
+      "label": "Cart write",
+      "bits": 1,
+      "code": "port [:gb_core, :cart_wr] => :cart_wr",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L152"
+    },
+    "cart_do": {
+      "label": "From cart",
+      "bits": 8,
+      "code": "port :cart_do => [:gb_core, :cart_do]",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L153"
+    },
+    "cart_di": {
+      "label": "To cart",
+      "bits": 8,
+      "code": "port [:gb_core, :cart_di] => :cart_di",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L154"
+    },
+    "lcd_ce": {
+      "label": "LCD clock",
+      "bits": 1,
+      "code": "lcd_ce <= ce",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L242"
+    },
+    "lcd_clkena": {
+      "label": "Pixel en.",
+      "bits": 1,
+      "code": "port [:gb_core, :lcd_clkena] => :lcd_clkena",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L158"
+    },
+    "lcd_mode": {
+      "label": "LCD mode",
+      "bits": 2,
+      "code": "port [:gb_core, :lcd_mode] => :lcd_mode",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L161"
+    },
     "lcd_data_gb": {
       "label": "Shade",
       "bits": 2,
@@ -735,6 +897,114 @@
       "bits": 32,
       "code": "trap_tval = local(:trap_tval,\n                  mux(inst_page_fault, inst_vaddr,\n                      mux(data_page_fault, data_vaddr,\n                          mux(is_illegal_system, inst_exec, lit(0, width: 32)))),\n                  width: 32)",
       "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1589-L1593"
+    },
+    "rs1": {
+      "label": "rs1 index",
+      "bits": 5,
+      "code": "port [:decoder, :rs1] => :rs1",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L269"
+    },
+    "rs2": {
+      "label": "rs2 index",
+      "bits": 5,
+      "code": "port [:decoder, :rs2] => :rs2",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L270"
+    },
+    "rd": {
+      "label": "rd index",
+      "bits": 5,
+      "code": "port [:decoder, :rd] => :rd",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L267"
+    },
+    "rs2_data": {
+      "label": "rs2",
+      "bits": 32,
+      "code": "port [:regfile, :rs2_data] => :rs2_data",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L295"
+    },
+    "imm": {
+      "label": "Immediate",
+      "bits": 32,
+      "code": "port [:imm_gen, :imm] => :imm",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L283"
+    },
+    "alu_a": {
+      "label": "ALU A",
+      "bits": 32,
+      "code": "alu_a <= mux(opcode == lit(Opcode::AUIPC, width: 7), pc, rs1_data)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L473"
+    },
+    "alu_b": {
+      "label": "ALU B",
+      "bits": 32,
+      "code": "alu_b <= mux(alu_src, imm, rs2_data)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L476"
+    },
+    "branch": {
+      "label": "Branch",
+      "bits": 1,
+      "code": "port [:decoder, :branch] => :branch",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L277"
+    },
+    "pc_plus4": {
+      "label": "Sequential",
+      "bits": 32,
+      "code": "pc_plus4 <= pc + inst_pc_step",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L464"
+    },
+    "data_vaddr": {
+      "label": "Virtual",
+      "bits": 32,
+      "code": "data_vaddr = local(:data_vaddr, mux(is_amo, rs1_data, alu_result), width: 32)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1300"
+    },
+    "data_paddr": {
+      "label": "Physical",
+      "bits": 32,
+      "code": "data_paddr = local(:data_paddr, cat(data_eff_ppn, data_page_off), width: 32)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1432"
+    },
+    "data_funct3": {
+      "label": "Size",
+      "bits": 3,
+      "code": "data_funct3 <= mux(is_amo, lit(Funct3::WORD, width: 3), funct3)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1825"
+    },
+    "satp_translate": {
+      "label": "Translate",
+      "bits": 1,
+      "code": "satp_translate = local(:satp_translate, satp_mode_sv32 & ~priv_is_m, width: 1)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1311"
+    },
+    "priv_mode": {
+      "label": "Privilege",
+      "bits": 2,
+      "code": "port [:priv_mode_reg, :mode] => :priv_mode",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L394"
+    },
+    "debug_x1": {
+      "label": "x1",
+      "bits": 32,
+      "code": "port [:regfile, :debug_x1] => :debug_x1",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L449"
+    },
+    "debug_x2": {
+      "label": "x2",
+      "bits": 32,
+      "code": "port [:regfile, :debug_x2] => :debug_x2",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L450"
+    },
+    "debug_x10": {
+      "label": "x10",
+      "bits": 32,
+      "code": "port [:regfile, :debug_x10] => :debug_x10",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L451"
+    },
+    "debug_x11": {
+      "label": "x11",
+      "bits": 32,
+      "code": "port [:regfile, :debug_x11] => :debug_x11",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/88449f9de409c981f65048ed559c11bd273030cb/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L452"
     }
   }
 }

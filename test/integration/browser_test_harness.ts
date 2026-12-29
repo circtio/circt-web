@@ -133,7 +133,7 @@ export function resolveWebRoot(metaUrl: string): string {
 
 export const optionalAssets = {
   mirb: {
-    tests: ['editor_tab.test.ts', 'terminal_mirb.test.ts'],
+    tests: ['editor_tab.test.ts', 'editor_half_adder.test.ts', 'terminal_mirb.test.ts'],
     files: ['pkg/mirb.js', 'pkg/mirb.wasm'],
     task: 'web:mruby'
   },

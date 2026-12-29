@@ -1,4 +1,5 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html } from 'lit';
+import { signalTableStyle } from '../../../core/lib/signal_table_style';
 import { setDomProperty } from '../../../core/lib/dom_updates';
 
 class RhdlApple2Debug extends LitElement {
@@ -10,51 +11,7 @@ class RhdlApple2Debug extends LitElement {
     enabled: { state: true }
   };
 
-  static styles = css`
-    :host { display: block; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-      font-family: 'IBM Plex Mono', 'Share Tech Mono', monospace;
-      font-size: 12px;
-    }
-    th, td {
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 6px 8px;
-      text-align: left;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    th { opacity: 0.85; }
-    th:first-child,
-    td:first-child {
-      width: 9.5rem;
-      white-space: nowrap;
-    }
-    th:last-child,
-    td:last-child {
-      width: 8.5rem;
-      white-space: nowrap;
-      font-variant-numeric: tabular-nums;
-    }
-    .empty {
-      padding: 6px 8px;
-      opacity: 0.8;
-      font-family: 'IBM Plex Mono', 'Share Tech Mono', monospace;
-      font-size: 12px;
-    }
-    :host-context(body.theme-shenzhen) th,
-    :host-context(body.theme-shenzhen) td {
-      border-color: #35564a;
-    }
-    :host-context(body.theme-shenzhen) th {
-      color: #94ad9f;
-      background: #142724;
-      text-transform: uppercase;
-    }
-  `;
+  static styles = signalTableStyle;
 
   constructor() {
     super();

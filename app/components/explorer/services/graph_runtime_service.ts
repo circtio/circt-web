@@ -6,6 +6,7 @@ import {
   drawLegend, drawSchematicLabels, getThemePalette, initialViewport, updateRenderActivity,
   type GraphViewport, type RenderList, type SpatialIndex, type ThemePalette
 } from '@circt/visualizer';
+import { attachSchematicControls } from '../ui/schematic_controls';
 import { bindD3Interactions } from '../renderers/interactions';
 import { runElkLayout } from '../renderers/elk_layout_adapter';
 import { createSchematicRenderWorkerClient } from './schematic_render_worker_client';
@@ -60,6 +61,8 @@ interface LocalGraphHandle extends ExplorerGraphLike {
   canvas: HTMLCanvasElement;
   legendCanvas: HTMLCanvasElement | null;
   labelCanvas?: HTMLCanvasElement;
+  pixelRatio?: number;
+  controls?: ReturnType<typeof attachSchematicControls>;
   viewport: GraphViewport;
   home?: GraphViewport;
   spatialIndex: SpatialIndex;
@@ -116,6 +119,10 @@ function toCanvasPixelSize(value: unknown, fallback: unknown): number {
   return Math.max(1, Math.floor(parsed));
 }
 
+function overlayPixelRatio(): number {
+  return clamp(Number(globalThis.devicePixelRatio) || 1, 1, 2);
+}
+
 function hasRenderableGraph(graph: ExplorerGraphLike | null): graph is LocalGraphHandle {
   return !!graph
     && !!graph.renderer
@@ -170,8 +177,22 @@ export function createExplorerGraphRuntimeService({
     const cssHeight = toCssPixelSize(dom.componentVisual?.clientHeight, fallbackCssHeight);
     const prevCssWidth = Number(graph.containerCssWidth) || graph.canvas.width;
     const prevCssHeight = Number(graph.containerCssHeight) || graph.canvas.height;
-    if (Math.abs(cssWidth - prevCssWidth) < 2 && Math.abs(cssHeight - prevCssHeight) < 2) {
+    const ratio = overlayPixelRatio();
+    if (Math.abs(cssWidth - prevCssWidth) < 2 && Math.abs(cssHeight - prevCssHeight) < 2 && (graph.pixelRatio || 1) === ratio) {
       return false;
+    }
+    graph.pixelRatio = ratio;
+    // Keep the same part of the design centered across rotation, sidebar
+    // changes and dashboard resizing. Recalculate home for the new aspect.
+    if (graph.home) {
+      const home = graph.home;
+      graph.home = initialViewport(graph.renderList, cssWidth, cssHeight);
+      if (home.scale === viewport.scale && home.x === viewport.x && home.y === viewport.y) {
+        Object.assign(viewport, graph.home);
+      } else if (!graph.controls?.refit()) {
+        viewport.x += (cssWidth - prevCssWidth) / 2;
+        viewport.y += (cssHeight - prevCssHeight) / 2;
+      }
     }
     graph.containerCssWidth = cssWidth;
     graph.containerCssHeight = cssHeight;
@@ -190,7 +211,7 @@ export function createExplorerGraphRuntimeService({
       resized = true;
     }
 
-    if (graph.canvas.width !== targetWidth || graph.canvas.height !== targetHeight) {
+    if (!graph.renderer.setCanvasSize && (graph.canvas.width !== targetWidth || graph.canvas.height !== targetHeight)) {
       graph.canvas.width = targetWidth;
       graph.canvas.height = targetHeight;
       resized = true;
@@ -203,9 +224,10 @@ export function createExplorerGraphRuntimeService({
         layer.style.height = cssHeightPx;
         resized = true;
       }
-      if (layer.width !== targetWidth || layer.height !== targetHeight) {
-        layer.width = targetWidth;
-        layer.height = targetHeight;
+      const width = Math.round(targetWidth * ratio), height = Math.round(targetHeight * ratio);
+      if (layer.width !== width || layer.height !== height) {
+        layer.width = width;
+        layer.height = height;
         resized = true;
       }
     }
@@ -258,11 +280,12 @@ export function createExplorerGraphRuntimeService({
     }
     syncGraphCanvasSize(graph);
     const renderList = renderListRef || graph.renderList;
-    const palette = getThemePalette(state.theme);
+    const palette = getThemePalette(state.theme === 'original' ? 'light' : 'dark');
     graph.renderer.render(renderList, viewport, palette);
     if (typeof graph.renderLegendOverlay === 'function') {
       graph.renderLegendOverlay(palette);
     }
+    graph.controls?.render(palette);
     return true;
   }
 
@@ -276,7 +299,7 @@ export function createExplorerGraphRuntimeService({
     }
 
     const prevScale = Number.isFinite(viewport.scale) ? viewport.scale : 1;
-    const nextScale = clamp(prevScale * Number(factor || 1), MIN_GRAPH_SCALE, MAX_GRAPH_SCALE);
+    const nextScale = clamp(prevScale * Number(factor || 1), Math.min(prevScale, MIN_GRAPH_SCALE), MAX_GRAPH_SCALE);
     if (!Number.isFinite(nextScale) || Math.abs(nextScale - prevScale) < 1e-6) {
       return false;
     }
@@ -411,10 +434,11 @@ export function createExplorerGraphRuntimeService({
       // The worker only needs activity bits. Keep exact, potentially wide
       // values and scalable text on the client for both render backends.
       dom.componentVisual.style.position = 'relative';
+      const pixelRatio = overlayPixelRatio();
       const addLayer = (name: string) => {
         const layer = document.createElement('canvas');
-        layer.width = canvas.width;
-        layer.height = canvas.height;
+        layer.width = Math.round(canvas.width * pixelRatio);
+        layer.height = Math.round(canvas.height * pixelRatio);
         Object.assign(layer.style, {
           width: canvas.style.width, height: canvas.style.height,
           position: 'absolute', top: '0', left: '0', pointerEvents: 'none', display: 'block'
@@ -429,15 +453,20 @@ export function createExplorerGraphRuntimeService({
       const legendCtx = legendCanvas.getContext('2d');
       let drawnLegend: { width: number; height: number; theme?: string } | undefined;
       const renderLegendOverlay = (palette: ThemePalette) => {
+        const ratio = graphHandle?.pixelRatio || pixelRatio;
         const { width, height } = legendCanvas;
         if (labelCtx) {
-          labelCtx.clearRect(0, 0, width, height);
-          drawSchematicLabels(labelCtx, renderList, viewport, palette);
+          labelCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+          labelCtx.clearRect(0, 0, width / ratio, height / ratio);
+          drawSchematicLabels(labelCtx, renderList, viewport, palette, {
+            selectedComponentId: state.components.graphSelectedId, pixelRatio: ratio
+          });
         }
         const theme = state.theme;
         if (!legendCtx || (drawnLegend?.width === width && drawnLegend.height === height && drawnLegend.theme === theme)) return;
-        legendCtx.clearRect(0, 0, width, height);
-        drawLegend(legendCtx, width, height, palette);
+        legendCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        legendCtx.clearRect(0, 0, width / ratio, height / ratio);
+        drawLegend(legendCtx, width / ratio, height / ratio, palette);
         drawnLegend = { width, height, theme };
       };
 
@@ -470,13 +499,25 @@ export function createExplorerGraphRuntimeService({
       });
 
       const layout = new AbortController();
+      const repaint = () => {
+        if (graphHandle && state.components.graph === graphHandle) renderGraphWithViewport(graphHandle);
+      };
+      const controls = attachSchematicControls({
+        canvas, state, focus: focusNode, list: renderList, viewport, repaint,
+        select: () => { renderComponentTree(); renderComponentViews(); },
+        signalValue: signalLiveValueByName, tracing: isTraceEnabled
+      });
+      const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(repaint) : null;
+      resize?.observe(dom.componentVisual);
       graphHandle = {
+        controls,
         type: 'd3',
         renderer,
         interactions,
         canvas,
         legendCanvas,
         labelCanvas,
+        pixelRatio,
         viewport,
         spatialIndex,
         renderList,
@@ -485,6 +526,8 @@ export function createExplorerGraphRuntimeService({
         containerCssHeight: cssHeight,
         destroy() {
           layout.abort();
+          resize?.disconnect();
+          controls?.destroy();
           renderer.destroy();
           interactions.destroy();
         }
@@ -525,7 +568,8 @@ export function createExplorerGraphRuntimeService({
         const before = { ...viewport };
         await runElkLayout(renderList, layout.signal);
         if (layout.signal.aborted || state.components.graph !== graphHandle) return;
-        graphHandle.home = initialViewport(renderList, canvas.width, canvas.height);
+        controls?.layoutReady();
+        graphHandle.home = initialViewport(renderList, graphHandle.containerCssWidth, graphHandle.containerCssHeight);
         if (before.x === viewport.x && before.y === viewport.y && before.scale === viewport.scale) {
           Object.assign(viewport, graphHandle.home);
         }
@@ -534,6 +578,7 @@ export function createExplorerGraphRuntimeService({
         state.components.graphElkAvailable = true;
       } catch {
         if (layout.signal.aborted || state.components.graph !== graphHandle) return;
+        controls?.layoutError();
         state.components.graphLayoutEngine = 'error';
       }
       if (state.activeTab === 'componentGraphTab') rerender();
@@ -564,7 +609,7 @@ export function createExplorerGraphRuntimeService({
       : 'none';
 
     const graphKey =
-      `${state.components.sourceKey}:d3:${state.theme}:`
+      `${state.components.sourceKey}:d3:`
       + `${schematicKey}:${focusNode.id}:${showChildren ? 1 : 0}:`
       + `${focusNode.children.length}:${focusNode.signals.length}`;
 
@@ -658,22 +703,25 @@ export function createExplorerGraphRuntimeService({
       };
     }
 
-    const mode = state.components.graphShowChildren ? 'schematic view' : 'symbol view';
+    const mode = state.components.graphShowChildren ? 'Schematic' : 'Symbol';
     const layout = state.components.graphLayoutEngine || 'none';
-    const elk = state.components.graphElkAvailable ? 'ready' : layout === 'loading' ? 'loading' : 'missing';
     const model = state.components.model;
     return {
-      title: nodeDisplayPath(focusNode),
-      meta:
-        `selected=${nodeDisplayPath(selectedNode)} | focus=${nodeDisplayPath(focusNode)}`
-        + ` | ${mode} | layout=${layout} | elk=${elk} | dbl-click dive, drag pan, wheel zoom, reset view`,
+      title: `${mode} · ${nodeDisplayPath(focusNode)}`,
+      meta: `layout=${layout}`,
       focusPath: `Focus: ${nodeDisplayPath(focusNode)}`,
       topDisabled: !model || focusNode.id === model.rootId,
       upDisabled: !focusNode.parentId
     };
   }
 
+  function refreshProbe() {
+    const graph = state.components.graph;
+    if (hasRenderableGraph(graph)) graph.controls?.refreshValue();
+  }
+
   return {
+    refreshProbe,
     destroyComponentGraph,
     zoomInComponentGraph,
     zoomOutComponentGraph,

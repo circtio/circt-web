@@ -7,10 +7,10 @@ export const gameBoyStyles = css`
     grid-column: 1 / -1;
     container-type: inline-size;
     color: var(--text, #e0e9e0);
-    font: 14px var(--mono, monospace);
+    font: 450 14px/1.4 var(--ui, sans-serif);
     --edge: var(--line, #35534c);
-    --dim: #abc0b5;
-    --button: #1b302c;
+    --dim: var(--muted, #a2b0c4);
+    --button: var(--bg-2, #1e2635);
     --light: var(--accent, #74e9ad);
   }
 
@@ -18,8 +18,9 @@ export const gameBoyStyles = css`
   * { box-sizing: border-box; }
   .console {
     border: 1px solid var(--edge);
-    border-radius: 5px;
-    background: #101d1c;
+    border-radius: 10px;
+    background: var(--bg-1);
+    overflow: hidden;
   }
 
   header, .row, .readout, .keys, .options, .ab {
@@ -32,14 +33,14 @@ export const gameBoyStyles = css`
     padding: 14px 22px;
     flex-wrap: wrap;
     border-bottom: 1px solid var(--edge);
-    background: #172925;
+    background: var(--bg-1);
   }
 
   svg { color: var(--light); }
   .title { flex: 1 1 140px; min-width: 0; }
   h2 {
     margin: 0 0 3px;
-    font: 600 21px/1.15 var(--ui, sans-serif);
+    font: 610 18px/1.25 var(--ui, sans-serif);
     overflow-wrap: anywhere;
   }
   small { font-size: 13px; color: var(--dim); }
@@ -51,7 +52,7 @@ export const gameBoyStyles = css`
     min-height: 38px;
     color: inherit;
     background: var(--button);
-    border: 1px solid #48665c;
+    border: 1px solid var(--border);
     border-radius: 4px;
     cursor: pointer;
     touch-action: manipulation;
@@ -62,7 +63,7 @@ export const gameBoyStyles = css`
   }
   select:disabled { opacity: .7; cursor: default; }
   button:hover, select:enabled:hover { border-color: var(--light); }
-  .toggle { color: var(--light); background: #1b3a30; border-color: #407c5d; }
+  .toggle { color: var(--light); background: var(--accent-bg); border-color: var(--accent); }
 
   .deck {
     display: grid;
@@ -77,8 +78,8 @@ export const gameBoyStyles = css`
   .bezel {
     padding: clamp(14px, 2.1cqw, 24px);
     border-radius: 10px 10px 34px 10px;
-    border: 1px solid #465952;
-    background: linear-gradient(125deg, #364843, #263934 65%, #20312f);
+    border: 1px solid #435167;
+    background: linear-gradient(125deg, #465165, #273142 65%, #202938);
     box-shadow: inset 0 2px #ffffff0b, 0 4px 10px #030c0c6b;
   }
   canvas {
@@ -94,7 +95,7 @@ export const gameBoyStyles = css`
   .readout {
     justify-content: space-between;
     margin-top: 15px;
-    font-size: 13px;
+    font: 450 12px/1.45 var(--mono, monospace);
     color: var(--dim);
     font-variant-numeric: tabular-nums;
   }
@@ -107,7 +108,7 @@ export const gameBoyStyles = css`
     background: var(--warn, #ffc58b);
     border-radius: 50%;
   }
-  .readout span.live::before { background: var(--light); box-shadow: 0 0 7px #70ffc466; }
+  .readout span.live::before { background: var(--live); }
 
   .controls {
     display: grid;
@@ -136,12 +137,13 @@ export const gameBoyStyles = css`
   .pad {
     padding: 0;
     color: #e4ece8;
-    background: linear-gradient(#344841, #273a35);
-    border: 1px solid #536b62;
+    background: linear-gradient(#37465a, #263145);
+    border: 1px solid #53627b;
     font-size: 16px;
     touch-action: none;
     box-shadow: inset 0 2px #ffffff10, 0 4px #091411;
   }
+  .dpad button { font-variant-emoji: text; }
   .dpad {
     display: grid;
     grid-template: repeat(3, var(--key)) / repeat(3, var(--key));
@@ -149,7 +151,7 @@ export const gameBoyStyles = css`
   .dpad::before {
     content: '';
     grid-area: 2 / 2;
-    background: radial-gradient(circle, #192723 0 24%, #30443d 27%);
+    background: radial-gradient(circle, #1a2132 0 24%, #303f53 27%);
   }
   .up { grid-area: 1 / 2; border-radius: 8px 8px 0 0; border-bottom: none; box-shadow: inset 0 2px #ffffff10; }
   .down { grid-area: 3 / 2; border-radius: 0 0 8px 8px; border-top: none; }
@@ -172,8 +174,8 @@ export const gameBoyStyles = css`
   .options button { width: 86px; border-radius: 24px; font-size: 14px; min-height: 40px; }
   .pad[aria-pressed=true], .pad:active {
     transform: translateY(3px);
-    background: var(--light);
-    color: #10281f;
+    background: var(--primary, #1748d9);
+    color: #fff;
     border-color: var(--light);
     box-shadow: 0 1px #071610;
   }
@@ -190,8 +192,9 @@ export const gameBoyStyles = css`
     padding: 2px 5px;
     color: var(--text);
     font: inherit;
-    border: 1px solid #425951;
-    background: #1b2e29;
+    border: 1px solid var(--border);
+    background: var(--bg-2);
+    font-family: var(--mono);
     border-radius: 4px;
   }
 
