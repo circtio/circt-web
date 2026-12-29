@@ -165,12 +165,29 @@ interface RegistryLazyGettersLike {
   getRunnerActionsController(): RunnerActionsControllerLike;
 }
 
-function normalizePositiveInt(value: unknown, fallback: number | null = null) {
-  const parsed = Number.parseInt(String(value), 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return fallback;
-  }
-  return parsed;
+const clockFields = ['stepTicks', 'runBatch', 'uiUpdateCycles'] as const;
+type ClockInput = EventTarget & { value?: string; defaultValue?: string };
+
+// Restore the HTML default when leaving a preset such as CPU8. Only manage
+// fields that still have their automatic values. Both typing and terminal
+// commands emit input, even when the user chooses the current preset value.
+export function createRunnerClockDefaults(dom: Record<typeof clockFields[number], ClockInput | null>) {
+  const fields = clockFields.map(name => {
+    const input = dom[name];
+    const fallback = input?.defaultValue ?? input?.value;
+    const field = { name, input, fallback, applied: fallback, edited: false };
+    input?.addEventListener('input', () => { field.edited = true; }, { once: true });
+    return field;
+  });
+  return (defaults: RunnerPresetModel['defaults'] = {}) => {
+    for (const field of fields) {
+      const { name, input, fallback } = field;
+      if (!input || field.edited || input.value !== field.applied) continue;
+      const value = Number.parseInt(String(defaults[name]), 10);
+      field.applied = Number.isFinite(value) && value > 0 ? String(value) : fallback;
+      if (input.value !== field.applied) input.value = field.applied;
+    }
+  };
 }
 
 function formatMemoryAddress(value: unknown) {
@@ -412,6 +429,8 @@ export function createControllerRegistry(
     return lazy.getRunnerBundleLoader().loadRunnerIrBundle(preset, options);
   }
 
+  const applyClockDefaults = createRunnerClockDefaults(dom);
+
   async function applyRunnerDefaults(preset: RunnerPresetModel) {
     const ioConfig = resolveRunnerIoConfig(preset);
     const defaults = preset?.defaults && typeof preset.defaults === 'object'
@@ -427,24 +446,7 @@ export function createControllerRegistry(
     if (Object.prototype.hasOwnProperty.call(defaults, 'memoryFollowPc')) {
       setMemoryFollowPcState(!!defaults.memoryFollowPc);
     }
-    if (dom.stepTicks && Object.prototype.hasOwnProperty.call(defaults, 'stepTicks')) {
-      const value = normalizePositiveInt(defaults.stepTicks);
-      if (value != null) {
-        dom.stepTicks.value = String(value);
-      }
-    }
-    if (dom.runBatch && Object.prototype.hasOwnProperty.call(defaults, 'runBatch')) {
-      const value = normalizePositiveInt(defaults.runBatch);
-      if (value != null) {
-        dom.runBatch.value = String(value);
-      }
-    }
-    if (dom.uiUpdateCycles && Object.prototype.hasOwnProperty.call(defaults, 'uiUpdateCycles')) {
-      const value = normalizePositiveInt(defaults.uiUpdateCycles);
-      if (value != null) {
-        dom.uiUpdateCycles.value = String(value);
-      }
-    }
+    applyClockDefaults(defaults);
     if (dom.memoryStart && ioConfig?.memory) {
       const dumpStart = Number.parseInt(String(ioConfig.memory.dumpStart), 10);
       if (Number.isFinite(dumpStart)) {
