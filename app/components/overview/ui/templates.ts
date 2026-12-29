@@ -98,7 +98,7 @@ function memoryStrip(memory: MemoryActivity) {
   const label = memory.length ? `${hex(memory.start)} – ${hex(memory.start + memory.length - 1)}` : 'Waiting for display';
   return html`<div class="region-strip" data-block="memory">
     <div class="metric-label"><span>${memory.label}</span><b>${label}</b></div>
-    <div class="region-cells" aria-label=${memory.screen ? 'Recently changed screen bytes' : 'Sampled bus accesses'}>
+    <div class="region-cells" role="img" aria-label=${`${memory.screen ? 'Screen changes' : 'Bus accesses'} in ${memory.level.filter(v => v > 0).length} of ${memory.level.length} regions`}>
       ${Array.from(memory.level, (level, i) => {
         const [a, b] = memory.range(i);
         const action = !level ? '' : memory.screen ? ' · changed' : memory.writes[i] ? ' · write' : ' · read';

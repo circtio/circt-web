@@ -34,8 +34,11 @@ function parseCssPixelValue(raw: unknown) {
   return Number.isFinite(value) ? value : NaN;
 }
 
-function resolveViewportTextRows(outputEl: Element | null | undefined, fallbackRows: unknown) {
-  const fallback = Math.max(1, Number.parseInt(String(fallbackRows), 10) || 24);
+function uartViewport(outputEl: Element | null | undefined, cols: unknown, rows: unknown) {
+  const fallback = {
+    width: Math.max(1, Number.parseInt(String(cols), 10) || 80),
+    height: Math.max(1, Number.parseInt(String(rows), 10) || 24)
+  };
   if (!outputEl || typeof outputEl.clientHeight !== 'number') {
     return fallback;
   }
@@ -65,8 +68,15 @@ function resolveViewportTextRows(outputEl: Element | null | undefined, fallbackR
     return fallback;
   }
 
-  const rows = Math.floor(availableHeight / lineHeight);
-  return rows > 0 ? rows : fallback;
+  // Reflow serial output to fit the viewport. Leave a little room around
+  // each monospace cell for font substitution and fractional pixel rounding.
+  const padX = (parseCssPixelValue(computed?.paddingLeft) || 0) + (parseCssPixelValue(computed?.paddingRight) || 0);
+  const columns = Math.floor((outputEl.clientWidth - padX) / (fontSizePx * 0.62));
+  const lines = Math.floor(availableHeight / lineHeight);
+  return {
+    width: columns > 0 ? Math.min(columns, fallback.width) : fallback.width,
+    height: lines > 0 ? lines : fallback.height
+  };
 }
 
 export function createApple2VisualController({
@@ -162,8 +172,7 @@ export function createApple2VisualController({
 
     const textConfig = ioConfig.display?.text || {};
     if (displayMode === 'uart') {
-      const width = Math.max(1, Number.parseInt(textConfig.width, 10) || 80);
-      const height = resolveViewportTextRows(dom.apple2TextScreen, textConfig.height);
+      const { width, height } = uartViewport(dom.apple2TextScreen, textConfig.width, textConfig.height);
       const uartBytes = readUartText(width * height);
       setReadoutText(dom.apple2TextScreen, uartBytes.length
         ? renderUartTextGrid(uartBytes, { width, height, textConfig }) : 'No UART output yet.');

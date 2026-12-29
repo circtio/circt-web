@@ -112,6 +112,9 @@ test('hardware demos boot the selected board without external game media and acc
         await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.includes('#'));
       } else if (demo.id === 'mandelbrot') {
         await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.startsWith('########'));
+        await page.setViewportSize({ width: 1121, height: 820 });
+        assert.equal(await page.locator('#apple2TextScreen').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+        await page.setViewportSize({ width: 1280, height: 720 });
       } else if (demo.id === 'cycles') {
         await page.waitForFunction(() => /^[A-Z]{40}$/.test(document.querySelector('#apple2TextScreen')!.textContent!.split('\n')[4]));
       } else if (demo.id === 'lcd') {
@@ -136,6 +139,16 @@ test('hardware demos boot the selected board without external game media and acc
         await panel.getByRole('heading', { name: 'Moonlit skyline' }).waitFor();
       } else if (demo.id === 'xv6') {
         await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.includes('xv6'));
+        await page.click('#pauseBtn');
+        await page.setViewportSize({ width: 320, height: 820 });
+        await page.waitForFunction(() => {
+          const screen = document.querySelector('#apple2TextScreen')!;
+          const activity = document.querySelector('#systemActivity')!;
+          return screen.textContent!.includes('xv6') && screen.scrollWidth <= screen.clientWidth + 1 &&
+            activity.scrollWidth <= activity.clientWidth + 1;
+        });
+        await page.getByRole('button', { name: 'Send line' }).waitFor();
+        await page.setViewportSize({ width: 1280, height: 720 });
       } else {
         await page.waitForFunction(() => document.querySelector('#eventLog')!.textContent!.includes('linux_bootstrap.bin'));
       }

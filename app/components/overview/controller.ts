@@ -1,4 +1,5 @@
 import { html, render } from 'lit';
+import { setReadoutText } from '../../core/lib/dom_updates';
 import type { AppState } from '../../types/state';
 import type { RuntimeContext } from '../../types/runtime';
 import type { ControllerRegistry } from '../../types/services';
@@ -23,6 +24,7 @@ export function measuredSpeed(hz: number) {
 export class SystemOverview {
   private readonly events = new AbortController();
   private readonly root = byId('ioTab');
+  private readonly rate = byId('achievedSpeed');
   private readonly shell = byId('appShell');
   private readonly map = byId('systemMap');
   private readonly metrics = byId('systemActivity');
@@ -93,6 +95,13 @@ export class SystemOverview {
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) this.sync();
     }, { signal });
+
+    // Reflow the UART even when the board is paused or entering the inset.
+    const resize = new ResizeObserver(() => {
+      if (isSerial(this.runner) && (this.visible || this.inset)) this.app.apple2.refreshScreen();
+    });
+    resize.observe(byId('apple2TextScreen'));
+    signal.addEventListener('abort', () => resize.disconnect(), { once: true });
 
     this.ready = true;
     if (!this.runtime.sim) {
@@ -200,8 +209,7 @@ export class SystemOverview {
   sync() {
     if (!this.ready) return;
     const rate = measuredSpeed(this.state.running ? this.runtime.throughput.cyclesPerSecond : 0);
-    const el = byId('achievedSpeed');
-    if (el.textContent !== rate) el.textContent = rate;
+    setReadoutText(this.rate, rate);
     if (!this.runtime.sim) {
       this.unavailable();
       return;

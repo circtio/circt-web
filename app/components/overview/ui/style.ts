@@ -83,6 +83,8 @@ export const OVERVIEW_STYLE = String.raw`
   }
   .screen-bezel .screen-output {
     font: 440 clamp(10px, 1.87cqw, 15px)/1.25 var(--mono);
+    /* Avoid rounding each of the 80 advances to a whole CSS pixel. */
+    text-rendering: geometricPrecision;
     padding: 10px;
     scrollbar-width: thin;
   }
@@ -91,7 +93,7 @@ export const OVERVIEW_STYLE = String.raw`
     padding: 12px 16px;
   }
   #ioTab[data-runner="cpu"] .screen-output {
-    font-size: min(calc((100cqw - 20px) / 48.5), calc((100cqh - 22px) / 30), 18px);
+    font-size: min(calc((100cqw - 22px) / 50), calc((100cqh - 24px) / 30), 18px);
   }
   .io-keyboard-panel {
     min-height: 54px;
@@ -242,7 +244,7 @@ export const OVERVIEW_STYLE = String.raw`
   #exploreBlock { flex: none; color: var(--accent); background: var(--accent-bg); border-color: transparent; font-size: 12px; }
 
   #systemActivity, .io-details { grid-column: 1 / -1; }
-  #systemActivity { padding: 13px 16px 16px; }
+  #systemActivity { padding: 13px 16px 16px; contain: layout paint; }
   .metrics-title { gap: 14px; color: var(--muted); font-size: 12px; }
   .metrics-title h2 { color: var(--text); }
   .region-key { display: inline-flex; align-items: center; gap: 6px; }
@@ -277,7 +279,7 @@ export const OVERVIEW_STYLE = String.raw`
   .io-layout { display: grid; gap: 12px; margin-top: 14px; }
   @media (prefers-reduced-motion: no-preference) {
     .map-pulse { transition: opacity .12s linear; }
-    .map-light, .region-cells i { transition: background-color .12s linear; }
+    .map-light { transition: background-color .12s linear; }
   }
 
   #ioTab.is-inset {
@@ -369,6 +371,15 @@ export const OVERVIEW_STYLE = String.raw`
     .metrics-title { flex-wrap: wrap; gap: 8px; }
     .metrics-title .region-key:nth-child(3) { margin-left: 0; }
     .region-strip .metric-label { flex-wrap: wrap; }
+  }
+  @container (max-width: 540px) {
+    .metrics-row, .metrics-row:has(.region-strip) { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .metrics-row .activity-plot .metric-label { flex-direction: column; align-items: flex-start; gap: 2px; }
+    .activity-plot .metric-label span { max-width: 100%; }
+    .activity-plot .metric-label b { font-size: 11px; }
+    .metrics-row .activity-plot:nth-child(3) { padding: 0 0 0 9px; border-left: 1px solid var(--line); }
+    .metrics-row .region-strip:last-child { grid-column: 1 / -1; padding: 0; border: 0; }
+    .region-strip .metric-label b { font-size: 10px; }
   }
   @container (max-width: 480px) {
     .keyboard-hint { display: none; }
