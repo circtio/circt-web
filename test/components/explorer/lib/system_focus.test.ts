@@ -5,14 +5,14 @@ import { buildComponentModel } from '../../../../app/components/explorer/lib/mod
 import { focusSystemComponent, resolveSystemFocus } from '../../../../app/components/explorer/lib/system_focus';
 import type { ComponentModel } from '../../../../app/components/explorer/lib/types';
 
-function open(model: ComponentModel, runner: string, target: string) {
+function open(model: ComponentModel, runner: string, target: string, sample?: Parameters<typeof resolveSystemFocus>[3]) {
   const components = { model, graphHighlightedSignal: null, graphSelectedId: 'previous' };
   let path = '';
   const opened = focusSystemComponent(components, runner, target, (id, showChildren) => {
     assert.equal(showChildren, true);
-    assert.equal(id, resolveSystemFocus(model, runner, target));
+    assert.equal(id, resolveSystemFocus(model, runner, target, sample));
     path = model.nodes.get(id)!.path;
-  });
+  }, sample);
   assert.equal(opened, true);
   assert.equal(components.graphSelectedId, null);
   return { path, signal: components.graphHighlightedSignal };
@@ -66,6 +66,43 @@ test('custom designs expose real input and output ports and derived child paths'
   }
   assert.equal(open(model, 'generic', 'cpu').path, 'alu');
   assert.equal(open(model, 'generic', 'internals').path, 'alu');
+});
+
+test('generic exploration follows the sampled signal even when the sorted first port or module differs', () => {
+  const model = buildComponentModel(parseIrMeta(JSON.stringify({
+    ports: [
+      { name: 'clk', direction: 'in' }, { name: 'rst', direction: 'in' },
+      { name: 'mem_data_out', direction: 'out' }, { name: 'acc_out', direction: 'out' }
+    ],
+    nets: [{ name: 'ctrl_data_out_sel' }, { name: 'acc__sum' }, { name: 'core__alu__sum' }]
+  })));
+  for (const [target, label, path, signalName] of [
+    ['input', 'rst', 'top', 'rst'], ['display', 'mem_data_out', 'top', 'mem_data_out'],
+    ['cpu', 'ctrl_data_out_sel', 'top', 'ctrl_data_out_sel'], ['cpu', 'core__alu__sum', 'core.alu', 'sum']
+  ]) {
+    assert.deepEqual(open(model, 'generic', target, { label, operation: null }), {
+      path, signal: { signalName, liveName: label, centerOnOpen: true }
+    });
+  }
+  assert.deepEqual(open(model, 'generic', 'input', { label: 'missing', operation: null }), open(model, 'generic', 'input'));
+});
+
+test('the sampled bus operation selects data direction without swapping peripheral interfaces', () => {
+  for (const [runner, read, write] of [
+    ['cpu', 'mem_data_in', 'mem_data_out'], ['mos6502', 'data_in', 'data_out'],
+    ['riscv', 'data_rdata', 'data_wdata'], ['riscv_linux', 'data_rdata', 'data_wdata'],
+    ['apple2', 'ram_do', 'd'], ['gameboy', 'cart_do', 'cart_di']
+  ]) {
+    const model = buildComponentModel({ names: [read, write] });
+    const readPin = { signalName: read, liveName: read, centerOnOpen: true };
+    const writePin = { signalName: write, liveName: write, centerOnOpen: true };
+    assert.deepEqual(open(model, runner, 'bus', { label: 'Read', operation: 'read' }).signal, readPin);
+    assert.deepEqual(open(model, runner, 'bus', { label: 'Write', operation: 'write' }).signal, writePin);
+    if (runner === 'apple2' || runner === 'gameboy') continue;
+    assert.deepEqual(open(model, runner, 'bus').signal, writePin);
+    assert.deepEqual(open(model, runner, 'input', { label: 'Input', operation: 'write' }).signal, readPin);
+    assert.deepEqual(open(model, runner, 'display', { label: 'Display', operation: 'read' }).signal, writePin);
+  }
 });
 
 test('absent models and unknown components are safe during runner changes', () => {

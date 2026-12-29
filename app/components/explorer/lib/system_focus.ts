@@ -2,38 +2,48 @@ import type { ComponentModel, ComponentNode } from './types';
 
 // The board's memory and peripherals may be implemented in the host. In
 // that case show the real interface in the hardware, never an invented chip.
-type Destination = readonly [path: string, signal?: string];
+type FocusSample = { label: string; operation: 'read' | 'write' | null };
+type Destination = readonly [path: string, signal?: string | { read: string; write: string }];
 const targets: Record<string, Record<string, Destination>> = {
   apple2: {
     cpu: ['cpu'], input: ['keyboard'], display: ['video_gen'], sound: ['speaker_toggle'],
-    memory: ['top', 'ram_addr'], bus: ['top', 'cpu_addr']
+    memory: ['top', 'ram_addr'], bus: ['top', { read: 'ram_do', write: 'd' }]
   },
   gameboy: {
     cpu: ['gb_core.cpu'], memory: ['top', 'ext_bus_addr'], input: ['top', 'joystick'],
-    display: ['gb_core.video_unit'], sound: ['gb_core.audio_unit'], bus: ['top', 'cart_do']
+    display: ['gb_core.video_unit'], sound: ['gb_core.audio_unit'], bus: ['top', { read: 'cart_do', write: 'cart_di' }]
   },
   cpu: {
     cpu: ['top'], memory: ['top', 'mem_addr'], input: ['top', 'mem_data_in'],
-    display: ['top', 'mem_data_out'], bus: ['top', 'mem_data_out']
+    display: ['top', 'mem_data_out'], bus: ['top', { read: 'mem_data_in', write: 'mem_data_out' }]
   },
   mos6502: {
     cpu: ['top'], memory: ['top', 'addr'], input: ['top', 'data_in'],
-    display: ['top', 'data_out'], bus: ['top', 'data_out']
+    display: ['top', 'data_out'], bus: ['top', { read: 'data_in', write: 'data_out' }]
   },
   riscv: {
     cpu: ['top'], memory: ['top', 'data_addr'], input: ['top', 'data_rdata'],
-    display: ['top', 'data_wdata'], bus: ['top', 'data_wdata']
+    display: ['top', 'data_wdata'], bus: ['top', { read: 'data_rdata', write: 'data_wdata' }]
   }
 };
 
-function destination(model: unknown, runner: string, target: string) {
+function destination(model: unknown, runner: string, target: string, sample?: FocusSample) {
   const hierarchy = model as ComponentModel | null;
   if (!hierarchy?.rootId || !(hierarchy.nodes instanceof Map)) return null;
   const root = hierarchy.nodes.get(hierarchy.rootId);
   if (!root) return null;
+  // Generic boards sample a representative signal in simulator order.
+  // Its owner may be nested, and the explorer sorts names alphabetically.
+  if (runner === 'generic' && sample?.label) {
+    for (const node of hierarchy.nodes.values()) {
+      const signal = node.signals.find(s => s.liveName === sample.label);
+      if (signal) return { node, signal };
+    }
+  }
   const board = runner === 'riscv_linux' ? 'riscv' : runner;
   const pins = Object.hasOwn(targets, board) ? targets[board] : undefined;
-  const [path, name] = pins && Object.hasOwn(pins, target) ? pins[target] : [target];
+  const [path, pin] = pins && Object.hasOwn(pins, target) ? pins[target] : [target];
+  const name = typeof pin === 'object' ? pin[sample?.operation ?? 'write'] : pin;
   let node: ComponentNode = root;
   if (path !== 'top') {
     for (const candidate of hierarchy.nodes.values()) {
@@ -58,8 +68,8 @@ function destination(model: unknown, runner: string, target: string) {
 }
 
 /** Resolve against the loaded model. Node IDs change on a reload. */
-export function resolveSystemFocus(model: unknown, runner: string, target: string): string | null {
-  return destination(model, runner, target)?.node.id ?? null;
+export function resolveSystemFocus(model: unknown, runner: string, target: string, sample?: FocusSample): string | null {
+  return destination(model, runner, target, sample)?.node.id ?? null;
 }
 
 /** Call after refreshing the explorer and before opening its schematic. */
@@ -67,9 +77,10 @@ export function focusSystemComponent(
   components: { model: unknown; graphHighlightedSignal?: unknown; graphSelectedId?: string | null },
   runner: string,
   target: string,
-  setGraphFocus: (id: string, showChildren: boolean) => void
+  setGraphFocus: (id: string, showChildren: boolean) => void,
+  sample?: FocusSample
 ): boolean {
-  const result = destination(components.model, runner, target);
+  const result = destination(components.model, runner, target, sample);
   if (!result) return false;
   const { node, signal } = result;
   setGraphFocus(node.id, true);
