@@ -1,4 +1,5 @@
 import { setReadoutText } from '../../../core/lib/dom_updates';
+import { createVgaDisplay, VGA_BYTES, VGA_START } from '../../ao486/display';
 import { apple2TextLineAddress, screenLayout } from '../../sim/services/machine_io';
 import { renderUartTextGrid } from '../lib/uart_text';
 
@@ -101,6 +102,7 @@ export function createApple2VisualController({
   }
 
   let pendingScreen: { sim: unknown; again: boolean } | undefined;
+  let vgaScreen: ReturnType<typeof createVgaDisplay> | undefined;
 
   function readUartText(length: number) {
     const sim = runtime?.sim;
@@ -139,7 +141,14 @@ export function createApple2VisualController({
     if (!dom.apple2TextScreen || (state.activeTab && state.activeTab !== 'ioTab' && !runtime.overview?.inset)) {
       return;
     }
-    if (!isApple2UiEnabled()) {
+    const enabled = isApple2UiEnabled();
+    const ioConfig = currentIoConfig();
+    if (vgaScreen && (!enabled || vgaScreen.sim !== runtime.sim || ioConfig.display?.mode !== 'vga_text'
+      || ioConfig.display?.enabled === false)) {
+      vgaScreen.dispose();
+      vgaScreen = undefined;
+    }
+    if (!enabled) {
       dom.apple2TextScreen.textContent = 'Load a runner with memory + I/O support to use this tab.';
       if (dom.apple2HiresCanvas) {
         const ctx = dom.apple2HiresCanvas.getContext('2d');
@@ -152,7 +161,6 @@ export function createApple2VisualController({
     }
 
     updateIoToggleUi();
-    const ioConfig = currentIoConfig();
     if (ioConfig.display && ioConfig.display.enabled === false) {
       dom.apple2TextScreen.textContent = 'Display is disabled for this runner configuration.';
       if (dom.apple2HiresCanvas) {
@@ -182,11 +190,15 @@ export function createApple2VisualController({
     const { width, height, rowStride, rowLayout, dumpStart, dumpLength } = screenLayout(textConfig, displayMode);
     const useHires = () => displayMode === 'apple2' && !!state.apple2.displayHires && !!dom.apple2HiresCanvas;
     const hires = useHires();
-    const start = hires ? 0x2000 : dumpStart;
-    const length = hires ? 0x2000 : dumpLength;
     const sim = runtime.sim;
+    if (displayMode === 'vga_text' && !vgaScreen) {
+      vgaScreen = createVgaDisplay(sim, dom.apple2HiresCanvas, dom.apple2TextScreen);
+    }
+    const vga = vgaScreen;
+    const start = vga ? VGA_START : hires ? 0x2000 : dumpStart;
+    const length = vga ? VGA_BYTES : hires ? 0x2000 : dumpLength;
     let bytes: Uint8Array;
-    if (sim?.readScreen) {
+    if (sim?.readScreen || vga) {
       // A worker may finish many clock batches between paints. Read only
       // the visible page, keeping one outstanding read and a single retry.
       if (pendingScreen && pendingScreen.sim === sim) {
@@ -197,17 +209,26 @@ export function createApple2VisualController({
       const request = { sim, again: false };
       pendingScreen = request;
       try {
-        bytes = await sim.readScreen(start, length, !hires);
+        bytes = sim.readScreen ? await sim.readScreen(start, length, !hires)
+          : await sim.memory_read(start, length, { mapped: true });
+        if (vga) await vga.ready;
       } finally {
         if (pendingScreen === request) pendingScreen = undefined;
       }
       if (runtime.sim !== sim || sim.closed || (state.activeTab && state.activeTab !== 'ioTab' && !runtime.overview?.inset)) return;
       if (request.again) void refreshApple2Screen();
-      if (generation !== sim.generation || hires !== useHires()) return;
+      if (generation !== sim.generation || hires !== useHires() || vga !== vgaScreen) return;
     } else {
       bytes = sim?.memory_read?.(start, length, { mapped: !hires }) ?? new Uint8Array();
     }
 
+    if (vga) {
+      if (bytes?.length >= VGA_BYTES) {
+        runtime.overview?.screenBytes(start, bytes.subarray(0, VGA_BYTES));
+        vga.draw(bytes);
+      }
+      return;
+    }
     if (bytes?.length) runtime.overview?.screenBytes(start, bytes);
     if (hires) {
       const mem = bytes;
