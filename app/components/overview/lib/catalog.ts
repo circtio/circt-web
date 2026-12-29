@@ -78,13 +78,24 @@ export function linkedDemo(search: string, runner: string) {
   return demos.find(d => d.runner === runner && d.id === id);
 }
 
-export function viewLink(href: string, runner: Runner, tab: string, speed: string, focus?: string, demo?: string) {
+interface ViewOptions {
+  // Null explicitly clears the selection supplied by a demo.
+  focus?: string | null;
+  demo?: string;
+  inset?: boolean;
+}
+
+export function viewLink(href: string, runner: Runner, tab: string, speed: string, { focus, demo, inset }: ViewOptions = {}) {
   const url = new URL(href);
   const view = Object.entries(views).find(([, id]) => id === tab)?.[0] ?? 'system';
   url.hash = '';
   url.search = new URLSearchParams({ runner, view }).toString();
   if (demo && demos.some(d => d.runner === runner && d.id === demo)) url.searchParams.set('demo', demo);
   if (focus && Object.hasOwn(blocksFor(runner), focus)) url.searchParams.set('focus', focus);
+  else if (focus === null && url.searchParams.has('demo')) url.searchParams.set('focus', 'none');
+  if (inset !== undefined && (view === 'schematic' || view === 'components')) {
+    url.searchParams.set('inset', inset ? '1' : '0');
+  }
   if (speed === 'slow' || speed === 'max') url.searchParams.set('speed', speed);
   return url.href;
 }

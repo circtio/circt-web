@@ -4,7 +4,7 @@ import type { AppState } from '../../types/state';
 import type { RuntimeContext } from '../../types/runtime';
 import type { ControllerRegistry } from '../../types/services';
 import { requestsHalfAdder } from '../editor/lib/half_adder';
-import { focusSystemComponent } from '../explorer/lib/system_focus';
+import { focusSystemComponent, resolveSystemFocus } from '../explorer/lib/system_focus';
 import { getRunSpeed, setRunSpeed, type RunSpeed } from '../sim/services/speed';
 import { ActivitySampler, type ActivityBatch, type ActivitySnapshot } from './lib/activity';
 import { blocksFor, boards, demos, isSerial, knownRunner, linkedDemo, viewLink, views, type Block, type Demo, type Runner } from './lib/catalog';
@@ -110,12 +110,15 @@ export class SystemOverview {
       return;
     }
     const focus = this.params.get('focus');
-    if (focus && Object.hasOwn(blocksFor(this.runner), focus)) this.focus = focus as Block;
+    if (focus === 'none') this.focus = undefined;
+    else if (focus && Object.hasOwn(blocksFor(this.runner), focus)) this.focus = focus as Block;
     const view = this.params.get('view');
     const exercise = requestsHalfAdder(location.search);
     if (view && Object.hasOwn(views, view) && !exercise) {
-      if (view === 'schematic' && this.focus) this.explore();
-      else this.app.shell.setActiveTab(views[view as keyof typeof views]);
+      if (view === 'schematic' || view === 'components') {
+        const inset = this.params.get('inset');
+        this.openExplorer(views[view], inset === '1' || (inset !== '0' && !!this.focus));
+      } else this.app.shell.setActiveTab(views[view as keyof typeof views]);
     }
     this.sync();
     if (linkedDemo(location.search, this.runner) && !this.state.running && !exercise) {
@@ -278,17 +281,24 @@ export class SystemOverview {
     this.paint();
   };
 
-  private explore = () => {
+  private get focusSample() {
+    if (!this.snapshot || !this.focus) return;
+    return { label: this.snapshot[this.focus].label, operation: this.snapshot.operation };
+  }
+
+  private explore = () => this.openExplorer('componentGraphTab', true);
+
+  private openExplorer(tab: 'componentGraphTab' | 'componentTab', inset: boolean) {
     this.app.components.refreshExplorer();
     if (this.focus) {
-      focusSystemComponent(this.state.components, this.runner, this.focus, this.app.components.setGraphFocus);
+      focusSystemComponent(this.state.components, this.runner, this.focus, this.app.components.setGraphFocus, this.focusSample);
     } else {
       this.app.components.setGraphFocus(null);
     }
-    this.setInset(true);
-    this.app.shell.setActiveTab('componentGraphTab');
-    byId('tab-componentGraphTab').focus();
-  };
+    this.setInset(inset);
+    this.app.shell.setActiveTab(tab);
+    byId(`tab-${tab}`).focus();
+  }
 
   private setInset(active: boolean) {
     this.inset = active;
@@ -310,8 +320,17 @@ export class SystemOverview {
   }
 
   private async share() {
-    const focus = this.state.activeTab === 'ioTab' || this.inset ? this.focus : undefined;
-    const url = viewLink(location.href, this.runner, this.state.activeTab, getRunSpeed(this.runtime), focus, this.demo?.id);
+    const { activeTab, components } = this.state;
+    const explorer = activeTab === 'componentGraphTab' || activeTab === 'componentTab';
+    const target = activeTab === 'componentTab' ? components.selectedNodeId : components.graphFocusId;
+    // Only a known block may be shared. Do not leak a local module path or
+    // silently reopen a stale block after navigating away in the explorer.
+    let focus: Block | null | undefined = activeTab === 'ioTab' || explorer ? this.focus ?? null : undefined;
+    if (explorer && focus && resolveSystemFocus(components.model, this.runner, focus, this.focusSample) !== target) {
+      focus = null;
+    }
+    const url = viewLink(location.href, this.runner, activeTab, getRunSpeed(this.runtime),
+      { focus, demo: this.demo?.id, inset: this.inset });
     try {
       await navigator.clipboard.writeText(url);
       const status = byId('shareStatus');

@@ -59,7 +59,7 @@ async function benchmark(page: Page, baseUrl: string, demo: Demo) {
   page.on('pageerror', error => errors.push(error.message));
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
-  await page.goto(viewLink(baseUrl + '/index.html', demo.runner, 'ioTab', 'normal', demo.block, demo.id),
+  await page.goto(viewLink(baseUrl + '/index.html', demo.runner, 'ioTab', 'normal', { focus: demo.block, demo: demo.id }),
     { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(`#ioTab.active[data-runner="${demo.runner}"] #sampleActivity:checked`, { timeout: 90000 });
   await page.waitForFunction(() => Number(document.querySelector('#cycleCount')!.textContent!.replace(/,/g, '')) > 0);

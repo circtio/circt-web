@@ -157,6 +157,43 @@ test('hardware demos boot the selected board without external game media and acc
     await page.close();
   });
 
+test('shared links preserve a dismissed inset, a cleared demo selection and Components exploration',
+  { timeout: 120000 }, async t => {
+    const session = await startBrowserTest(t);
+    if (!session) return;
+    const page = await session.browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'] });
+    const errors = watchErrors(page);
+    const follow = async () => {
+      await page.click('#shareView');
+      await page.waitForSelector('#shareStatus');
+      const link = await page.evaluate(() => navigator.clipboard.readText());
+      await page.goto(link);
+      await running(page);
+    };
+    await page.goto(session.baseUrl + '/?runner=apple2&demo=keyboard&view=schematic&focus=input');
+    await page.waitForSelector('#ioTab.is-inset #apple2TextScreen');
+    await page.click('#tab-componentTab');
+    await page.waitForSelector('#componentTab.active');
+    await follow();
+    await page.waitForSelector('#componentTab.active');
+    await page.waitForSelector('#ioTab.is-inset #apple2TextScreen');
+    assert.match(await page.innerText('#componentTitle'), /keyboard/i);
+    await page.click('#tab-componentGraphTab');
+    await page.waitForSelector('#componentGraphTab.active #componentVisual canvas');
+    await page.click('#hideInset');
+    await follow();
+    await page.waitForSelector('#componentGraphTab.active #componentVisual canvas');
+    assert.equal(await page.isVisible('#ioTab'), false);
+    assert.match(await page.innerText('#componentGraphTitle'), /keyboard/i);
+    await page.click('#tab-ioTab');
+    await page.click('.map-node[data-block="input"][aria-pressed="true"]');
+    await follow();
+    await page.waitForSelector('#ioTab.active .map-node');
+    assert.equal(await page.locator('.map-node[aria-pressed="true"]').count(), 0);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
 test('view links preserve board, focus and speed, omit private state, and respect reduced motion',
   { timeout: 120000 }, async t => {
     const session = await startBrowserTest(t);

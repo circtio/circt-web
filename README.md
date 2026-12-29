@@ -30,7 +30,7 @@ and output ports.
   Turn off **Activity** to stop sampling the map. Reduced motion disables
   the transitions.
 - **Share** copies a link to a fresh simulation with the runner, view,
-  speed and selected demo or block. The link excludes files, inputs,
+  speed, selected demo or block and the display inset state. The link excludes files, inputs,
   memory and recorded traces. **Presentation mode** hides side panels
   and requests fullscreen where available. Press **Escape** to exit.
 - Open **Settings** to choose a backend, clock, step size and theme.

@@ -12,14 +12,17 @@ test('every bundled runner has a map and shares only safe view choices', () => {
   for (const id of RUNNER_ORDER) {
     const runner = knownRunner(id);
     for (const [view, tab] of Object.entries(views)) {
-      const href = viewLink('https://circt.io/simulator/?ir=private&token=secret#trace', runner, tab, 'slow', 'cpu');
+      const href = viewLink('https://circt.io/simulator/?ir=private&token=secret#trace', runner, tab, 'slow', { focus: 'cpu' });
       assert.equal(href, `https://circt.io/simulator/?runner=${id}&view=${view}&focus=cpu&speed=slow`);
       assert.equal(startupRunnerId(new URL(href).search, ''), id);
     }
   }
   assert.equal(startupRunnerId('?runner=generic&view=bogus', 'cpu'), 'cpu');
-  const stripped = viewLink('https://example.org/', 'generic', 'bad', 'bad', '__proto__', 'video');
+  const stripped = viewLink('https://example.org/', 'generic', 'bad', 'bad', { focus: '__proto__', demo: 'video' });
   assert.equal(stripped, 'https://example.org/?runner=generic&view=system');
+  const top = viewLink('https://example.org/', 'apple2', 'componentGraphTab', 'normal',
+    { demo: 'video', focus: null, inset: false });
+  assert.equal(top, 'https://example.org/?runner=apple2&view=schematic&demo=video&focus=none&inset=0');
   assert.equal(knownRunner('constructor'), 'generic');
   for (const d of demos) {
     assert.ok(Object.hasOwn(blocksFor(d.runner), d.block));

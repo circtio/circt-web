@@ -137,7 +137,7 @@ export function gallery(runner: Runner, active?: Demo) {
       ${active ? html`<a href=${viewLink(location.href, runner, 'ioTab', 'normal')}>Load the default ${boards[runner].name} program</a>` : nothing}
     </p>
     <div class="gallery-grid">${demos.map(demo => html`
-      <a href=${viewLink(location.href, demo.runner, 'ioTab', 'normal', demo.block, demo.id)} data-demo=${demo.id}>
+      <a href=${viewLink(location.href, demo.runner, 'ioTab', 'normal', { focus: demo.block, demo: demo.id })} data-demo=${demo.id}>
         <span>${boards[demo.runner].name} ${icon('arrow')}</span>
         <strong>${demo.title}</strong><p>${demo.note}</p>
       </a>`)}
