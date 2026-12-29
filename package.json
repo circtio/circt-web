@@ -16,6 +16,7 @@
     "bench:gameboy": "bun run bench/gameboy_wasm_bench.ts",
     "bench:gameboy:live": "bun run bench/gameboy_live_bench.ts",
     "bench:gameboy:tabs": "bun run bench/gameboy_tabs_bench.ts",
+    "bench:overview": "bun run bench/overview_bench.ts",
     "bench:riscv": "bun run bench/riscv_wasm_bench.ts",
     "typecheck": "tsc --noEmit",
     "screenshots": "bun run tools/take_screenshots.ts",
