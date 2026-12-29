@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import type { Page } from 'playwright';
 import { demos } from '../../app/components/overview/lib/catalog';
-import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { optionalAssets, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
 async function running(page: Page) {
   await page.waitForFunction(() => document.querySelector('#executionState')?.textContent === 'Running'
@@ -97,6 +99,11 @@ test('hardware demos boot the selected board without external game media and acc
     await page.keyboard.press('Escape');
     assert.equal(await page.isVisible('#demoGallery'), false);
     for (const demo of demos.filter(d => d.id !== 'video')) {
+      if (demo.id === 'xv6' && process.env.RHDL_TEST_DIST_ONLY !== '1' &&
+          !optionalAssets.xv6.files.every(file => existsSync(join(session.webRoot, 'assets', file)))) {
+        t.diagnostic('The optional xv6 kernel and disk are missing. Skipping this gallery entry.');
+        continue;
+      }
       await page.click('#showDemos');
       await page.click(`a[data-demo="${demo.id}"]`);
       await page.waitForSelector(`#ioTab.active[data-runner="${demo.runner}"] .map-node[data-block="${demo.block}"][aria-pressed="true"]`);

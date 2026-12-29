@@ -2,15 +2,26 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { LiveVcdParser } from '../../app/components/sim/runtime/live_vcd_parser';
 import { createHash } from 'node:crypto';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import type { GameBoySession } from '../../app/components/gameboy/lib/session';
 import type { Locator, Page } from 'playwright';
 import { scenes } from '../../app/components/gameboy/lib/checkpoints';
-import { openSettings, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { mediaFallbacks } from '../../tools/bundled_simulators';
+import { openSettings, resolveWebRoot, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
-async function loadGameBoy(page: Page, baseUrl: string, direct = false) {
+// Source checkouts can lack the default cartridge and its firmware. Keep
+// the complete production check strict, and always exercise the built-in LCD.
+function stockSession(t: TestContext) {
+  if (process.env.RHDL_TEST_DIST_ONLY !== '1' && mediaFallbacks(resolveWebRoot(import.meta.url)).includes('gameboy')) {
+    t.skip('The default cartridge and DMG boot ROM are required for this checkpoint test.');
+    return;
+  }
+  return startBrowserTest(t);
+}
+
+async function loadGameBoy(page: Page, baseUrl: string, direct: boolean | 'lcd' = false) {
   page.setDefaultTimeout(60000);
-  const query = direct ? '?runner=gameboy' : '';
+  const query = direct === 'lcd' ? '?runner=gameboy&demo=lcd' : direct ? '?runner=gameboy' : '';
   await page.goto(`${baseUrl}/index.html${query}`, { waitUntil: 'domcontentloaded' });
   if (!direct) {
     await waitForApple2Startup(page);
@@ -47,9 +58,11 @@ async function lcdHash(page: Page) {
   return createHash('sha256').update(Uint8Array.from(shades)).digest('hex');
 }
 
-test('Game Boy drives its active-low pins, cold boots a local cartridge and releases inputs on exit',
+for (const lcd of [false, true]) test(lcd
+  ? 'LCD demo drives its active-low pins, cold boots a local cartridge and releases inputs on exit'
+  : 'Game Boy drives its active-low pins, cold boots a local cartridge and releases inputs on exit',
   { timeout: 240000 }, async t => {
-    const session = await startBrowserTest(t);
+    const session = await (lcd ? startBrowserTest(t) : stockSession(t));
     if (!session) return;
     const page = await session.browser.newPage({ hasTouch: true });
     const errors: string[] = [];
@@ -57,11 +70,13 @@ test('Game Boy drives its active-low pins, cold boots a local cartridge and rele
 
     // Invalid fast-start data must still leave the hardware usable.
     await page.route('**/pop.verilator.checkpoints', route => route.fulfill({ body: 'invalid state' }));
-    const panel = await loadGameBoy(page, session.baseUrl, true);
+    const panel = await loadGameBoy(page, session.baseUrl, lcd ? 'lcd' : true);
+    const title = lcd ? 'Moonlit skyline' : 'Prince of Persia';
     const button = (name: string) => panel.getByRole('button', { name, exact: true });
     await button('Pause').click();
     assert.equal(await panel.locator('select').inputValue(), 'boot');
-    assert.match(await page.innerText('#eventLog'), /checkpoint rejected/i);
+    if (!lcd) assert.match(await page.innerText('#eventLog'), /checkpoint rejected/i);
+    else assert.equal(await panel.locator('select').isDisabled(), true);
     await page.click('#resetBtn');
     await panel.locator('canvas').focus();
     await page.keyboard.down('ArrowRight');
@@ -94,12 +109,12 @@ test('Game Boy drives its active-low pins, cold boots a local cartridge and rele
     const picker = panel.locator('input[type=file]');
     await picker.setInputFiles({ name: 'bad.gb', mimeType: 'application/octet-stream', buffer: Buffer.alloc(1) });
     await panel.getByRole('alert').waitFor();
-    assert.equal(await panel.locator('h2').innerText(), 'Prince of Persia');
+    assert.equal(await panel.locator('h2').innerText(), title);
     await picker.setInputFiles({ name: 'local.gb', mimeType: 'application/octet-stream', buffer: Buffer.alloc(32768) });
     await panel.getByRole('heading', { name: 'local.gb' }).waitFor();
     assert.equal(await panel.locator('select').isDisabled(), true);
-    await button('Prince of Persia').click();
-    assert.equal(await panel.locator('h2').innerText(), 'Prince of Persia');
+    await button(title).click();
+    assert.equal(await panel.locator('h2').innerText(), title);
     assert.equal(await panel.getByRole('alert').count(), 0);
 
     await page.setViewportSize({ width: 390, height: 844 });
@@ -116,7 +131,7 @@ test('Game Boy drives its active-low pins, cold boots a local cartridge and rele
 
 test('Game Boy automatically runs Prince of Persia and renders each restored hardware LCD',
   { timeout: 240000 }, async t => {
-    const session = await startBrowserTest(t);
+    const session = await stockSession(t);
     if (!session) return;
     const page = await session.browser.newPage();
     const errors: string[] = [];
@@ -227,26 +242,29 @@ async function checkWorkerSession(panel: Locator) {
   });
 }
 
-test('Switching Game Boy backends restores matching hardware and accepts the joypad',
+for (const lcd of [false, true]) test(lcd
+  ? 'LCD demo switches all Game Boy backends with consistent worker state and joypad input'
+  : 'Switching Game Boy backends restores matching hardware and accepts the joypad',
   { timeout: 240000 }, async t => {
-    const session = await startBrowserTest(t);
+    const session = await (lcd ? startBrowserTest(t) : stockSession(t));
     if (!session) return;
     const page = await session.browser.newPage();
     const errors: string[] = [];
     page.on('pageerror', err => errors.push(err.message));
-    const panel = await loadGameBoy(page, session.baseUrl, true);
+    const panel = await loadGameBoy(page, session.baseUrl, lcd ? 'lcd' : true);
     await openSettings(page);
     for (const backend of ['arcilator', 'compiler', 'interpreter', 'verilator']) {
       await page.selectOption('#backendSelect', backend);
       await page.locator('#loadRunnerBtn:enabled').waitFor({ state: 'attached' });
       await panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
       assert.equal((await page.textContent('#backendStatus'))?.split(' (')[0].trim(), `Backend: ${backend}`);
-      assert.equal(await panel.locator('select').inputValue(), backend === 'interpreter' ? 'boot' : 'menu');
+      assert.equal(await panel.locator('select').inputValue(), lcd || backend === 'interpreter' ? 'boot' : 'menu');
+      if (lcd) assert.equal(await panel.locator('h2').innerText(), 'Moonlit skyline');
       assert.equal(await panel.getByRole('checkbox', { name: 'Scheduled Verilator' }).count(),
         backend === 'verilator' ? 1 : 0);
       await page.click('#resetBtn');
       await panel.getByRole('button', { name: 'Resume' }).waitFor();
-      if (backend !== 'interpreter') assert.equal(await lcdHash(page), scenes.menu.lcd, backend);
+      if (!lcd && backend !== 'interpreter') assert.equal(await lcdHash(page), scenes.menu.lcd, backend);
       // Exercise several transferred fragments on compiled engines.
       assert.ok(await checkSteppedState(page, panel, backend === 'interpreter' ? 7 : 8357), backend);
       await page.click('#resetBtn');
@@ -408,7 +426,7 @@ test('a hidden tab, debugger edit and worker failure preserve the published Game
 
 test('a Start tap between worker frames reaches the guest and releases on the simulated clock',
   { timeout: 120000 }, async t => {
-    const session = await startBrowserTest(t);
+    const session = await stockSession(t);
     if (!session) return;
     const page = await session.browser.newPage();
     const panel = await loadGameBoy(page, session.baseUrl, true);
