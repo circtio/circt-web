@@ -140,6 +140,7 @@ test('renderComponentVisual builds schematic graph asynchronously and reports lo
       width: 0,
       height: 0,
       style: {},
+      setAttribute() {},
       getContext(kind: string) {
         if (kind === '2d') {
           return null;

@@ -1,0 +1,69 @@
+.apple2 .a2-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(208px, 1fr);
+  align-items: center;
+  gap: 14px clamp(18px, 4cqi, 36px);
+  padding: clamp(14px, 3.4cqi, 26px);
+}
+.apple2 .a2-tube {
+  padding: 3.2%;
+  border-radius: 12px;
+  background: #081e20;
+  box-shadow: inset 0 2px 7px #0006;
+}
+.apple2 .a2-tube canvas {
+  display: block;
+  cursor: crosshair;
+  width: 100%;
+  height: auto;
+  touch-action: manipulation;
+}
+.apple2 .a2-position, .apple2 .a2-address {
+  display: flex;
+  align-items: center;
+  font: 500 12px/1.4 var(--mono);
+}
+.apple2 .a2-position { justify-content: space-between; margin-top: 10px }
+.apple2 .a2-position span:last-child { color: var(--muted) }
+.apple2 .a2-state { display: grid; gap: clamp(12px, 2.6cqi, 24px); min-width: 0 }
+.apple2 .a2-label { font-size: 13px; font-weight: 550 }
+.apple2 .a2-transaction {
+  margin: 4px 0;
+  color: var(--muted);
+  line-height: 1.25;
+  font-size: clamp(21px, 3.9cqi, 31px);
+  white-space: nowrap;
+}
+.apple2 .a2-transaction strong { color: var(--blue); font-family: var(--mono); font-weight: 630 }
+.apple2 .a2-instruction { color: var(--muted); font: 500 14px var(--mono) }
+.apple2 .a2-registers {
+  display: flex;
+  justify-content: space-between;
+  border-block: 1px solid var(--line);
+  margin: 0;
+  padding: 12px 0;
+  gap: 8px;
+  font: 500 13px/1.5 var(--mono);
+}
+.apple2 .a2-registers dt { color: var(--muted) }
+.apple2 .a2-registers dd { font-size: 16px; margin: 0 }
+.apple2 .a2-charset .choices { margin-top: 8px }
+.apple2 .a2-charset button { font: 600 15px var(--mono); padding: 5px }
+.apple2 .a2-charset button:last-child { font: 550 13px Geist, sans-serif; flex: 1.65 }
+.apple2 .a2-charset p { margin: 7px 0 0; font-size: 13px; color: var(--muted) }
+.apple2 .a2-address { grid-column: 1/-1; gap: 12px; color: var(--muted) }
+.apple2 .a2-address input { flex: 1; min-width: 0; margin: 0; height: 28px; cursor: pointer; accent-color: var(--blue) }
+@container (max-width: 570px) {
+  .apple2 .a2-body { display: flex; flex-direction: column; align-items: stretch; gap: 12px }
+  .apple2 .a2-picture { width: min(100%, 370px); margin: auto }
+  .apple2 .a2-state { grid-template-columns: 1.1fr 1fr; align-items: center }
+  .apple2 .a2-label, .apple2 .a2-registers dt { font-size: 12px }
+  .apple2 .a2-transaction { font-size: clamp(17px, 5.4cqi, 24px) }
+  .apple2 .a2-registers { padding: 0; gap: 4px; border: 0; flex-direction: column }
+  .apple2 .a2-registers div { display: flex; align-items: center; justify-content: space-between }
+  .apple2 .a2-registers dd { font-size: 14px }
+  .apple2 .a2-charset { grid-column: 1/-1 }
+  .apple2 .a2-charset .a2-label { display: none }
+  .apple2 .a2-charset .choices { margin-top: 0 }
+  .apple2 .a2-charset p { text-align: center; margin-top: 4px }
+}

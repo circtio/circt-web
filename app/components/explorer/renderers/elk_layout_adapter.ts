@@ -44,11 +44,11 @@ export function elkPortLayoutOptions() {
     'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
     'elk.layered.nodePlacement.favorStraightEdges': 'true',
     'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
-    'elk.layered.spacing.nodeNodeBetweenLayers': '170',
-    'elk.spacing.nodeNode': '96',
-    'elk.spacing.edgeNode': '64',
-    'elk.spacing.edgeEdge': '30',
-    'elk.padding': '[left=90,top=60,right=90,bottom=60]',
+    'elk.layered.spacing.nodeNodeBetweenLayers': '74',
+    'elk.spacing.nodeNode': '42',
+    'elk.spacing.edgeNode': '28',
+    'elk.spacing.edgeEdge': '15',
+    'elk.padding': '[left=36,top=36,right=36,bottom=36]',
     'elk.separateConnectedComponents': 'true'
   };
 }

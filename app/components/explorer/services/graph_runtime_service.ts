@@ -3,7 +3,7 @@ import { nodeDisplayPath } from '../lib/model_utils';
 
 import {
   buildRenderList, buildSpatialIndex, createCanvasRenderer, createWebGLRenderer,
-  drawLegend, getThemePalette, updateRenderActivity,
+  drawLegend, drawSchematicLabels, getThemePalette, initialViewport, updateRenderActivity,
   type GraphViewport, type RenderList, type SpatialIndex, type ThemePalette
 } from '@circt/visualizer';
 import { bindD3Interactions } from '../renderers/interactions';
@@ -59,7 +59,9 @@ interface LocalGraphHandle extends ExplorerGraphLike {
   interactions: GraphInteractions;
   canvas: HTMLCanvasElement;
   legendCanvas: HTMLCanvasElement | null;
+  labelCanvas?: HTMLCanvasElement;
   viewport: GraphViewport;
+  home?: GraphViewport;
   spatialIndex: SpatialIndex;
   renderList: RenderList;
   renderLegendOverlay: (palette: ThemePalette) => void;
@@ -194,18 +196,16 @@ export function createExplorerGraphRuntimeService({
       resized = true;
     }
 
-    if (graph.legendCanvas) {
-      if (graph.legendCanvas.style && graph.legendCanvas.style.width !== cssWidthPx) {
-        graph.legendCanvas.style.width = cssWidthPx;
+    for (const layer of [graph.legendCanvas, graph.labelCanvas]) {
+      if (!layer) continue;
+      if (layer.style && (layer.style.width !== cssWidthPx || layer.style.height !== cssHeightPx)) {
+        layer.style.width = cssWidthPx;
+        layer.style.height = cssHeightPx;
         resized = true;
       }
-      if (graph.legendCanvas.style && graph.legendCanvas.style.height !== cssHeightPx) {
-        graph.legendCanvas.style.height = cssHeightPx;
-        resized = true;
-      }
-      if (graph.legendCanvas.width !== targetWidth || graph.legendCanvas.height !== targetHeight) {
-        graph.legendCanvas.width = targetWidth;
-        graph.legendCanvas.height = targetHeight;
+      if (layer.width !== targetWidth || layer.height !== targetHeight) {
+        layer.width = targetWidth;
+        layer.height = targetHeight;
         resized = true;
       }
     }
@@ -313,9 +313,7 @@ export function createExplorerGraphRuntimeService({
     if (graph.viewport && graph.viewport !== viewport) {
       viewport = graph.viewport;
     }
-    viewport.x = DEFAULT_GRAPH_VIEWPORT.x;
-    viewport.y = DEFAULT_GRAPH_VIEWPORT.y;
-    viewport.scale = DEFAULT_GRAPH_VIEWPORT.scale;
+    Object.assign(viewport, (graph as LocalGraphHandle).home || DEFAULT_GRAPH_VIEWPORT);
     return hasRenderableGraph(graph) ? renderGraphWithViewport(graph) : false;
   }
 
@@ -383,10 +381,6 @@ export function createExplorerGraphRuntimeService({
       dom.componentVisual.appendChild(canvas);
 
       let graphHandle: LocalGraphHandle | null = null;
-      let legendCanvas: HTMLCanvasElement | null = null;
-      let legendCtx: CanvasRenderingContext2D | null = null;
-      let showLegendOverlay = false;
-
       const workerRenderer = renderWorkerFailed ? null : createSchematicRenderWorkerClient({
         canvas,
         documentRef: globalThis.document,
@@ -402,17 +396,10 @@ export function createExplorerGraphRuntimeService({
             return;
           }
           state.components.graphRenderBackend = backend;
-          showLegendOverlay = backend === 'webgl';
-          if (legendCanvas) {
-            legendCanvas.hidden = !showLegendOverlay;
-          }
-          if (state.activeTab === 'componentGraphTab' && graphHandle && state.components.graph === graphHandle && showLegendOverlay) {
-            graphHandle.renderLegendOverlay(getThemePalette(state.theme));
-          }
         }
       });
       const webglRenderer = workerRenderer ? null : createWebGLRenderer(canvas);
-      const renderer = workerRenderer || webglRenderer || createCanvasRenderer(canvas);
+      const renderer = workerRenderer || webglRenderer || createCanvasRenderer(canvas, { externalOverlay: true });
       if (!renderer) {
         clearBuildInFlightIfCurrent(token, graphKey);
         state.components.graphLayoutEngine = 'error';
@@ -421,35 +408,34 @@ export function createExplorerGraphRuntimeService({
       }
 
       state.components.graphRenderBackend = workerRenderer ? 'webgl' : (webglRenderer ? 'webgl' : 'canvas2d');
-      showLegendOverlay = !!workerRenderer || !!webglRenderer;
-
-      if (showLegendOverlay) {
-        legendCanvas = document.createElement('canvas');
-        legendCanvas.width = canvas.width;
-        legendCanvas.height = canvas.height;
-        legendCanvas.style.width = `${cssWidth}px`;
-        legendCanvas.style.height = `${cssHeight}px`;
-        legendCanvas.style.position = 'absolute';
-        legendCanvas.style.top = '0';
-        legendCanvas.style.left = '0';
-        legendCanvas.style.pointerEvents = 'none';
-        legendCanvas.style.display = 'block';
-        legendCanvas.style.verticalAlign = 'top';
-        legendCanvas.hidden = !showLegendOverlay;
-        dom.componentVisual.style.position = 'relative';
-        dom.componentVisual.appendChild(legendCanvas);
-        legendCtx = legendCanvas.getContext('2d');
-      }
-
-      // The overlay is independent of pan, zoom and changing wire activity.
+      // The worker only needs activity bits. Keep exact, potentially wide
+      // values and scalable text on the client for both render backends.
+      dom.componentVisual.style.position = 'relative';
+      const addLayer = (name: string) => {
+        const layer = document.createElement('canvas');
+        layer.width = canvas.width;
+        layer.height = canvas.height;
+        Object.assign(layer.style, {
+          width: canvas.style.width, height: canvas.style.height,
+          position: 'absolute', top: '0', left: '0', pointerEvents: 'none', display: 'block'
+        });
+        layer.setAttribute('data-schematic-layer', name);
+        dom.componentVisual!.appendChild(layer);
+        return layer;
+      };
+      const labelCanvas = addLayer('labels');
+      const labelCtx = labelCanvas.getContext('2d');
+      const legendCanvas = addLayer('legend');
+      const legendCtx = legendCanvas.getContext('2d');
       let drawnLegend: { width: number; height: number; theme?: string } | undefined;
       const renderLegendOverlay = (palette: ThemePalette) => {
-        if (!showLegendOverlay || !legendCtx || !legendCanvas) {
-          return;
-        }
         const { width, height } = legendCanvas;
+        if (labelCtx) {
+          labelCtx.clearRect(0, 0, width, height);
+          drawSchematicLabels(labelCtx, renderList, viewport, palette);
+        }
         const theme = state.theme;
-        if (drawnLegend?.width === width && drawnLegend.height === height && drawnLegend.theme === theme) return;
+        if (!legendCtx || (drawnLegend?.width === width && drawnLegend.height === height && drawnLegend.theme === theme)) return;
         legendCtx.clearRect(0, 0, width, height);
         drawLegend(legendCtx, width, height, palette);
         drawnLegend = { width, height, theme };
@@ -459,7 +445,8 @@ export function createExplorerGraphRuntimeService({
       if (!shouldContinueBuild(token, graphKey)) {
         renderer.destroy();
         canvas.remove?.();
-        legendCanvas?.remove?.();
+        labelCanvas.remove();
+        legendCanvas.remove();
         return;
       }
 
@@ -489,6 +476,7 @@ export function createExplorerGraphRuntimeService({
         interactions,
         canvas,
         legendCanvas,
+        labelCanvas,
         viewport,
         spatialIndex,
         renderList,
@@ -534,8 +522,13 @@ export function createExplorerGraphRuntimeService({
         return;
       }
       try {
+        const before = { ...viewport };
         await runElkLayout(renderList, layout.signal);
         if (layout.signal.aborted || state.components.graph !== graphHandle) return;
+        graphHandle.home = initialViewport(renderList, canvas.width, canvas.height);
+        if (before.x === viewport.x && before.y === viewport.y && before.scale === viewport.scale) {
+          Object.assign(viewport, graphHandle.home);
+        }
         workerRenderer?.invalidateLayout();
         state.components.graphLayoutEngine = 'elk';
         state.components.graphElkAvailable = true;

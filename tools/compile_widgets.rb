@@ -1,0 +1,39 @@
+# frozen_string_literal: true
+
+# Run from circt-workspace following web:generate. The three systems use
+# the complete simulator's models. The three small examples are compiled with
+# the very same backend and target. No hardware tooling runs in the browser.
+require 'fileutils'
+require_relative '../widgets/rtl/adder'
+require_relative '../widgets/rtl/gates'
+require_relative '../widgets/rtl/counter'
+require 'circt/sim/rust'
+
+abort 'Usage: ruby tools/compile_widgets.rb [--check]' unless [[], ['--check']].include?(ARGV)
+
+source = File.expand_path('../assets/fixtures', __dir__)
+destination = File.expand_path('../widgets/models', __dir__)
+files = {
+  'riscv.rhdp' => File.join(source, 'riscv/ir/riscv.rhdp'),
+  'cpu.rhdp' => File.join(source, 'cpu/ir/cpu_lib_hdl.rhdp'),
+  'gameboy.rhdp' => File.join(source, 'gameboy/ir/gameboy.rhdp'),
+  'gameboy.json' => File.join(source, 'gameboy/ir/gameboy.json')
+}
+{ adder: FullAdder, gates: LogicGates, counter: Counter4 }.each do |name, circuit|
+  design = circuit.to_circt_design
+  model = RHDL::Sim::Native::IR.compiled_model(design, backend: :compiler, target: 'wasm32-unknown-unknown')
+  files["#{name}.rhdp"] = model.path
+end
+
+FileUtils.mkdir_p(destination) if ARGV.empty?
+files.each do |name, input|
+  abort "Missing #{input}. Run bundle exec rake web:generate first." unless File.file?(input)
+
+  output = File.join(destination, name)
+  if ARGV.empty?
+    FileUtils.cp(input, output)
+  elsif !File.file?(output) || !FileUtils.compare_file(input, output)
+    abort "Stale widget model #{name}. Run bundle exec ruby web/tools/compile_widgets.rb."
+  end
+  puts "#{name} (#{File.size(input)} bytes)"
+end

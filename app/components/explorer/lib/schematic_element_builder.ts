@@ -291,7 +291,7 @@ export function createSchematicElementBuilder({
         classes.push('schem-bus');
       }
       pushNode(netId, {
-        label: ellipsizeText(signalName, 18),
+        label: ellipsizeText(signalName, 64),
         nodeRole: 'net',
         signalName: signalRef?.name || signalName,
         liveName: signalRef?.liveName || '',
@@ -372,7 +372,7 @@ export function createSchematicElementBuilder({
         netId = `net:${focusNode.id}:${signalRef?.name || signalName}`;
         if (!netIdSet.has(netId)) {
           pushNode(netId, {
-            label: ellipsizeText(signalRef?.name || signalName, 18),
+            label: ellipsizeText(signalRef?.name || signalName, 64),
             nodeRole: 'net',
             signalName: signalRef?.name || signalName,
             liveName: signalRef?.liveName || '',

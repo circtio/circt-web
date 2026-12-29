@@ -1,0 +1,167 @@
+.riscv .rv-lab {
+  --rv-tint: color-mix(in srgb, var(--blue) 7%, var(--paper));
+  padding: 16px clamp(12px, 3vw, 28px) 12px;
+  color: var(--ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.riscv .rv-settings, .riscv .rv-operands, .riscv .rv-operands label, .riscv .rv-mode,
+.riscv .rv-decision, .riscv .rv-caption, .riscv .rv-state dl div, .riscv .rv-serial,
+.riscv .rv-details, .riscv .rv-clock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.riscv .rv-settings { flex-wrap: wrap; gap: 12px; }
+.riscv .rv-operands {
+  font: 500 13px var(--mono);
+  color: var(--muted);
+  gap: 14px;
+}
+.riscv .rv-operands input {
+  appearance: auto;
+  width: 6.1em;
+  height: 36px;
+  padding: 0 5px 0 9px;
+  color: var(--ink);
+  background: var(--paper);
+  font: 500 14px var(--mono);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.riscv .rv-mode {
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.riscv .rv-mode button {
+  min-height: 30px;
+  padding: 5px 12px;
+  flex: 1;
+  border: none;
+  border-radius: 6px;
+  box-shadow: none;
+  color: var(--muted);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.riscv .rv-mode button:hover { background: var(--rv-tint); color: var(--blue); }
+.riscv .rv-mode button[aria-pressed="true"] { background: var(--blue); color: white; }
+.riscv .rv-decision {
+  margin: 14px 0 17px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--rv-tint);
+  color: var(--blue);
+  line-height: 1.4;
+  flex-wrap: wrap;
+}
+.riscv .rv-decision span { font-family: var(--mono); }
+.riscv .rv-decision b { font-weight: 600; }
+.riscv .rv-grid { display: grid; grid-template-columns: 1.42fr 1fr; gap: clamp(14px, 3.4vw, 34px); }
+.riscv .rv-caption {
+  height: 26px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+.riscv .rv-caption span { font: 400 11px var(--mono); }
+.riscv .rv-code { position: relative; }
+.riscv .rv-code ol, .riscv .rv-state dl, .riscv .rv-state dd {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 400 13px var(--mono);
+}
+.riscv .rv-code li {
+  height: 28px;
+  display: grid;
+  grid-template-columns: 4ch 5ch auto 4ch 28px;
+  align-items: center;
+  padding: 0 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.riscv .rv-code li > span:first-child, .riscv .rv-code small, .riscv .rv-state dt {
+  color: var(--muted);
+}
+.riscv .rv-code li strong { font-weight: 600; }
+.riscv .rv-code li[aria-current="step"] {
+  color: var(--blue);
+  background: var(--rv-tint);
+  box-shadow: inset 3px 0 0 var(--blue);
+}
+.riscv .rv-code li[data-skip] { color: var(--muted); text-decoration: line-through; }
+.riscv .rv-code .rv-route {
+  position: absolute;
+  inset: 110px 4px auto auto;
+  width: 28px;
+  height: 84px;
+  stroke: var(--muted);
+  stroke-width: 1.75px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+.riscv .rv-route[data-active="true"] path { stroke: var(--blue); stroke-width: 2px; }
+.riscv .rv-state dl div { height: 31px; border-bottom: 1px solid var(--line); }
+.riscv .rv-serial {
+  margin-top: 15px;
+  min-height: 82px;
+  padding: 11px 16px;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.riscv .rv-serial small {
+  display: block;
+  margin-top: 6px;
+  font: 400 12px var(--mono);
+}
+.riscv .rv-serial output { font: 550 36px/1 var(--mono); color: inherit; }
+.riscv .rv-serial[data-filled="true"] { background: var(--blue); color: white; border-color: transparent; }
+.riscv .rv-details {
+  margin-top: 12px;
+  padding-top: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  font: 400 12px/1.4 var(--mono);
+  flex-wrap: wrap;
+}
+.riscv .rv-details b { color: var(--ink); font-weight: 500; }
+.riscv .rv-clock { margin-top: 12px; gap: 14px; font-size: 13px; color: var(--muted); }
+.riscv .rv-clock input {
+  width: 0;
+  min-width: 0;
+  margin: 0;
+  flex: auto;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+.riscv .rv-clock output { font: 550 15px var(--mono); color: var(--blue); }
+@media (max-width: 555px) {
+  .riscv .rv-mode, .riscv .rv-operands { width: 100%; }
+  .riscv .rv-operands label { flex: 1; gap: 5px; }
+  .riscv .rv-operands input { flex: 1; min-width: 0; }
+  .riscv .rv-grid { grid-template-columns: 1fr; gap: 10px; }
+  .riscv .rv-state dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
+  .riscv .rv-state dd, .riscv .rv-state dl { font-size: 12px; }
+  .riscv .rv-serial { min-height: 44px; margin-top: 11px; padding: 7px 12px; }
+  .riscv .rv-serial small { display: inline; margin: 0 0 0 12px; }
+  .riscv .rv-serial output { font-size: 24px; }
+  .riscv .rv-decision { font-size: 13px; }
+}
+@media (max-width: 380px) {
+  .riscv .rv-operands { gap: 7px; }
+  .riscv .rv-code ol { font-size: 12px; }
+  .riscv .rv-state dl { column-gap: 11px; }
+  .riscv .rv-serial { min-height: 42px; }
+}

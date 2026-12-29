@@ -3,3 +3,7 @@
 assets/pkg/*.data binary
 assets/pkg/*.wasm binary
 assets/fixtures/**/*.checkpoints binary
+widgets/models/*.rhdp binary
+widgets/fonts/*.woff2 binary
+widgets/models/gameboy.json -text
+widgets/rtl/*.rb text eol=lf

@@ -78,7 +78,7 @@ test('schematic webgl renderer draws all wires with instanced segments and per-v
     const clear = CanvasRenderingContext2D.prototype.clearRect;
     CanvasRenderingContext2D.prototype.clearRect = function(...args) {
       const canvas = this.canvas;
-      if (canvas.closest('#componentVisual') && canvas.style.position === 'absolute') {
+      if (canvas.closest('#componentVisual') && canvas.dataset.schematicLayer === 'legend') {
         const theme = document.querySelector<HTMLSelectElement>('#themeSelect')?.value;
         const key = [canvas.width, canvas.height, theme].join('/');
         if (seen.get(canvas) === key) probe.duplicateLegends++;
@@ -154,6 +154,12 @@ test('schematic webgl renderer draws all wires with instanced segments and per-v
     return !!panel && panel.classList.contains('active');
   }, null, { timeout: 120000 });
   await page.waitForSelector('#componentVisual canvas', { state: 'attached', timeout: 120000 });
+  // Confirm that visible nodes have real names over the WebGL geometry.
+  await page.waitForFunction(() => {
+    const text = document.querySelector<HTMLCanvasElement>('#componentVisual canvas[data-schematic-layer="labels"]');
+    const ctx = text?.getContext('2d');
+    return text && ctx && ctx.getImageData(0, 0, text.width, text.height).data.some((v, i) => i % 4 === 3 && v > 0);
+  });
   await page.waitForFunction(() => {
     const state = (window as WindowWithProbeState).__RHDL_UX_STATE__;
     const graph = state?.components?.graph;

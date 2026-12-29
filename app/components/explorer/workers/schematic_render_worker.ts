@@ -74,7 +74,7 @@ function ensureRenderer(): void {
     renderer = webgl;
     backend = 'webgl';
   } else {
-    const canvas2d = createCanvasRenderer(renderCanvas as unknown as HTMLCanvasElement);
+    const canvas2d = createCanvasRenderer(renderCanvas as unknown as HTMLCanvasElement, { externalOverlay: true });
     if (!canvas2d) {
       throw new Error('unable to initialize schematic renderer');
     }

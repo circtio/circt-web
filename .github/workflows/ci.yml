@@ -34,6 +34,8 @@ jobs:
       - run: bun run typecheck
       - run: bun run test:short
       - run: bun run build:prod
+      - name: Package the standalone widgets without cartridge media
+        run: bun run build:widgets
       - name: Check the entry point, worker scripts and stamped binaries
         run: |
           bun -e '
