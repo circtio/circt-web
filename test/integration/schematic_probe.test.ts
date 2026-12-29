@@ -6,6 +6,33 @@ import { openSettings } from './helpers/settings';
 
 type Simulator = Window & { __RHDL_UX_STATE__?: ExplorerStateLike };
 
+test('a Game Boy display link opens sampled LCD pins and clearing focus returns to the full board', { timeout: 120000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage({ viewport: { width: 1360, height: 900 } });
+  await page.goto(session.baseUrl + '/index.html?runner=gameboy&view=schematic&focus=display', {
+    waitUntil: 'domcontentloaded'
+  });
+  const routed = (path: string) => page.waitForFunction(expected => {
+    const components = (window as Simulator).__RHDL_UX_STATE__?.components;
+    return components?.graphLayoutEngine === 'elk' &&
+      components.model?.nodes.get(components.graphFocusId!)?.path === expected;
+  }, path, { timeout: 60000 });
+  await routed('gb_core.video_unit');
+  assert.ok(await page.locator('#ioTab.is-inset').isVisible());
+  const pins = await page.evaluate(() => {
+    const { nets } = (window as Simulator).__RHDL_UX_STATE__!.components.graph!.renderList!;
+    return nets.filter(n => n.displayValue != null).map(n => n.signalName);
+  });
+  for (const pin of ['lcd_data', 'lcd_data_gb', 'lcd_vsync']) assert.ok(pins.includes(pin), pin);
+  assert.equal(await page.locator('.schematic-actions [data-trace]').getAttribute('aria-pressed'), 'false');
+  await page.click('#returnToSystem');
+  await page.click('button.map-node[data-block=display][aria-pressed=true]');
+  await page.click('#exploreBlock');
+  await routed('top');
+  assert.ok(await page.locator('.schematic-modules').isVisible());
+});
+
 test('probe the running Apple II, fit its routes and enter the timing hierarchy on mobile', { timeout: 180000 }, async t => {
   const session = await startBrowserTest(t);
   if (!session) return;

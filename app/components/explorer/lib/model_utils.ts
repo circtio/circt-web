@@ -554,6 +554,64 @@ export function buildComponentModel(meta: unknown): ComponentModel {
   return finalizeComponentModel(buildDerivedFlatComponentModel(meta));
 }
 
+/**
+ * Pin-only simulators can still show the internal ends of direct wires to
+ * exported pins. Follow only equal-width connections to a named signal.
+ * Never infer through a slice, operation or clocked update.
+ */
+export function directPinAliases(model: ComponentModel): Map<string, string> {
+  const aliases = new Map<string, string>();
+  const root = model.rootId && model.nodes.get(model.rootId);
+  if (!root || model.mode !== 'hierarchical') return aliases;
+  const sources = new Map<string, string>();
+  const inputs = new Map<string, { source: string; width: number }>();
+  const widths = new Map<string, number>();
+  for (const node of model.nodes.values()) {
+    const prefix = node.pathTokens.length ? node.pathTokens.join('__') + '__' : '';
+    for (const signal of node.signals) widths.set(prefix + signal.name, signal.width);
+    const instances = node.rawRef?.instances;
+    for (const raw of Array.isArray(instances) ? instances : []) {
+      const instance = asRecord(raw);
+      if (typeof instance?.name !== 'string' || !Array.isArray(instance.connections)) continue;
+      for (const connection of instance.connections) {
+        const port = asRecord(connection);
+        const signal = asRecord(port?.signal);
+        if (port?.direction !== 'in' || typeof port.port_name !== 'string' ||
+          signal?.kind !== 'signal' || typeof signal.name !== 'string' || typeof signal.width !== 'number') continue;
+        inputs.set(prefix + instance.name + '__' + port.port_name, {
+          source: prefix + signal.name.replaceAll('.', '__'), width: signal.width
+        });
+      }
+    }
+    const assigns = node.rawRef?.assigns;
+    if (!Array.isArray(assigns)) continue;
+    for (const entry of assigns) {
+      const assign = asRecord(entry);
+      if (typeof assign?.target !== 'string') continue;
+      const target = prefix + assign.target;
+      const expr = asRecord(assign.expr);
+      if (expr?.kind !== 'signal' || typeof expr.name !== 'string' || expr.width !== widths.get(target)) continue;
+      sources.set(target, prefix + expr.name.replaceAll('.', '__'));
+    }
+  }
+  for (const pin of root.signals) {
+    if (pin.direction !== 'out') continue;
+    let name = sources.get(pin.name);
+    while (name && !aliases.has(name) && widths.get(name) === pin.width) {
+      aliases.set(name, pin.name);
+      name = sources.get(name);
+    }
+  }
+  // The hierarchy builder visits parents before children, so an input
+  // already resolved at its parent can feed another nested port directly.
+  const rootInputs = new Set(root.signals.filter(pin => pin.direction === 'in').map(pin => pin.name));
+  for (const [name, { source, width }] of inputs) {
+    const pin = aliases.get(source) || source;
+    if (rootInputs.has(pin) && widths.get(source) === width && widths.get(name) === width) aliases.set(name, pin);
+  }
+  return aliases;
+}
+
 export function nodeMatchesFilter(node: ComponentNode, filter: unknown): boolean {
   const rawFilter = String(filter || '').trim().toLowerCase();
   if (!rawFilter) {

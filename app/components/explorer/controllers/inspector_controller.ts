@@ -1,7 +1,7 @@
 import { formatSignalValue } from '@circt/visualizer';
 import { toBigInt, formatValue } from '../../../core/lib/numeric_utils';
 import { createSchematicElementBuilder } from '../lib/schematic_element_builder';
-import { nodeDisplayPath, ellipsizeText } from '../lib/model_utils';
+import { directPinAliases, nodeDisplayPath, ellipsizeText } from '../lib/model_utils';
 import {
   formatSourceBackedComponentCode,
   formatComponentCode,
@@ -139,14 +139,25 @@ export function createExplorerInspectorController({
     return signal?.liveName ? signalLiveValueByName(signal.liveName) : null;
   }
 
+  const pinAliases = new WeakMap<ComponentModel, Map<string, string>>();
   function signalLiveValueByName(liveName: string): unknown {
     const sim = runtime.sim;
     if (!sim || !liveName) return null;
     try {
       // The worker exposes the backend's sampled slots. The source IR can
       // contain many more signals, and peek on an absent slot returns zero.
-      if (sim.has_signal ? !sim.has_signal(liveName) :
-        runtime.irMeta?.widths && !runtime.irMeta.widths.has(liveName)) return null;
+      if (sim.has_signal && !sim.has_signal(liveName)) {
+        const model = state.components.model;
+        if (!sim.features?.sampledPins || !model) return null;
+        let aliases = pinAliases.get(model);
+        if (!aliases) {
+          aliases = directPinAliases(model);
+          pinAliases.set(model, aliases);
+        }
+        const pin = aliases.get(liveName);
+        return pin && sim.has_signal(pin) ? sim.peek(pin) : null;
+      }
+      if (!sim.has_signal && runtime.irMeta?.widths && !runtime.irMeta.widths.has(liveName)) return null;
       return sim.peek(liveName);
     } catch {
       return null;

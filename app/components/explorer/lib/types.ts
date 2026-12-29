@@ -119,6 +119,7 @@ export interface ExplorerStateLike extends UnknownRecord {
 }
 
 export interface RuntimeSimLike {
+  features?: { sampledPins?: boolean };
   has_signal?: (name: string) => boolean;
   peek: (name: string) => unknown;
   trace_enabled?: () => boolean;

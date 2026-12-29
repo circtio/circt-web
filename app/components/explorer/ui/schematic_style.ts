@@ -65,6 +65,10 @@ export const schematicStyle = `
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--bg-0) 95%, transparent);
 }
+#ioTab.is-inset ~ #componentGraphTab [data-schematic-layer=overview] {
+  top: 12px;
+  bottom: auto;
+}
 #componentGraphTab .schematic-ready #componentGraphMeta,
 #componentGraphTab .schematic-ready #componentGraphFocusPath,
 #componentGraphTab [hidden] { display: none; }
@@ -152,6 +156,10 @@ export const schematicStyle = `
   height: auto;
 }
 @container (max-width: 720px) {
+  /* Keep the key above the live board display on a narrow screen. */
+  #ioTab.is-inset ~ #componentGraphTab [data-schematic-layer=legend] {
+    transform: translateY(calc(42px - 100%));
+  }
   #componentGraphTab .schematic-search { flex-basis: 100%; margin-right: 0; }
   #componentGraphTab .component-graph-controls { gap: 5px; }
   #componentGraphTab .schematic-actions { flex: 1; }
@@ -168,6 +176,10 @@ export const schematicStyle = `
   #componentGraphTab .schematic-search { flex-basis: calc(100% - 90px); order: -2; }
   #componentGraphTab .schematic-actions [data-scale] { margin-left: auto; }
   #componentGraphTab .component-visual { height: clamp(312px, 49dvh, 580px); }
+}
+@container (max-width: 390px) {
+  #componentGraphTab .component-graph-controls:has(.schematic-modules) [data-scale] { display: none; }
+  #componentGraphTab .component-graph-controls .schematic-modules { flex: 1 1 80px; }
 }
 @container (max-width: 310px) {
   #componentGraphTab .component-graph-controls button { padding-inline: 5px; }

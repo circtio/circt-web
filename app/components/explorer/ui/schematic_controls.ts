@@ -187,9 +187,12 @@ export function attachSchematicControls({
     fit();
     return true;
   }
-  function centerOn(target: Target) {
+  function centerOn(target: Target, showContext = false) {
     const { width, height } = size();
-    viewport.scale = Math.max(.65, Math.min(1.25, (width - 36) / (target.width || 1)));
+    // A system link on a phone should show the surrounding logic as well
+    // as the selected bus. Manual searches can still zoom all the way in.
+    const span = Math.max(showContext ? 420 : 1, target.width || 1);
+    viewport.scale = Math.max(.65, Math.min(1.25, (width - 36) / span));
     viewport.x = width / 2 - (target.x || 0) * viewport.scale;
     viewport.y = height / 2 - (target.y || 0) * viewport.scale;
   }
@@ -202,7 +205,7 @@ export function attachSchematicControls({
     const target = list.nets.find(net => net.signalName === signal.signalName || (!!net.liveName && net.liveName === signal.liveName));
     if (!target) return;
     input.value = title(target);
-    centerOn(target);
+    centerOn(target, true);
   }
   function choose(target?: Target, drill = false) {
     const c = state.components;

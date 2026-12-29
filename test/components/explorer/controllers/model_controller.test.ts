@@ -16,6 +16,7 @@ test('explorer model controller manages selection and graph focus', () => {
       },
       selectedNodeId: null,
       graphFocusId: null,
+      graphSelectedId: 'child',
       graphShowChildren: false,
       graphLastTap: { nodeId: 'root', timeMs: 0 },
       graphHighlightedSignal: { signalName: 'x', liveName: null },
@@ -46,7 +47,12 @@ test('explorer model controller manages selection and graph focus', () => {
   assert.equal(state.components.graphFocusId, 'child');
   assert.equal(state.components.graphShowChildren, false);
   assert.equal(state.components.graphHighlightedSignal, null);
+  assert.equal(state.components.graphSelectedId, null);
   assert.deepEqual(Array.from(state.components.graphLiveValues.entries()), []);
+  assert.equal(controller.setComponentGraphFocus(null), true);
+  assert.equal(state.components.selectedNodeId, 'root');
+  assert.equal(state.components.graphFocusId, 'root');
+  assert.equal(state.components.graphShowChildren, true);
 });
 
 test('explorer model controller marks empty IR as not loaded', () => {
