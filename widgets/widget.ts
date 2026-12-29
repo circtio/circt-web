@@ -2,6 +2,7 @@ import { html, nothing, render, type TemplateResult } from 'lit-html';
 import { buttonForName } from '../app/components/gameboy/lib/controls';
 import { cpuView, counterView } from './clocked';
 import { apple2View } from './apple2/view';
+import { mos6502View } from './mos6502/view';
 import { riscvView } from './riscv/view';
 import { Handheld } from './handheld';
 import { icon } from './icons';
@@ -189,6 +190,8 @@ function start(demo: Demo) {
         return cpuView(current, (lhs, rhs) => send({ type: 'reset', lhs, rhs }));
       case 'counter':
         return counterView(history, cursor, narrow.matches, edge => { pause(); cursor = edge; paint(); });
+      case 'mos6502':
+        return mos6502View(current, send);
       case 'apple2':
         return apple2View(current, send);
       case 'riscv':

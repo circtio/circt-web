@@ -103,6 +103,7 @@ designs. Use `widget.control(name, value)` to drive an input. For example,
 | `gates` | Change `a`, `b` or `gate` (and, or, xor, not, nand, nor). | `and_out`, `xor_out`, `not_out` |
 | `counter` | Step one rising edge or reset to zero. | `count` |
 | `cpu` | Set `lhs` and `rhs` to bytes. Step one instruction. | `pc_out`, `acc_out`, `result` |
+| `mos6502` | Set `pointer` to 254 or 255. Change any of `m12fe`, `m12ff`, `m1200` and `m1300` and `seek` to replay a bus read. | `addr`, `data`, `pc` |
 | `apple2` | Set `address` (0x400–0x7ff) or `byte` (0xa0–0xdf). Step to the next store. | `addr`, `byte`, `we` |
 | `riscv` | Set `example` to 0 or 1 for a complete signed or unsigned run, or set `bit13` and `seek` to a clock edge. | `debug_pc`, `taken`, `uartByte` |
 | `gameboy` | Set `scene` to title, menu or level1. Use `tap` with a button name. Step one LCD frame. | `frame`, `pc`, `buttons` |
@@ -115,7 +116,7 @@ Removing a widget releases its worker. Changing `demo` starts a fresh one.
 ### Build and test the embed directory
 
 With the two sibling checkouts from the independent build above,
-`bun run build:widgets` creates `dist/embed/v1/` for the six designs
+`bun run build:widgets` creates `dist/embed/v1/` for the seven designs
 that need no cartridge media. Serve the entire directory over HTTPS or
 localhost, preserving all relative paths. A separate origin needs CORS
 for the module and permission to load the publisher in a frame. Restrict
@@ -140,8 +141,8 @@ bun run test:widgets
 ```
 
 The small designs in [widgets/rtl](widgets/rtl) compile through CIRCT.
-CPU8, RISC-V and Game Boy use the same generated models as the full
-simulator. Apple II uses the packaged Verilator runner. After changing a
+CPU8, MOS 6502, RISC-V and Game Boy use the generated models from the
+full simulator. Apple II uses the packaged Verilator runner. After changing a
 design, regenerate the full simulator fixtures and run
 `bundle exec ruby web/tools/compile_widgets.rb` from the workspace to
 refresh the checked-in models. Run the check again before committing.

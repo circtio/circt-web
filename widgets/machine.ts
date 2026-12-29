@@ -6,6 +6,7 @@ import {
 } from '../app/components/gameboy/lib/board';
 import { GameBoyPad } from '../app/components/gameboy/lib/controls';
 import { createApple2 } from './apple2/machine';
+import { createMos6502 } from './mos6502/machine';
 import { createRiscv } from './riscv/machine';
 import type { Command, Demo, Sample } from './protocol';
 
@@ -149,6 +150,7 @@ function chip(sim: WasmIrSimulator, demo: Demo) {
 /** Only the worker and tests import this module. Every instance owns its own
  * Wasm memory and clock. The hosted page only ever sees sampled outputs. */
 export async function createMachine(demo: Demo, read: ReadAsset): Promise<Machine> {
+  if (demo === 'mos6502') return createMos6502(read);
   if (demo === 'apple2') return createApple2(read);
   if (demo === 'riscv') return createRiscv(read);
   const game = demo === 'gameboy';

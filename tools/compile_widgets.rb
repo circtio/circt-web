@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Run from circt-workspace following web:generate. The three systems use
+# Run from circt-workspace following web:generate. The system demos use
 # the complete simulator's models. The three small examples are compiled with
 # the very same backend and target. No hardware tooling runs in the browser.
 require 'fileutils'
@@ -14,6 +14,7 @@ abort 'Usage: ruby tools/compile_widgets.rb [--check]' unless [[], ['--check']].
 source = File.expand_path('../assets/fixtures', __dir__)
 destination = File.expand_path('../widgets/models', __dir__)
 files = {
+  'mos6502.rhdp' => File.join(source, 'mos6502/ir/mos6502.rhdp'),
   'riscv.rhdp' => File.join(source, 'riscv/ir/riscv.rhdp'),
   'cpu.rhdp' => File.join(source, 'cpu/ir/cpu_lib_hdl.rhdp'),
   'gameboy.rhdp' => File.join(source, 'gameboy/ir/gameboy.rhdp'),

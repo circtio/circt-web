@@ -26,7 +26,7 @@ async function loaded(page: Page) {
   assert.equal(await page.getByRole('alert').count(), 0, await page.locator('#widget').innerText());
 }
 
-test('all seven production widgets run real inputs and fit a narrow frame', options, async t => {
+test('all eight production widgets run real inputs and fit a narrow frame', options, async t => {
   const { page, base } = await session(t);
   const action = (name: string) => page.locator(`[data-action="${name}"]`).click();
   const pin = (name: string, value: string) => page.waitForFunction(
@@ -83,6 +83,22 @@ test('all seven production widgets run real inputs and fit a narrow frame', opti
   await pin('line', 'Line 9 · Column 1');
   await page.locator('canvas').press('a');
   await pin('byte', '$C1');
+
+  await open('mos6502');
+  await action('step');
+  await pin('addr', '$12FF');
+  await pin('data', '$56');
+  await action('step');
+  await pin('addr', '$1200');
+  await pin('data', '$78');
+  await action('step');
+  await pin('pc', '$7856');
+  const high = page.locator('input[data-control=m1200]');
+  await high.fill('3F');
+  await high.press('Enter');
+  await pin('pc', '$3F56');
+  await page.getByRole('button', { name: '$12FE', exact: true }).click();
+  await pin('pc', '$5634');
 
   await open('riscv');
   await pin('pc', '8000000c');

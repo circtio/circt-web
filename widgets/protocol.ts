@@ -1,9 +1,10 @@
 import type { GameBoyCheckpoint } from '../app/components/gameboy/lib/board';
 
-export const demos = ['adder', 'gates', 'counter', 'cpu', 'apple2', 'riscv', 'gameboy'] as const;
+export const demos = ['adder', 'gates', 'counter', 'cpu', 'mos6502', 'apple2', 'riscv', 'gameboy'] as const;
 export type Demo = typeof demos[number];
 export const titles: Record<Demo, string> = {
-  adder: 'Full adder', gates: 'Logic gates', counter: '4-bit counter', cpu: '8-bit CPU', apple2: 'Apple II', riscv: 'RISC-V', gameboy: 'Game Boy'
+  adder: 'Full adder', gates: 'Logic gates', counter: '4-bit counter', cpu: '8-bit CPU',
+  mos6502: 'MOS 6502', apple2: 'Apple II', riscv: 'RISC-V', gameboy: 'Game Boy'
 };
 export function isDemo(value: unknown): value is Demo {
   return demos.some(name => name === value);

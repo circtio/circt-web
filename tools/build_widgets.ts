@@ -36,9 +36,10 @@ async function bundle(entry: string, define: Record<string,string> = {}) {
 
 await rm(staging, { recursive: true, force: true });
 await mkdir(join(staging, 'data'), { recursive: true });
-for (const name of ['adder', 'gates', 'cpu', 'counter', 'riscv']) await add('widgets/models/' + name + '.rhdp');
+for (const name of ['adder', 'gates', 'cpu', 'counter', 'mos6502', 'riscv']) await add('widgets/models/' + name + '.rhdp');
 await add('assets/pkg/ir_interpreter.wasm');
 await add('assets/pkg/apple2_verilator.wasm');
+await add('assets/pkg/ir_compiler_mos6502.wasm');
 if (roms) {
   const key = 'assets/fixtures/gameboy/roms/';
   await add(key + 'dmg_boot.bin', join(roms, 'dmg_boot.bin'), '6f07f7c177f1ec528aa6f0965a4b363cf87dd9f70ac61f15acd87164009c9061');
@@ -53,7 +54,7 @@ const worker = await bundle('worker', { WIDGET_ASSETS: JSON.stringify(assets) })
 const ui = await bundle('widget', { WIDGET_WORKER_URL: JSON.stringify(worker), HAS_GAMEBOY: String(!!roms) });
 await bundle('embed');
 await cp(join(root, 'fonts'), join(staging, 'fonts'), { recursive: true });
-const css = await Promise.all(['widget.css', 'apple2/style.css', 'riscv/style.css'].map(name => Bun.file(join(root, name)).text()));
+const css = await Promise.all(['widget.css', 'apple2/style.css', 'mos6502/style.css', 'riscv/style.css'].map(name => Bun.file(join(root, name)).text()));
 await Bun.write(join(staging, 'widget.css'), css.join('\n'));
 const html = await Bun.file(join(root, 'index.html')).text();
 await Bun.write(join(staging, 'index.html'), html.replace('./widget.js', ui));
