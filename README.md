@@ -145,5 +145,5 @@ simulator. Apple II uses the packaged Verilator runner. After changing a
 design, regenerate the full simulator fixtures and run
 `bundle exec ruby web/tools/compile_widgets.rb` from the workspace to
 refresh the checked-in models. Run the check again before committing.
-The [article source](https://github.com/circtio/circt-io/tree/main/posts)
-shows how to connect controls, figures and text to live results.
+The [interactive articles](https://circt.io/blog/)
+show how to connect controls, figures and text to live results.
