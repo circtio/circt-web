@@ -681,9 +681,8 @@ export function createExplorerGraphRuntimeService({
     const graph = ensureComponentGraph(model, rerender);
     if (!graph) {
       if (state.components.graphLayoutEngine === 'loading') {
-        if (!String(dom.componentVisual.textContent || '').trim()) {
-          dom.componentVisual.textContent = SCHEMATIC_LOADING_TEXT;
-        }
+        // The builder owns the loading message. It can yield with canvases
+        // mounted but no graph handle yet. Writing text here removes them.
         return { ok: false, reason: 'graph-loading' };
       }
       dom.componentVisual.textContent = 'Unable to render component schematic.';

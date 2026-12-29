@@ -186,6 +186,8 @@ test('renderComponentVisual builds schematic graph asynchronously and reports lo
 
   let createCalls = 0;
   let rerenderCalls = 0;
+  let pollWhileMounting: (() => void) | undefined;
+  let pendingText: string | undefined;
   const focusNode = asNode({ id: 'cpu', path: 'top.cpu', parentId: 'top', children: [], signals: [] });
   const model = asModel({
     rootId: 'top',
@@ -199,7 +201,14 @@ test('renderComponentVisual builds schematic graph asynchronously and reports lo
     style: {},
     clientWidth: 900,
     clientHeight: 700,
-    appendChild() {}
+    appendChild() {
+      // Like a real DOM container that just received an empty canvas.
+      this.textContent = '';
+      if (pollWhileMounting) {
+        queueMicrotask(pollWhileMounting);
+        pollWhileMounting = undefined;
+      }
+    }
   };
   const state = {
     theme: 'default',
@@ -245,11 +254,18 @@ test('renderComponentVisual builds schematic graph asynchronously and reports lo
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(createCalls, 0, 'leaving the tab cancels the deferred layout');
   state.activeTab = 'componentGraphTab';
+  // The worker canvas exists before the graph handle does. A live poll can
+  // land in this gap while the builder yields to the browser.
+  pollWhileMounting = () => {
+    service.renderComponentVisual({ node: focusNode, model, rerender: () => {}, signalsOnly: true });
+    pendingText = componentVisual.textContent;
+  };
   service.renderComponentVisual({ node: focusNode, model, rerender: () => { rerenderCalls++; } });
   for (let i = 0; i < 8 && !state.components.graph; i += 1) {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 
+  assert.equal(pendingText, '', 'a signal poll must not replace the new canvases with a loading message');
   assert.ok(state.components.graph, 'graph handle should be installed after async build');
   assert.ok(createCalls > 0, 'schematic elements should be built asynchronously');
   assert.ok(rerenderCalls > 0, 'graph completion should trigger rerender');
