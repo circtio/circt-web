@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
-import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
-import { openSettings } from './helpers/settings';
+import { openSettings, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
 type Counts = Record<string, number>;
 
@@ -159,6 +158,8 @@ test('hidden panels stop rendering during live simulation and resume on demand',
   await page.click('#terminalToggleBtn');
   const after = await samplePanel(page);
   assert.equal(await page.locator('#terminalOutput canvas, #editorTerminalOutput canvas').count(), 0);
+  assert.equal(after['ioTab:render:apple2DebugBody'] || 0, 0, 'collapsed signals table should stay idle');
+  await page.click('.io-details summary');
   await page.click('#traceStartBtn');
   await page.waitForFunction(() => document.querySelector('#traceStatus')?.textContent?.includes('Trace enabled'));
   const tracing = await samplePanel(page);

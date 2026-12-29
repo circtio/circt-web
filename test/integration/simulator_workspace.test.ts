@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
-import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { openSettings, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
 async function inView(page: Page, selector: string) {
   const dimensions = page.viewportSize()!;
@@ -84,6 +84,8 @@ test('simulator keeps the runner, clock controls and board accessible across vie
     await page.locator('#executionState').getByText('Running', { exact: true }).waitFor();
     await page.locator('#pauseBtn').click();
     await page.locator('#executionState').getByText('Paused', { exact: true }).waitFor();
+    assert.equal(await page.locator('#controlsPanel').isVisible(), false);
+    await openSettings(page);
     await page.locator('#themeSelect').selectOption('original');
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).colorScheme), 'light');
     await page.locator('#themeSelect').selectOption('shenzhen');
@@ -194,6 +196,7 @@ test('the selected runner stays pending until Load and Follow PC finds the decod
     await page.click('#loadRunnerBtn');
     await page.locator('#loadRunnerBtn:enabled[data-pending=false]').waitFor();
     assert.match(await page.innerText('#runnerStatus'), /MOS 6502/);
+    await page.click('.io-details summary');
     const pc = await page.locator('#apple2DebugBody tr').filter({ hasText: 'reg_pc' }).locator('td').last().innerText();
     assert.match(pc, /^0x[A-F0-9]{4}$/);
     await page.click('#tab-memoryTab');

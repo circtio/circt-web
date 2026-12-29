@@ -87,6 +87,13 @@ export async function createStaticServer(rootDir: string,
   return server;
 }
 
+export async function openSettings(page: Page) {
+  const toggle = page.locator('#sidebarToggleBtn:enabled');
+  await toggle.waitFor();
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  await page.locator('#controlsPanel').waitFor();
+}
+
 // The default Apple II preset loads on startup. The status element exists
 // before the simulator is ready, and reloading it replaces the active graph.
 export async function waitForApple2Startup(page: Page): Promise<void> {

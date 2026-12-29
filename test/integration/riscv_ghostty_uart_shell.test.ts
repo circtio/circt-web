@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ConsoleMessage, Page } from 'playwright';
 
-import { startBrowserTest } from './browser_test_harness';
+import { openSettings, startBrowserTest } from './browser_test_harness';
 
 type TerminalTextElement = Element & {
   dataset?: DOMStringMap;
@@ -173,7 +173,7 @@ test('ghostty keyboard can interact with riscv uart shell', { timeout: 1_500_000
   const { pageErrors, consoleErrors } = setupTestPage(page);
 
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#simStatus', { timeout: 20000 });
+  await openSettings(page);
 
   await loadRiscvRunnerOnCompiler(page);
 

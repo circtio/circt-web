@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Worker } from 'playwright';
 import { HALF_ADDER_SOURCE } from '../../app/components/editor/lib/half_adder';
-import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { openSettings, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
 test('half-adder regression measures edited Ruby in isolated interpreters', { timeout: 180000 }, async t => {
   const session = await startBrowserTest(t, { assets: 'mirb' });
@@ -80,6 +80,7 @@ test('half-adder regression measures edited Ruby in isolated interpreters', { ti
   await waitFor('empty');
   assert.deepEqual(await rows(), []);
 
+  await openSettings(page);
   await page.selectOption('#themeSelect', 'original');
   await page.setViewportSize({ width: 320, height: 740 });
   await page.getByRole('button', { name: 'Reset source' }).click();

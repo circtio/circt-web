@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
-import { openSettings } from './helpers/settings';
+import { openSettings, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
 const WEBGL_LAUNCH_ARGS = ['--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'];
 

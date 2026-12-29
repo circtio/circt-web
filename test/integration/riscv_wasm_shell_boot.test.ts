@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ConsoleMessage, Page } from 'playwright';
 
-import { startBrowserTest } from './browser_test_harness';
+import { openSettings, startBrowserTest } from './browser_test_harness';
 
 type StepOptions = {
   stepTicks?: number;
@@ -129,7 +129,7 @@ test('riscv wasm compiler boots xv6 to init and shell prompt', { timeout: 1_200_
   const { pageErrors, consoleErrors } = setupTestPage(page);
 
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#simStatus', { timeout: 20000 });
+  await openSettings(page);
 
   await loadRiscvRunnerOnCompiler(page);
   const uartText = await stepUntilShellPrompt(page, { stepTicks: 3_000_000, maxSteps: 20 });

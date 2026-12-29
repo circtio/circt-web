@@ -17,6 +17,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 
 import {
   createStaticServer,
+  openSettings,
   serverBaseUrl,
   waitForApple2Startup,
   waitForDefaultBin
@@ -181,9 +182,11 @@ async function takeMainScreenshots(browser: Browser, baseUrl: string) {
     await page.fill('#bpValue', '0xB7EF');
     await page.click('#addBpBtn');
     await page.locator('#bpList').getByText(/pc_debug=0xb7ef/i).waitFor();
+    await openSettings(page);
     await page.click('#traceStartBtn');
     await page.locator('#traceStatus').getByText(/Trace enabled/).waitFor();
     await open('ioTab');
+    await page.locator('.io-details summary').click();
     await page.click('#runBtn');
     await page.locator('#eventLog').getByText(/Breakpoint hit at cycle 65: pc_debug=0xb7ef/i).waitFor();
     await page.locator('#apple2DebugBody').getByText(/^0x0*B7EF$/i).waitFor();
@@ -256,7 +259,7 @@ async function takeRiscvScreenshots(browser, baseUrl) {
     });
 
     await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#simStatus', { timeout: 30000 });
+    await page.waitForSelector('#executionState', { timeout: 30000 });
 
     await loadRiscvRunner(page);
     await navigateToMemoryAndRefresh(page);
@@ -284,7 +287,7 @@ async function takeRiscvScreenshots(browser, baseUrl) {
     });
 
     await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#simStatus', { timeout: 30000 });
+    await page.waitForSelector('#executionState', { timeout: 30000 });
 
     await loadRiscvRunner(page);
 
@@ -329,7 +332,7 @@ async function takeRiscvScreenshots(browser, baseUrl) {
     });
 
     await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#simStatus', { timeout: 30000 });
+    await page.waitForSelector('#executionState', { timeout: 30000 });
 
     await loadRiscvRunner(page);
 

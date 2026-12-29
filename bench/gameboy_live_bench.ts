@@ -7,7 +7,7 @@ import { chromium, type Locator } from 'playwright';
 import { scenes } from '../app/components/gameboy/lib/checkpoints';
 import { paintGameBoyLcd } from '../app/components/gameboy/lib/lcd';
 import type { GameBoySession } from '../app/components/gameboy/lib/session';
-import { createStaticServer, serverBaseUrl } from '../test/integration/browser_test_harness';
+import { openSettings, createStaticServer, serverBaseUrl } from '../test/integration/browser_test_harness';
 import { dotsPerFrame, frameMetrics, nativeTiming, refreshMetrics, type HardwareFrame, type IdleCallback } from './gameboy_frame_metrics';
 
 const frames = Number(process.argv[2] ?? 180);
@@ -226,6 +226,7 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     page.setDefaultTimeout(120000);
     await page.goto(serverBaseUrl(server) + '/index.html?runner=gameboy', { waitUntil: 'domcontentloaded' });
+    await openSettings(page);
     const panel = page.locator('rhdl-gameboy');
     const waitRunning = () => panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
     async function prepare(id: string) {

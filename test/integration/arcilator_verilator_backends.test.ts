@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ConsoleMessage, Page } from 'playwright';
 
-import { startBrowserTest } from './browser_test_harness';
+import { openSettings, startBrowserTest } from './browser_test_harness';
 
 type BackendRunnerCase = {
   backendId: 'arcilator' | 'verilator';
@@ -169,7 +169,7 @@ test('arcilator and verilator backends load and run for apple2 + riscv', { timeo
 
   for (const scenario of CASES) {
     await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#simStatus', { timeout: 20000 });
+    await openSettings(page);
     await runBackendCase(page, scenario);
   }
 

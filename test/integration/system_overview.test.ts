@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { Page } from 'playwright';
+import { demos } from '../../app/components/overview/lib/catalog';
+import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+
+async function running(page: Page) {
+  await page.waitForFunction(() => document.querySelector('#executionState')?.textContent === 'Running'
+    && Number(document.querySelector('#cycleCount')?.textContent) > 0);
+}
+
+function watchErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('response', r => {
+    if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`);
+  });
+  return errors;
+}
+
+async function image(page: Page) {
+  return page.locator('#apple2HiresCanvas').evaluate(canvas => (canvas as HTMLCanvasElement).toDataURL());
+}
+
+test('the overview follows screen RAM, pauses, and keeps the running screen while exploring a real module',
+  { timeout: 120000 }, async t => {
+    const session = await startBrowserTest(t);
+    if (!session) return;
+    const page = await session.browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = watchErrors(page);
+    await page.goto(session.baseUrl + '/?runner=apple2&demo=video');
+    await waitForApple2Startup(page);
+    await running(page);
+    await page.waitForSelector('.region-cells i[title*="changed"]');
+    assert.equal(await page.locator('.region-cells i').count(), 32);
+    assert.equal(await page.locator('.map-node').count(), 5);
+    assert.match(await page.innerText('.metric-label b'), /^\$[\dA-F]{4}$/);
+    assert.equal(await page.isVisible('#controlsPanel'), false);
+    assert.equal(await page.locator('.io-details').getAttribute('open'), null);
+    // The video program polls the keyboard and changes bit 7 of the grid
+    // bytes. Require green pixels inside the newly drawn horizontal lines.
+    await page.locator('#apple2HiresCanvas').press('a');
+    await page.waitForFunction(() => {
+      const ctx = document.querySelector<HTMLCanvasElement>('#apple2HiresCanvas')!.getContext('2d')!;
+      const grid = ctx.getImageData(0, 119, 280, 73).data;
+      let green = 0;
+      for (let i = 1; i < grid.length; i += 4) if (grid[i] === 255) green++;
+      return green > 280;
+    });
+    await page.click('#pauseBtn');
+    await page.locator('#executionState[data-state="Paused"]').waitFor();
+    // Wait for the last accepted display read, then confirm no free-running animation.
+    await page.waitForTimeout(250);
+    const before = await image(page);
+    await page.waitForTimeout(300);
+    assert.equal(await image(page), before);
+    await page.uncheck('#sampleActivity');
+    assert.equal(await page.isVisible('#systemActivity'), false);
+    assert.equal(await page.innerText('.map-node[data-block="cpu"] span'), '—');
+    await page.check('#sampleActivity');
+    assert.equal(await page.isVisible('#systemActivity'), true);
+    await page.click('.map-node[data-block="cpu"]');
+    assert.equal(await page.getAttribute('.map-node[data-block="cpu"]', 'aria-pressed'), 'true');
+    await page.click('#exploreBlock');
+    await page.waitForSelector('#componentGraphTab.active #componentVisual canvas');
+    await page.waitForSelector('#ioTab.is-inset #apple2HiresCanvas');
+    await page.waitForFunction(() => /cpu/i.test(document.querySelector('#componentGraphTitle')!.textContent!));
+    await page.click('#runBtn');
+    await page.waitForFunction(prev =>
+      document.querySelector<HTMLCanvasElement>('#apple2HiresCanvas')!.toDataURL() !== prev, before);
+    await page.click('#returnToSystem');
+    assert.equal(await page.isVisible('#systemMap'), true);
+    assert.equal(await page.isVisible('#hideInset'), false);
+    await page.click('#exploreBlock');
+    await page.click('#hideInset');
+    assert.equal(await page.isVisible('#ioTab'), false);
+    await page.click('#tab-ioTab');
+    assert.match((await page.textContent('#traceStatus'))!, /Trace disabled \| changes 0/);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+test('hardware demos boot the selected board without external game media and accept physical keyboard input',
+  { timeout: 180000 }, async t => {
+    const session = await startBrowserTest(t);
+    if (!session) return;
+    const page = await session.browser.newPage();
+    const errors = watchErrors(page);
+    await page.route(/\/(pop\.gb|dmg_boot\.bin|karateka_mem\.[^.]+|appleiigo\.rom)$/, route => {
+      errors.push('Unexpected media request ' + route.request().url());
+      return route.abort();
+    });
+    await page.goto(session.baseUrl + '/?runner=apple2&demo=video');
+    await page.waitForSelector('#showDemos:enabled');
+    await page.click('#showDemos');
+    assert.equal(await page.locator('#demoGallery a[data-demo]').count(), demos.length);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('#demoGallery'), false);
+    for (const demo of demos.filter(d => d.id !== 'video')) {
+      await page.click('#showDemos');
+      await page.click(`a[data-demo="${demo.id}"]`);
+      await page.waitForSelector(`#ioTab.active[data-runner="${demo.runner}"] .map-node[data-block="${demo.block}"][aria-pressed="true"]`);
+      await running(page);
+      assert.match((await page.textContent('#traceStatus'))!, /^Trace disabled/);
+      assert.ok((await page.innerText('.map-info')).includes(demo.title));
+      if (demo.id === 'keyboard') {
+        await page.click('#apple2TextScreen');
+        await page.keyboard.type('circt 123!');
+        await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.split('\n')[4].startsWith('CIRCT 123!'));
+        await page.waitForFunction(() => document.querySelector('#apple2KeyStatus')!.textContent!.endsWith('0'));
+      } else if (demo.id === 'glider') {
+        await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.includes('#'));
+      } else if (demo.id === 'mandelbrot') {
+        await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.startsWith('########'));
+      } else if (demo.id === 'cycles') {
+        await page.waitForFunction(() => /^[A-Z]{40}$/.test(document.querySelector('#apple2TextScreen')!.textContent!.split('\n')[4]));
+      } else if (demo.id === 'lcd') {
+        const lcd = page.locator('rhdl-gameboy canvas');
+        await page.waitForFunction(() => Number(document.querySelector('rhdl-gameboy')!.shadowRoot!
+          .querySelector('.frame')!.textContent!.replace(/\D/g, '')) >= 2);
+        const frame = await lcd.evaluate(el => (el as HTMLCanvasElement).toDataURL());
+        await page.waitForFunction(before => document.querySelector('rhdl-gameboy')!.shadowRoot!
+          .querySelector('canvas')!.toDataURL() !== before, frame);
+        // The sky at y = 0 has a constant shade while the skyline scrolls.
+        const color = await lcd.evaluate(el => (el as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 1, 1).data[1]);
+        await lcd.focus();
+        await page.keyboard.down('ArrowRight');
+        await page.waitForFunction(previous => document.querySelector('rhdl-gameboy')!.shadowRoot!
+          .querySelector('canvas')!.getContext('2d')!.getImageData(0, 0, 1, 1).data[1] !== previous, color);
+        await page.keyboard.up('ArrowRight');
+        const panel = page.locator('rhdl-gameboy');
+        const picker = panel.locator('input[type=file]');
+        await picker.setInputFiles({ name: 'local.gb', mimeType: 'application/octet-stream', buffer: Buffer.alloc(32768) });
+        await panel.getByRole('heading', { name: 'local.gb' }).waitFor();
+        await panel.getByRole('button', { name: 'Moonlit skyline', exact: true }).click();
+        await panel.getByRole('heading', { name: 'Moonlit skyline' }).waitFor();
+      } else if (demo.id === 'xv6') {
+        await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.includes('xv6'));
+      } else {
+        await page.waitForFunction(() => document.querySelector('#eventLog')!.textContent!.includes('linux_bootstrap.bin'));
+      }
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+test('view links preserve board, focus and speed, omit private state, and respect reduced motion',
+  { timeout: 120000 }, async t => {
+    const session = await startBrowserTest(t);
+    if (!session) return;
+    const page = await session.browser.newPage({
+      viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write']
+    });
+    const errors = watchErrors(page);
+    await page.goto(session.baseUrl + '/?runner=generic&view=system&speed=slow&inputs=private#trace');
+    await page.waitForSelector('#portDisplay .port-list');
+    assert.equal(await page.inputValue('#runSpeed'), 'slow');
+    assert.equal(await page.locator('.map-node').count(), 3);
+    assert.equal(await page.locator('.map-pulse').first().evaluate(el => getComputedStyle(el).transitionDuration), '0s');
+    await page.locator('.map-node[data-block="display"]').press('Enter');
+    await page.click('#shareView');
+    await page.waitForSelector('#shareStatus');
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    assert.equal(link, session.baseUrl + '/?runner=generic&view=system&focus=display&speed=slow');
+    await page.goto(link);
+    await page.waitForSelector('.map-node[data-block="display"][aria-pressed="true"]');
+    await page.click('#presentView');
+    await page.waitForSelector('#appShell.presenting');
+    assert.equal(await page.isVisible('#runBtn'), true);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#appShell:not(.presenting)');
+    for (const width of [320, 390, 760, 915, 1024, 1270]) {
+      await page.setViewportSize({ width, height: 800 });
+      const overflow = await page.evaluate(() => {
+        const selectors = ['.workspace-header', '.viewer-header', '#ioTab', '#systemMap', '#systemActivity'];
+        return selectors.filter(s => {
+          const el = document.querySelector(s)!;
+          return el.scrollWidth > el.clientWidth + 1;
+        });
+      });
+      assert.deepEqual(overflow, [], `${width} px overflow in ${overflow}`);
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+  });

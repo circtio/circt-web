@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ExplorerStateLike } from '../../app/components/explorer/lib/types';
-import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
-import { openSettings } from './helpers/settings';
+import { openSettings, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
 type Simulator = Window & { __RHDL_UX_STATE__?: ExplorerStateLike };
 

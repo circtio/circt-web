@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ConsoleMessage, Page, Route } from 'playwright';
 
-import { resolveWebRoot, startBrowserTest } from './browser_test_harness';
+import { openSettings, resolveWebRoot, startBrowserTest } from './browser_test_harness';
 
 // Minimal source map covering a few instructions at 0x80000000.
 const MOCK_SRCMAP = {
@@ -205,7 +205,7 @@ test('riscv disassembly and source map integration', { timeout: 300000, concurre
     await routeCdnToLocal(page);
 
     await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#simStatus', { timeout: 30000 });
+    await openSettings(page);
 
     await loadRiscvRunner(page);
     await navigateToMemoryAndRefresh(page);
@@ -232,7 +232,7 @@ test('riscv disassembly and source map integration', { timeout: 300000, concurre
     });
 
     await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#simStatus', { timeout: 30000 });
+    await openSettings(page);
 
     await loadRiscvRunner(page);
 
@@ -295,7 +295,7 @@ test('riscv disassembly and source map integration', { timeout: 300000, concurre
     });
 
     await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#simStatus', { timeout: 30000 });
+    await openSettings(page);
 
     await loadRiscvRunner(page);
 

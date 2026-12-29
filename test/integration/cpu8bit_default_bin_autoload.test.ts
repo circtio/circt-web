@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 
-import { startBrowserTest, waitForDefaultBin } from './browser_test_harness';
+import { openSettings, startBrowserTest, waitForDefaultBin } from './browser_test_harness';
 
 async function loadCpuRunner(page: Page) {
   await page.waitForFunction(() => {
@@ -52,7 +52,7 @@ test('8bit cpu runner auto-loads default bin and logs it', { timeout: 180000 }, 
   });
 
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#simStatus', { timeout: 20000 });
+  await openSettings(page);
   await loadCpuRunner(page);
 
   const selectedBackend = await page.$eval('#backendSelect', (el) => (el as HTMLSelectElement).value);

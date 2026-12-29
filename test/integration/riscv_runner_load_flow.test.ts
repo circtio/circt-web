@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ConsoleMessage, Page } from 'playwright';
 
-import { startBrowserTest, waitForDefaultBin } from './browser_test_harness';
+import { openSettings, startBrowserTest, waitForDefaultBin } from './browser_test_harness';
 
 function setupTestPage(page: Page) {
   const pageErrors: string[] = [];
@@ -83,7 +83,7 @@ test('riscv runner loads default kernel, memory, uart and simulation', { timeout
   const { pageErrors, consoleErrors } = setupTestPage(page);
 
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#simStatus', { timeout: 20000 });
+  await openSettings(page);
 
   await page.selectOption('#backendSelect', 'interpreter');
   await page.dispatchEvent('#backendSelect', 'change');

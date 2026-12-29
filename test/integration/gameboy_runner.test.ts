@@ -6,7 +6,7 @@ import test from 'node:test';
 import type { GameBoySession } from '../../app/components/gameboy/lib/session';
 import type { Locator, Page } from 'playwright';
 import { scenes } from '../../app/components/gameboy/lib/checkpoints';
-import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { openSettings, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
 async function loadGameBoy(page: Page, baseUrl: string, direct = false) {
   page.setDefaultTimeout(60000);
@@ -19,6 +19,7 @@ async function loadGameBoy(page: Page, baseUrl: string, direct = false) {
   }
   const panel = page.locator('rhdl-gameboy');
   await panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+  await page.locator('.io-details').evaluate(details => { (details as HTMLDetailsElement).open = true; });
   assert.match(await page.innerText('#simStatus'), /RUNNING/);
   assert.equal(await page.inputValue('#backendSelect'), 'verilator');
   return panel;
@@ -74,6 +75,7 @@ test('Game Boy drives its active-low pins, cold boots a local cartridge and rele
     await page.keyboard.up('ArrowRight');
     await page.keyboard.up('z');
 
+    await openSettings(page);
     await page.locator('#stepTicks').focus();
     await page.keyboard.down('x');
     assert.equal(await readJoystick(page), 0xff);
@@ -141,6 +143,7 @@ test('Game Boy automatically runs Prince of Persia and renders each restored har
     assert.equal(await scheduled.isChecked(), false);
     // Hold Start for one full hardware frame. The game must change its LCD
     // after the next frame, matching the independent gameplay replay.
+    await openSettings(page);
     await page.fill('#stepTicks', String(456 * 154));
     await panel.locator('canvas').focus();
     await page.keyboard.down('Enter');
@@ -158,6 +161,7 @@ test('Game Boy automatically runs Prince of Persia and renders each restored har
 type Panel = HTMLElement & { board: GameBoySession };
 
 async function checkSteppedState(page: Page, panel: Locator, dots: number) {
+  await openSettings(page);
   await page.fill('#stepTicks', String(dots));
   await page.click('#stepBtn');
   await page.waitForSelector('#stepBtn:enabled');
@@ -231,6 +235,7 @@ test('Switching Game Boy backends restores matching hardware and accepts the joy
     const errors: string[] = [];
     page.on('pageerror', err => errors.push(err.message));
     const panel = await loadGameBoy(page, session.baseUrl, true);
+    await openSettings(page);
     for (const backend of ['arcilator', 'compiler', 'interpreter', 'verilator']) {
       await page.selectOption('#backendSelect', backend);
       await page.locator('#loadRunnerBtn:enabled').waitFor({ state: 'attached' });
@@ -470,6 +475,7 @@ test('the Game Boy pin trace includes only published worker batches and download
     const page = await session.browser.newPage();
     const panel = await loadGameBoy(page, session.baseUrl, true);
     await page.click('#pauseBtn');
+    await openSettings(page);
     await page.click('#traceStartBtn');
     assert.match(await page.innerText('#traceStatus'), /Trace enabled/);
     const delivered = await panel.evaluate(async el => {
