@@ -16,6 +16,7 @@ export interface ActivitySnapshot {
   input: Reading;
   display: Reading;
   sound: Reading;
+  floppy: Reading & { lastLba: number | null; sectorsRead: number | null; sectorsWritten: number | null };
   address: number | null;
   data: number | null;
   addressBits: number;
@@ -64,6 +65,14 @@ function pin(sim: Pins, name: string): Sample {
     : () => sim.peek(name) >>> 0;
 }
 
+function hostCounter(sim: Pins, name: string): Sample {
+  const read = pin(sim, name);
+  return () => {
+    const value = read();
+    return value === 0xffffffff ? null : value;
+  };
+}
+
 class Meter implements Reading {
   level = 0;
   value: number | null = null;
@@ -79,6 +88,33 @@ class Meter implements Reading {
     this.level = first ? 0 : Math.max(0, this.level - fade);
     if (event || changed) this.level = Math.min(1, this.level + 0.65);
     if (!this.level) this.label = this.name;
+  }
+
+  // The first available count after a gap establishes a new baseline.
+  observeCount(first: boolean, fade: number, value = this.read()) {
+    this.observe(first || this.value == null || value == null, fade, false, value);
+  }
+}
+
+// Plot transfers, including repeated visits to the same sector. The LBA
+// itself is useful on the map, but can stay at zero through multiple reads.
+class FloppyMeter extends Meter {
+  lastLba: number | null = null;
+  sectorsRead: number | null = null;
+  sectorsWritten: number | null = null;
+
+  constructor(private readonly reads: Sample = unavailable, private readonly writes: Sample = unavailable,
+    private readonly lba: Sample = unavailable) {
+    super('Sectors', 32);
+  }
+
+  sample(first: boolean, fade: number) {
+    this.lastLba = this.lba();
+    this.sectorsRead = this.reads();
+    this.sectorsWritten = this.writes();
+    const total = this.sectorsRead == null || this.sectorsWritten == null
+      ? null : this.sectorsRead + this.sectorsWritten;
+    this.observeCount(first, fade, total);
   }
 }
 
@@ -111,6 +147,7 @@ function strobes(read: Sample, write: Sample) {
 // The last eight bytes of each interleaved Apple II row group are unused.
 function screenAddress(runner: string, address: number | null) {
   if (address == null) return false;
+  if (runner === 'ao486') return address >= 0xb8000 && address < 0xb8000 + 80 * 25 * 2;
   if (runner === 'cpu') return address >= 0x800 && address < 0x800 + 80 * 24;
   if (runner !== 'apple2' && runner !== 'mos6502') return false;
   return (address & 0x7f) < 120 && ((address >= 0x400 && address < 0x800)
@@ -124,6 +161,7 @@ export class ActivitySampler {
   private input = new Meter('Input');
   private display = new Meter('Display');
   private sound = new Meter('Sound');
+  private floppy = new FloppyMeter();
   private direction: () => ActivitySnapshot['operation'] = unavailable;
   private dataIn: Sample = unavailable;
   private dataOut: Sample = unavailable;
@@ -184,6 +222,30 @@ export class ActivitySampler {
         this.sound = meter('Audio L', 16, 'audio_l');
         break;
       }
+      case 'ao486': {
+        this.cpu = meter('EIP', 32, 'trace_wr_eip');
+        const address = read('avm_address');
+        this.memory = new Meter('Address', 32, () => {
+          const word = address();
+          return word == null ? null : word * 4;
+        });
+        const request = strobes(read('avm_read'), read('avm_write'));
+        const wait = read('avm_waitrequest'), lanes = read('avm_byteenable');
+        this.direction = () => {
+          const op = wait() === 0 ? request() : null;
+          return op === 'write' && lanes() === 0 ? null : op;
+        };
+        // Avalon returns a read burst on later clocks, independently of
+        // the request strobes and address currently visible at the pins.
+        const valid = read('avm_readdatavalid'), data = read('avm_readdata');
+        this.dataIn = () => valid() === 1 ? data() : null;
+        this.dataOut = read('avm_writedata');
+        this.input = new Meter('Keys', 32, hostCounter(sim, 'keyboard_count'));
+        this.display = new Meter('VGA text');
+        this.floppy = new FloppyMeter(hostCounter(sim, 'floppy_sectors_read'),
+          hostCounter(sim, 'floppy_sectors_written'), hostCounter(sim, 'floppy_last_lba'));
+        break;
+      }
       case 'riscv':
       case 'riscv_linux':
         this.cpu = meter('PC', 32, 'debug_pc');
@@ -205,7 +267,7 @@ export class ActivitySampler {
     if (this.memory.bits) this.bus = new Meter('Data', this.memory.bits === 32 ? 32 : 8);
     this.snapshot = {
       cpu: this.cpu, memory: this.memory, bus: this.bus, input: this.input,
-      display: this.display, sound: this.sound, operation: null,
+      display: this.display, sound: this.sound, floppy: this.floppy, operation: null,
       address: null, addressBits: this.memory.bits, data: null, dataBits: this.bus.bits
     };
   }
@@ -224,18 +286,24 @@ export class ActivitySampler {
     this.time = now;
     const view = this.snapshot;
     const operation = this.direction();
+    const ao486 = this.runner === 'ao486';
     const data = operation === 'write' ? this.dataOut()
-      : operation === 'read' || this.runner === 'apple2' ? this.dataIn() : null;
+      : operation === 'read' || this.runner === 'apple2' || ao486 ? this.dataIn() : null;
     this.cpu.observe(first, fade);
     this.memory.observe(first, fade);
     this.bus.observe(first, fade, !first && operation !== view.operation, data);
-    this.bus.label = operation === 'write' ? 'Write' : operation === 'read' ? 'Read'
+    this.bus.label = operation === 'write' ? 'Write' : ao486 && data != null ? 'Read data' : operation === 'read' ? 'Read'
       : this.runner === 'apple2' ? 'RAM out' : 'Data';
-    const consumed = advanced && !!batch?.key_cleared;
-    this.input.observe(first, fade, consumed || !!batch?.inputSent,
-      this.runner === 'gameboy' ? batch?.joystick : undefined);
-    if (consumed) this.input.label = 'Consumed';
-    else if (batch?.inputSent) this.input.label = 'Sent';
+    if (ao486) {
+      this.floppy.sample(first, fade);
+      this.input.observeCount(first, fade);
+    } else {
+      const consumed = advanced && !!batch?.key_cleared;
+      this.input.observe(first, fade, consumed || !!batch?.inputSent,
+        this.runner === 'gameboy' ? batch?.joystick : undefined);
+      if (consumed) this.input.label = 'Consumed';
+      else if (batch?.inputSent) this.input.label = 'Sent';
+    }
     const screenWrite = operation === 'write' && (view.operation !== operation ||
       this.memory.value !== view.address || data !== view.data) && screenAddress(this.runner, this.memory.value);
     this.display.observe(first, fade, advanced && (!!batch?.text_dirty || screenWrite));

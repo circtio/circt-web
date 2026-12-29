@@ -56,6 +56,21 @@ test('host peripherals focus the corresponding hardware port without inventing m
   }
 });
 
+test('AO486 map targets focus the hardware interface even when host counters are present', () => {
+  const pins = {
+    cpu: 'trace_wr_eip', memory: 'avm_address', input: 'io_read_data',
+    display: 'avm_writedata', floppy: 'io_write_address'
+  };
+  const model = buildComponentModel({
+    names: [...Object.values(pins), 'keyboard_count', 'floppy_last_lba', 'floppy_sectors_read', 'floppy_sectors_written']
+  });
+  for (const [block, name] of Object.entries(pins)) {
+    assert.deepEqual(open(model, 'ao486', block), {
+      path: 'top', signal: { signalName: name, liveName: name, centerOnOpen: true }
+    });
+  }
+});
+
 test('custom designs expose real input and output ports and derived child paths', () => {
   const model = buildComponentModel(parseIrMeta(JSON.stringify({
     ports: [{ name: 'din', direction: 'in' }, { name: 'dout', direction: 'out' }],

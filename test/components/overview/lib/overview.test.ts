@@ -32,6 +32,20 @@ test('every bundled runner has a map and shares only safe view choices', () => {
   assert.equal(linkedDemo('?demo=https://example.org/rom', 'apple2'), undefined);
 });
 
+test('AO486 offers a bootable DOS link and a distinct, shareable floppy target', () => {
+  const runner = knownRunner('ao486');
+  assert.deepEqual(blocksFor(runner), {
+    input: 'Keyboard', cpu: 'AO486', memory: 'RAM', display: 'VGA text', floppy: 'Floppy'
+  });
+  const demo = linkedDemo('?demo=dos', runner);
+  assert.ok(demo?.id === 'dos');
+  assert.equal(viewLink('https://example.org/', runner, 'ioTab', demo.speed, { focus: demo.block, demo: demo.id }),
+    'https://example.org/?runner=ao486&view=system&demo=dos&focus=floppy&speed=max');
+  assert.equal(viewLink('https://example.org/', runner, 'componentGraphTab', 'normal', { focus: 'floppy', inset: true }),
+    'https://example.org/?runner=ao486&view=schematic&focus=floppy&inset=1');
+  assert.equal(linkedDemo('?demo=dos', 'cpu'), undefined);
+});
+
 test('complete packages keep stock media and only named demos can override them', () => {
   for (const runner of RUNNER_ORDER) {
     const preset = RUNNER_PRESETS[runner];
@@ -109,6 +123,27 @@ test('screen activity compares retained pixels by page without marking its initi
   assert.equal(memory.level.some(Boolean), false);
   memory.screenBytes(0x400, new Uint8Array(65536));
   assert.equal(memory.length, 1024);
+});
+
+test('AO486 history tracks transfers and compares both VGA characters and attributes', () => {
+  const memory = new MemoryActivity('ao486');
+  const page = new Uint8Array(80 * 25 * 2);
+  assert.equal(memory.screenBytes(0xb8000, page), false);
+  page[0] = 65;
+  page[3999] = 7;
+  assert.equal(memory.screenBytes(0xb8000, page), true);
+  assert.equal(memory.range(0)[0], 0xb8000);
+  assert.equal(memory.range(31)[1], 0xb8f9f);
+  assert.equal(memory.level[0], 1);
+  assert.equal(memory.level[31], 1);
+  assert.equal(memory.screenBytes(0xb8000, page), false);
+  const history = new History('floppy');
+  const r = { value: 10, label: 'Sectors', level: 0, bits: 32 };
+  assert.equal(formatValue(r), '10');
+  history.observe(r, 0);
+  assert.equal(history.path(), '');
+  history.observe({ ...r, value: 11 }, 200);
+  assert.ok(history.path());
 });
 
 test('bus strips light only for a confirmed transfer inside the displayed region', () => {

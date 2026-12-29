@@ -69,7 +69,7 @@ export class MemoryActivity {
   private time = -1;
 
   constructor(private readonly runner: Runner) {
-    this.screen = runner === 'cpu' || runner === 'apple2' || runner === 'mos6502';
+    this.screen = runner === 'cpu' || runner === 'apple2' || runner === 'mos6502' || runner === 'ao486';
     if (runner === 'gameboy') this.length = 65536;
     if (runner === 'riscv' || runner === 'riscv_linux') {
       this.start = 0x80000000;
@@ -132,13 +132,15 @@ export class MemoryActivity {
 
   get label() {
     if (this.runner === 'gameboy') return 'Cartridge bus';
+    if (this.runner === 'ao486') return 'VGA text RAM';
     return this.screen ? 'Screen RAM' : 'Data addresses';
   }
 }
 
 export function formatValue(reading: Reading) {
   if (reading.value === null) return '—';
-  if (reading.label === 'Frame' || reading.label === 'TX bytes' || reading.bits === 1) {
+  if (reading.label === 'Frame' || reading.label === 'TX bytes' || reading.label === 'Sectors' ||
+      reading.label === 'Keys' || reading.bits === 1) {
     return String(reading.value);
   }
   return hex(reading.value, Math.ceil(reading.bits / 4));

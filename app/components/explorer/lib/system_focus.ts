@@ -21,6 +21,10 @@ const targets: Record<string, Record<string, Destination>> = {
     cpu: ['top'], memory: ['top', 'addr'], input: ['top', 'data_in'],
     display: ['top', 'data_out'], bus: ['top', { read: 'data_in', write: 'data_out' }]
   },
+  ao486: {
+    cpu: ['top', 'trace_wr_eip'], memory: ['top', 'avm_address'], input: ['top', 'io_read_data'],
+    display: ['top', 'avm_writedata'], floppy: ['top', 'io_write_address']
+  },
   riscv: {
     cpu: ['top'], memory: ['top', 'data_addr'], input: ['top', 'data_rdata'],
     display: ['top', 'data_wdata'], bus: ['top', { read: 'data_rdata', write: 'data_wdata' }]

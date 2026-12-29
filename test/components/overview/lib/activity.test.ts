@@ -91,6 +91,99 @@ test('MOS 6502 uses its native PC and active-low write pin', () => {
   assert.equal(view.dataBits, 8);
 });
 
+test('AO486 converts Avalon addresses to bytes and waits for valid read responses', () => {
+  const signals = {
+    trace_wr_eip: 0xfffffff0, avm_address: 0x3fffffff, avm_byteenable: 15,
+    avm_read: 1, avm_write: 0, avm_waitrequest: 1, avm_readdatavalid: 0, avm_readdata: 0x12345678
+  };
+  const sampler = new ActivitySampler('ao486', pins(signals));
+  const view = sampler.sample(0, null, 0);
+  assert.equal(view.cpu.label, 'EIP');
+  assert.equal(view.cpu.value, 0xfffffff0);
+  assert.equal(view.cpu.level, 0);
+  assert.equal(view.address, 0xfffffffc);
+  assert.equal(view.addressBits, 32);
+  assert.equal(view.operation, null, 'stalled');
+  assert.equal(view.data, null);
+  signals.avm_waitrequest = 0;
+  signals.trace_wr_eip = 0x7c00;
+  sampler.sample(1, null, 10);
+  assert.ok(view.cpu.level);
+  assert.equal(view.operation, 'read');
+  assert.equal(view.data, null, 'request issued before data returned');
+  signals.avm_read = 0;
+  signals.avm_readdatavalid = 1;
+  sampler.sample(2, null, 20);
+  assert.equal(view.operation, null);
+  assert.equal(view.data, 0x12345678);
+  assert.equal(view.bus.label, 'Read data');
+  signals.avm_readdatavalid = 0;
+  sampler.sample(3, null, 30);
+  assert.equal(view.data, null);
+  assert.equal(view.input.value, null, 'missing host counters are unavailable');
+  assert.equal(view.floppy.value, null);
+});
+
+test('AO486 pulses on accepted writes to an enabled byte in the VGA text page', () => {
+  const signals = {
+    avm_address: 0xb8000 / 4, avm_read: 0, avm_write: 1, avm_byteenable: 0, avm_waitrequest: 0, avm_writedata: 0x0741
+  };
+  const sampler = new ActivitySampler('ao486', pins(signals));
+  const view = sampler.sample(0, null, 0);
+  signals.avm_writedata++;
+  assert.equal(sampler.sample(1, null, 10).display.level, 0, 'no enabled byte lanes');
+  signals.avm_byteenable = 3;
+  signals.avm_waitrequest = 1;
+  assert.equal(sampler.sample(2, null, 20).display.level, 0, 'not accepted');
+  signals.avm_waitrequest = 0;
+  assert.ok(sampler.sample(3, null, 30).display.level);
+  assert.equal(view.operation, 'write');
+  assert.equal(view.data, 0x0742);
+  assert.equal(view.dataBits, 32);
+  assert.equal(sampler.sample(4, null, 1030).display.level, 0, 'held pins');
+  signals.avm_address = 0xb8f9c / 4;
+  assert.ok(sampler.sample(5, null, 1040).display.level, 'last word');
+  signals.avm_address++;
+  assert.equal(sampler.sample(6, null, 2050).display.level, 0, 'next VGA page');
+});
+
+test('AO486 keyboard and floppy activity follows accepted host counters across polling gaps', () => {
+  const signals = { keyboard_count: 0, floppy_last_lba: -1, floppy_sectors_read: 0, floppy_sectors_written: 0 };
+  const sampler = new ActivitySampler('ao486', pins(signals));
+  const view = sampler.sample(0, null, 0);
+  assert.equal(view.floppy.lastLba, null);
+  assert.equal(view.floppy.value, 0);
+  assert.equal(view.floppy.level, 0);
+  assert.equal(sampler.sample(1, { inputSent: true }, 20).input.level, 0);
+  signals.keyboard_count = 1;
+  signals.floppy_last_lba = 0;
+  signals.floppy_sectors_read = 1;
+  sampler.sample(100, null, 100);
+  assert.equal(view.input.value, 1);
+  assert.ok(view.input.level);
+  assert.equal(view.floppy.lastLba, 0);
+  assert.equal(view.floppy.value, 1);
+  assert.ok(view.floppy.level);
+  assert.equal(sampler.sample(101, null, 1100).floppy.level, 0);
+  signals.floppy_sectors_read++;
+  signals.floppy_sectors_written++;
+  sampler.sample(200, null, 1200);
+  assert.equal(view.floppy.lastLba, 0, 'the same sector can transfer repeatedly');
+  assert.equal(view.floppy.value, 3);
+  assert.equal(view.floppy.sectorsRead, 2);
+  assert.equal(view.floppy.sectorsWritten, 1);
+  assert.ok(view.floppy.level);
+  signals.floppy_sectors_written = signals.keyboard_count = 0xffffffff;
+  sampler.sample(0, null, 1300);
+  assert.equal(view.floppy.level, 0);
+  assert.equal(view.floppy.value, null);
+  assert.equal(view.input.value, null);
+  signals.floppy_sectors_written = signals.keyboard_count = 0;
+  sampler.sample(1, null, 1400);
+  assert.equal(view.floppy.level, 0, 'first valid sample after an unavailable counter');
+  assert.equal(view.input.level, 0);
+});
+
 test('display activity requires a changed write sample to a visible byte or a dirty event', () => {
   const mos = { addr: 0x400, rw: 1 };
   const sampler = new ActivitySampler('mos6502', pins(mos));

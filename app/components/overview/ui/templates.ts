@@ -9,6 +9,7 @@ const iconPaths = {
   cpu: 'M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
   sound: 'M3 9h4l5-4v14l-5-4H3z M15 8q4 4 0 8 M18 5q7 7 0 14',
   display: 'M2 4h20v13H2z M12 17v3 M7 20h10',
+  floppy: 'M3 3h14l4 4v14H3z M7 3v6h9V3 M14 5v2 M7 21v-8h10v8 M10 16h4',
   bus: 'M3 8h18l-4-4 M21 16H3l4 4',
   serial: 'M3 4h18v16H3z M6 8l4 4-4 4m6-1h5',
   joypad: 'M5 7h14l3 12h-4l-3-3H9l-3 3H2z M6 11h4m-2-2v4m7-1h.5m2-2h.5',
@@ -39,23 +40,46 @@ interface MapProps {
   explore: () => void;
 }
 
+function mapHint(runner: Runner, block: Block, snapshot?: ActivitySnapshot) {
+  if (!snapshot) return '—';
+  const reading = snapshot[block];
+  const value = formatValue(reading);
+  if (runner === 'ao486') {
+    if (block === 'floppy') {
+      const { lastLba } = snapshot.floppy;
+      return lastLba != null ? `LBA ${lastLba}` : reading.value === 0 ? 'Idle' : '—';
+    }
+    if (block === 'input') return reading.value == null ? '—' : `${value} ${reading.value === 1 ? 'key' : 'keys'}`;
+    if (block === 'display') return reading.level ? 'Updated' : '80 × 25';
+    if (block === 'memory' && snapshot.operation && reading.value != null) {
+      return `${snapshot.operation === 'write' ? 'W' : 'R'} ${value}`;
+    }
+  }
+  if (reading.value == null) {
+    if (runner === 'generic') return '—';
+    if (block === 'input') return reading.level ? reading.label : 'Ready';
+    if (block === 'display') return reading.level ? 'Updated' : 'Screen RAM';
+    return '—';
+  }
+  if (reading.bits === 1) return reading.value ? 'High · 1' : 'Low · 0';
+  if (block === 'cpu' && reading.label === 'PC') return `PC ${value}`;
+  if (block === 'display' && reading.label === 'Frame') return `Frame ${value}`;
+  if (block === 'display' && isSerial(runner)) return `${value} B`;
+  return value;
+}
+
 export function systemMap({ runner, snapshot, focus, demo, sampling, select, toggle, explore }: MapProps) {
   const blocks = blocksFor(runner);
   const generic = runner === 'generic';
   const serial = isSerial(runner);
+  const auxiliary = blocks.sound ? 'sound' : blocks.floppy ? 'floppy' : 'bus';
   function node(block: Block) {
     const label = blocks[block];
     if (!label) return nothing;
     const reading = snapshot?.[block];
-    const value = reading && formatValue(reading);
+    const hint = mapHint(runner, block, snapshot);
     const symbol = serial && (block === 'display' || block === 'input') ? 'serial'
       : runner === 'gameboy' && block === 'input' ? 'joypad' : block;
-    const hint = reading?.value != null ? (reading.bits === 1 ? (reading.value ? 'High · 1' : 'Low · 0')
-      : (block === 'cpu' && reading.label === 'PC') ? `PC ${value}`
-      : (block === 'display' && reading.label === 'Frame') ? `Frame ${value}`
-      : (block === 'display' && serial) ? `${value} B` : value)
-      : !reading || generic ? '—' : block === 'input' ? (reading.level ? reading.label : 'Ready')
-      : block === 'display' ? (reading.level ? 'Updated' : 'Screen RAM') : '—';
     return html`<button class="map-node" data-block=${block} aria-pressed=${String(focus === block)}
         @click=${() => select(block)} title=${reading ? `${reading.label} · ${hint}` : label}>
       <i class="map-light" style=${`--level:${(reading?.level || 0).toFixed(1)}`}></i>
@@ -80,13 +104,16 @@ export function systemMap({ runner, snapshot, focus, demo, sampling, select, tog
           ${wire('M90 65H153L188 100H216L236 120 M90 73H149L184 108H210L230 128', 'input', snapshot)}
           ${wire('M90 195H153L188 160H216L236 140 M90 187H149L184 152H210L230 132', 'memory', snapshot)}
           ${wire('M410 65H347L312 100H284L264 120 M410 73H351L316 108H290L270 128', 'display', snapshot)}
-          ${wire('M410 195H347L312 160H284L264 140 M410 187H351L316 152H290L270 132', blocks.sound ? 'sound' : 'bus', snapshot)}
+          ${wire('M410 195H347L312 160H284L264 140 M410 187H351L316 152H290L270 132', auxiliary, snapshot)}
         `}
       </svg>
-      ${node('input')}${node('memory')}${node('cpu')}${node('display')}${node('sound')}${node('bus')}
+      ${node('input')}${node('memory')}${node('cpu')}${node('display')}${node(auxiliary)}
     </div>
     <div class="map-info">
       <div><strong>${guide?.title || (focus && blocks[focus]) || boards[runner].name}</strong>
+        ${focus === 'floppy' && snapshot?.floppy.value != null ? html`
+          <span class="drive-stats">${snapshot.floppy.sectorsRead} read · ${snapshot.floppy.sectorsWritten} written</span>
+        ` : nothing}
         <p>${guide?.note || (focus ? describeBlock(runner, focus) : boards[runner].note)}</p>
       </div>
       <button id="exploreBlock" ?disabled=${!snapshot && sampling}
@@ -137,7 +164,8 @@ export function gallery(runner: Runner, active?: Demo) {
       ${active ? html`<a href=${viewLink(location.href, runner, 'ioTab', 'normal')}>Load the default ${boards[runner].name} program</a>` : nothing}
     </p>
     <div class="gallery-grid">${demos.map(demo => html`
-      <a href=${viewLink(location.href, demo.runner, 'ioTab', 'normal', { focus: demo.block, demo: demo.id })} data-demo=${demo.id}>
+      <a href=${viewLink(location.href, demo.runner, 'ioTab', 'speed' in demo ? demo.speed : 'normal',
+        { focus: demo.block, demo: demo.id })} data-demo=${demo.id}>
         <span>${boards[demo.runner].name} ${icon('arrow')}</span>
         <strong>${demo.title}</strong><p>${demo.note}</p>
       </a>`)}

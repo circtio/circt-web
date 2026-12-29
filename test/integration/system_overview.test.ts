@@ -99,6 +99,14 @@ test('hardware demos boot the selected board without external game media and acc
     await page.keyboard.press('Escape');
     assert.equal(await page.isVisible('#demoGallery'), false);
     for (const demo of demos.filter(d => d.id !== 'video')) {
+      if (demo.id === 'dos') {
+        const roots = process.env.RHDL_TEST_DIST_ONLY === '1' ? ['dist'] : ['dist', ''];
+        const media = ['boot0.rom', 'boot1.rom', 'msdos622_boot.img'];
+        if (!media.every(file => roots.some(dir => existsSync(join(session.webRoot, dir, 'assets/fixtures/ao486', file))))) {
+          t.diagnostic('The optional AO486 ROMs or DOS floppy are missing. Skipping this gallery entry.');
+          continue;
+        }
+      }
       if (demo.id === 'xv6' && process.env.RHDL_TEST_DIST_ONLY !== '1' &&
           !optionalAssets.xv6.files.every(file => existsSync(join(session.webRoot, 'assets', file)))) {
         t.diagnostic('The optional xv6 kernel and disk are missing. Skipping this gallery entry.');
@@ -144,6 +152,23 @@ test('hardware demos boot the selected board without external game media and acc
         await panel.getByRole('heading', { name: 'local.gb' }).waitFor();
         await panel.getByRole('button', { name: 'Moonlit skyline', exact: true }).click();
         await panel.getByRole('heading', { name: 'Moonlit skyline' }).waitFor();
+      } else if (demo.id === 'dos') {
+        assert.equal(await page.inputValue('#runSpeed'), 'max');
+        await page.waitForFunction(() => document.querySelector('.map-node[data-block="floppy"] span')
+          ?.textContent?.startsWith('LBA '));
+        await page.click('#pauseBtn');
+        assert.match(await page.innerText('.drive-stats'), /^[1-9]\d* read · 0 written$/);
+        assert.match(await page.innerText('.activity-plot[data-block="cpu"] .metric-label b'), /^\$[\dA-F]{8}$/);
+        assert.match(await page.innerText('.region-strip .metric-label b'), /^\$B8000 – \$B8F9F$/);
+        await page.setViewportSize({ width: 320, height: 820 });
+        await page.waitForFunction(() => {
+          const canvas = document.querySelector<HTMLCanvasElement>('#apple2HiresCanvas')!;
+          return canvas.width === 720 && canvas.height === 400 && canvas.clientWidth > 0 &&
+            canvas.clientWidth <= canvas.parentElement!.clientWidth + 1 &&
+            [...document.querySelectorAll('#systemActivity, #systemMap, .map-node span')]
+              .every(el => el.scrollWidth <= el.clientWidth + 1);
+        });
+        await page.setViewportSize({ width: 1280, height: 720 });
       } else if (demo.id === 'xv6') {
         await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.includes('xv6'));
         await page.click('#pauseBtn');
