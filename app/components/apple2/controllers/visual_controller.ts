@@ -224,8 +224,8 @@ export function createApple2VisualController({
 
     if (vga) {
       if (bytes?.length >= VGA_BYTES) {
-        runtime.overview?.screenBytes(start, bytes.subarray(0, VGA_BYTES));
         vga.draw(bytes);
+        runtime.overview?.screenBytes(start, bytes.subarray(0, VGA_BYTES));
       }
       return;
     }

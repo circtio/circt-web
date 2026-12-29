@@ -92,6 +92,24 @@ export const OVERVIEW_STYLE = String.raw`
     font-size: clamp(10px, min(calc((100cqw - 34px) / 24.5), calc((100cqh - 26px) / 30)), 21px);
     padding: 12px 16px;
   }
+  #dosBoot { display: flex; align-items: center; color: var(--muted); font-size: 12px; }
+  #dosBoot span { display: flex; align-items: center; gap: 6px; }
+  #dosBoot span + span::before {
+    content: ''; width: clamp(10px, 3cqw, 24px); height: 1px;
+    background: var(--line); margin-left: 6px;
+  }
+  #dosBoot .done { color: var(--live); }
+  #dosBoot .current { color: var(--sky); }
+  #dosBoot :is(.done, .current)::before { background: currentColor; }
+  @container (max-width: 414px) {
+    #dosBoot span:not([aria-current="step"]), #dosBoot span + span::before { display: none; }
+  }
+  #ioTab[data-runner="ao486"] .hires-canvas {
+    background: #000;
+    padding: clamp(6px, 1.8cqw, 14px);
+    aspect-ratio: 720 / 400;
+    image-rendering: auto;
+  }
   #ioTab[data-runner="cpu"] .screen-output {
     font-size: min(calc((100cqw - 22px) / 50), calc((100cqh - 24px) / 30), 18px);
   }
@@ -106,8 +124,8 @@ export const OVERVIEW_STYLE = String.raw`
   .io-keyboard-panel .ui-icon { color: var(--muted); width: 18px; height: 18px; }
   #apple2KeyInput { width: 48px; text-align: center; }
   #apple2KeyStatus { margin-left: auto; font-size: 11px; white-space: nowrap; }
-  #ioTab:is([data-runner="riscv"], [data-runner="riscv_linux"]) #apple2KeyStatus { display: none; }
-  #ioTab:is([data-runner="riscv"], [data-runner="riscv_linux"]) #apple2KeyInput {
+  #ioTab:is([data-runner="riscv"], [data-runner="riscv_linux"], [data-runner="ao486"]) #apple2KeyStatus { display: none; }
+  #ioTab:is([data-runner="riscv"], [data-runner="riscv_linux"], [data-runner="ao486"]) #apple2KeyInput {
     flex: 1;
     min-width: 0;
     text-align: left;
@@ -331,7 +349,7 @@ export const OVERVIEW_STYLE = String.raw`
     padding: 10px 16px;
     border-radius: 8px;
   }
-  #demoGallery {
+  #demoGallery, #dosMedia {
     color: var(--text);
     background: var(--bg-1);
     width: min(700px, 94vw);
@@ -340,7 +358,16 @@ export const OVERVIEW_STYLE = String.raw`
     border: 1px solid var(--border);
     border-radius: 16px;
   }
-  #demoGallery::backdrop { background: #020717a8; }
+  #dosMedia { width: min(480px, 94vw); }
+  #dosMedia form { display: grid; gap: 15px; }
+  #dosMedia form > * { min-width: 0; }
+  #dosMedia p { color: var(--muted); line-height: 1.5; }
+  #dosMedia label { display: grid; gap: 5px; }
+  #dosMedia input { width: 100%; }
+  #dosMedia output { color: var(--danger, #f36d7e); }
+  #dosMedia output:empty { display: none; }
+  #dosMedia form > div { display: flex; justify-content: flex-end; gap: 10px; }
+  #demoGallery::backdrop, #dosMedia::backdrop { background: #020717a8; }
   #demoGallery h2 { font-size: 19px; }
   #demoGallery form > button { margin-top: 12px; }
   #demoGallery .gallery-header button { display: grid; place-items: center; margin: 0; }

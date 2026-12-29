@@ -5,6 +5,7 @@ import {
   SAMPLE_SELECT_OPTIONS
 } from '../../components/runner/config/presets';
 import { COMPACT_WORKSPACE } from '../../components/shell/config/constants';
+import { supportsRunnerBackend } from '../../components/sim/runtime/backend_defs';
 import { requestsHalfAdder } from '../../components/editor/lib/half_adder';
 import type { SelectOption, ThemeId } from '../../types/models';
 import type {
@@ -213,8 +214,17 @@ export function createStartupInitializationService({
     const initialRunnerId = requested || fallback;
     setRunnerPresetState(setSelectOptions(resolvedDom.runnerSelect, RUNNER_SELECT_OPTIONS, initialRunnerId));
 
-    const preferredBackend = getBackendDef(resolvedDom.backendSelect?.value || resolvedState.backend).id;
-    await resolveAvailableBackends(preferredBackend);
+    const selected = getBackendDef(resolvedDom.backendSelect?.value || resolvedState.backend).id;
+    const preset = resolvedRunner.currentPreset();
+    const preferred = preset?.preferredBackend;
+    await resolveAvailableBackends(preset && !supportsRunnerBackend(preset, selected) && typeof preferred === 'string'
+      ? preferred : selected);
+    const options = (resolvedDom.backendSelect as HTMLSelectElement | undefined)?.options;
+    if (preset && options) {
+      for (const option of Array.from(options)) {
+        option.disabled = !supportsRunnerBackend(preset, option.value);
+      }
+    }
 
     const { collapsed, terminalOpen, savedTheme } = readSavedShellState();
     resolvedShell.setSidebarCollapsed(collapsed || !!globalThis.matchMedia?.(COMPACT_WORKSPACE).matches);

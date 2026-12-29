@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createSimStatusController } from '../../../../app/components/sim/controllers/status_controller';
 
 type StatusTestSim = {
+  pendingAdvance?: Promise<unknown>;
   signal_count: () => number;
   reg_count: () => number;
   clock_mode: () => string;
@@ -22,6 +23,7 @@ function createHarness() {
   const dom = {
     clockSignal: { value: '__none__' },
     simStatus: { textContent: '' },
+    executionState: { textContent: '', dataset: { state: '' } },
     traceStatus: { textContent: '' },
     backendStatus: { textContent: '' },
     runnerStatus: { textContent: '' },
@@ -135,4 +137,12 @@ test('refreshStatus with simulator writes running metrics and queues sync', () =
   assert.match(dom.apple2KeyStatus.textContent, /Keyboard queue: 2/);
   assert.equal(ioCalls.length, 1);
   assert.equal(scheduleCalls.includes('refreshStatus'), true);
+
+  // A final batch can still change the cycle count after a pause request.
+  runtime.sim.pendingAdvance = Promise.resolve();
+  controller.refreshStatus();
+  assert.equal(dom.executionState.dataset.state, 'Pausing');
+  runtime.sim.pendingAdvance = undefined;
+  controller.refreshStatus();
+  assert.equal(dom.executionState.dataset.state, 'Paused');
 });

@@ -1,3 +1,4 @@
+import { chooseBootMedia } from '../../ao486/media_dialog';
 import { bindPlan, readExecutionPlan } from '../runtime/execution_plan';
 import { WorkerSimulator } from '../runtime/worker_simulator';
 import {
@@ -211,6 +212,12 @@ export function createSimInitializerController({
       if (binding && typeof document !== 'undefined' && typeof Worker === 'undefined') {
         throw new Error('Web Workers are required to run this simulator.');
       }
+      const pcMedia = preset.id === 'ao486' ? await chooseBootMedia(fetchImpl) : undefined;
+      if (!isCurrent()) return false;
+      if (pcMedia === null) {
+        refreshStatus();
+        return false;
+      }
       const plan = await readExecutionPlan(simMeta.ir ?? {}, binding, fetchImpl);
       if (!isCurrent()) return false;
       const selectedInstance = await ensureBackendInstance(backend);
@@ -254,7 +261,7 @@ export function createSimInitializerController({
             { instance, ir: simJson, backend },
             {
               preset, names: simMeta.names, clocks: simMeta.clockCandidates ?? simMeta.clocks,
-              baseURL: document.baseURI, transferChunkBytes: parsedChunkBytes, traceEnabled
+              baseURL: document.baseURI, pcMedia, transferChunkBytes: parsedChunkBytes, traceEnabled
             },
             error => handleWorkerFailure(candidate, error)
           );

@@ -58,6 +58,7 @@ const RUNNER_KIND_MOS6502 = 2;
 const RUNNER_KIND_GAMEBOY = 3;
 const RUNNER_KIND_CPU8BIT = 4;
 const RUNNER_KIND_RISCV = 5;
+const RUNNER_KIND_AO486 = 7;
 
 const RUNNER_MEM_OP_LOAD = 0;
 const RUNNER_MEM_OP_READ = 1;
@@ -457,7 +458,12 @@ export class WasmIrSimulator {
     if (!csv) {
       return [];
     }
-    return csv.split(',').filter(Boolean);
+    const ports = csv.split(',').filter(Boolean);
+    // Two auxiliary AO486 trace buses are 64 bits wide. The web snapshot
+    // and sampled pin ABI carry 32 bits per signal.
+    return this.runner_kind() === 'ao486'
+      ? ports.filter((name: string) => name !== 'trace_cs_cache' && name !== 'trace_fetch_bytes')
+      : ports;
   }
 
   get_signal_idx(name: Unsafe) {
@@ -903,6 +909,7 @@ export class WasmIrSimulator {
     if (raw === RUNNER_KIND_CPU8BIT) {
       return 'cpu8bit';
     }
+    if (raw === RUNNER_KIND_AO486) return 'ao486';
     if (raw === RUNNER_KIND_RISCV) {
       return 'riscv';
     }
@@ -1239,7 +1246,7 @@ export class WasmIrSimulator {
 
   memory_mode() {
     const kind = this.runner_kind();
-    if (kind === 'apple2' || kind === 'mos6502' || kind === 'cpu8bit' || kind === 'riscv') {
+    if (kind === 'apple2' || kind === 'mos6502' || kind === 'cpu8bit' || kind === 'riscv' || kind === 'ao486') {
       return kind;
     }
     return null;

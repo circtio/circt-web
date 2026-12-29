@@ -9,6 +9,7 @@
   "type": "module",
   "scripts": {
     "build": "bun run build.ts",
+    "build:dos": "CIRCT_AO486_MEDIA=1 NODE_ENV=production bun run build.ts",
     "build:prod": "NODE_ENV=production bun run build.ts",
     "build:widgets": "NODE_ENV=production bun run tools/build_widgets.ts",
     "verify:bundle": "bun run tools/verify_bundle.ts",

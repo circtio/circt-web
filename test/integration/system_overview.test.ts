@@ -157,7 +157,7 @@ test('hardware demos boot the selected board without external game media and acc
         await page.waitForFunction(() => document.querySelector('.map-node[data-block="floppy"] span')
           ?.textContent?.startsWith('LBA '));
         await page.click('#pauseBtn');
-        assert.match(await page.innerText('.drive-stats'), /^[1-9]\d* read · 0 written$/);
+        assert.match(await page.innerText('.drive-stats'), /^[1-9]\d* sectors? read · Read-only$/);
         assert.match(await page.innerText('.activity-plot[data-block="cpu"] .metric-label b'), /^\$[\dA-F]{8}$/);
         assert.match(await page.innerText('.region-strip .metric-label b'), /^\$B8000 – \$B8F9F$/);
         await page.setViewportSize({ width: 320, height: 820 });

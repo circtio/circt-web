@@ -1,3 +1,4 @@
+import { Ao486Pc, pcCounters } from '../../ao486/pc';
 import { readMemoryWindow, writeMappedKey } from '../services/machine_io';
 import { Apple2Keyboard, hasApple2Keyboard } from '../services/apple2_keyboard';
 import { initializeTraceCapture } from '../services/trace_control';
@@ -10,6 +11,7 @@ import type {
 } from '../runtime/machine_protocol';
 
 export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
+  let pc: Ao486Pc | undefined;
   let keyboard: Apple2Keyboard | undefined;
   let syncInstruction: (() => void) | undefined;
   const io = {
@@ -33,17 +35,26 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
   async function boot(): Promise<MachineMetadata> {
     const log: string[] = [];
     const watches: string[] = [];
-    // The source map contains lookup functions used only by the inspector.
-    // It is loaded separately in the page. All guest assets stay here.
-    await initializeApple2Mode({
-      runtime: { sim },
-      state: { apple2: io, backend: sim.backend.id },
-      preset: { ...init.preset, defaultSrcmap: null },
-      transferChunkBytes: init.transferChunkBytes,
-      addWatchSignal: (name: string) => watches.push(name),
-      fetchImpl: (path: string, options?: RequestInit) => fetch(new URL(path, init.baseURL), options),
-      log: (message: string) => log.push(message)
-    });
+    if (init.preset.id === 'ao486') {
+      if (!init.pcMedia || sim.runner_kind() !== 'ao486') throw new Error('AO486 requires its CPU and boot media');
+      pc = new Ao486Pc(sim, init.pcMedia);
+      io.enabled = true;
+      watches.push(...io.ioConfig.watchSignals);
+      log.push('AO486 ready. Drive A is a read-only 1.44 MB floppy.');
+      runLimit = 512;
+    } else {
+      // The source map contains lookup functions used only by the inspector.
+      // It is loaded separately in the page. All guest assets stay here.
+      await initializeApple2Mode({
+        runtime: { sim },
+        state: { apple2: io, backend: sim.backend.id },
+        preset: { ...init.preset, defaultSrcmap: null },
+        transferChunkBytes: init.transferChunkBytes,
+        addWatchSignal: (name: string) => watches.push(name),
+        fetchImpl: (path: string, options?: RequestInit) => fetch(new URL(path, init.baseURL), options),
+        log: (message: string) => log.push(message)
+      });
+    }
     if (io.enabled && hasApple2Keyboard(sim, io.ioConfig.keyboard.mode)) {
       keyboard = new Apple2Keyboard(sim);
     }
@@ -60,7 +71,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
     return {
       backend: sim.backend.id, features: sim.features, runner: sim.runner_kind(),
       runnerMode: sim.runner_mode(), memoryMode: sim.memory_mode(),
-      inputNames: inputs, outputNames: outputs, names,
+      inputNames: inputs, outputNames: outputs, names: pc ? names.concat(pcCounters) : names,
       registers: sim.reg_count(), signalCount: sim.signal_count(),
       clocks: init.clocks.map(name => [name, sim.clock_mode(name)]),
       io, watches, log
@@ -88,7 +99,13 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
 
   function snapshot(): Snapshot {
     const enabled = sim.trace_enabled();
-    const signals = sim.peekSignals(names, indices);
+    let signals = sim.peekSignals(names, indices);
+    if (pc) {
+      const extended = new Uint32Array(signals.length + pcCounters.length);
+      extended.set(signals);
+      extended.set(pc.counters(), signals.length);
+      signals = extended;
+    }
     const frame: Snapshot = {
       signals,
       trace: {
@@ -112,8 +129,17 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
     const stops = breakpoints.map(bp => ({ ...bp, index: sim.get_signal_idx(bp.name) }));
     while (out.cycles_run < count) {
       const ticks = stops.length || syncInstruction ? 1 : count - out.cycles_run;
-      const runner = io.enabled && !keyboard && sim.runner_run_cycles(ticks, key ?? 0, key != null && !out.key_cleared);
-      if (keyboard) {
+      const runner = io.enabled && !keyboard && !pc && sim.runner_run_cycles(ticks, key ?? 0, key != null && !out.key_cleared);
+      if (pc) {
+        if (key != null && !out.key_cleared) {
+          pc.enqueue(key);
+          out.key_cleared = true;
+        }
+        pc.run(ticks);
+        out.cycles_run += ticks;
+        // The overview detects changes in the sampled VGA page.
+        sim.captureTraceIfEnabled();
+      } else if (keyboard) {
         keyboard.run(ticks, key, out);
         sim.captureTraceIfEnabled();
       } else if (runner && runner.cycles_run) {
@@ -151,6 +177,10 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
     switch (command.type) {
       case 'boot': return { metadata: await boot(), snapshot: snapshot() };
       case 'input': {
+        if (pc) {
+          for (const key of command.bytes) pc.enqueue(key);
+          return { snapshot: snapshot() };
+        }
         const keyboard = io.ioConfig.keyboard;
         if (keyboard.mode === 'uart') {
           sim.runner_riscv_uart_receive_bytes(command.bytes);
@@ -164,17 +194,21 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
       case 'screen':
       case 'read': {
         const { offset, length, mapped, addressSpace } = command;
-        const read = (start: number, count: number) => sim.memory_read(start, count, { mapped });
+        if (pc && command.type === 'screen') return { bytes: pc.screen() };
+        const read = (start: number, count: number) => pc
+          ? pc.ram.slice(start, start + count) : sim.memory_read(start, count, { mapped });
         return { bytes: addressSpace
           ? readMemoryWindow(read, offset, length, addressSpace) : read(offset, length) };
       }
       case 'write': {
-        const ok = sim.memory_write_byte(command.address, command.value, { mapped: command.mapped });
+        const ok = pc ? pc.write(command.address, Uint8Array.of(command.value))
+          : sim.memory_write_byte(command.address, command.value, { mapped: command.mapped });
         syncInstruction?.();
         return { ok, snapshot: snapshot() };
       }
       case 'load': {
-        const ok = command.rom ? sim.runner_load_rom(command.bytes, command.offset)
+        const ok = pc ? !command.rom && pc.write(command.offset, command.bytes)
+          : command.rom ? sim.runner_load_rom(command.bytes, command.offset)
           : sim.memory_load(command.bytes, command.offset, { isRom: false });
         syncInstruction?.();
         return { ok, snapshot: snapshot() };
@@ -194,6 +228,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
         const enabled = sim.trace_enabled();
         if (command.releaseCycles == null) sim.reset();
         else resetBoard(sim, command.releaseCycles);
+        if (pc) pc = new Ao486Pc(sim, pc.media);
         if (keyboard) keyboard = new Apple2Keyboard(sim);
         syncInstruction?.();
         initializeTraceCapture(sim, enabled);

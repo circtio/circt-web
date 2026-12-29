@@ -53,14 +53,15 @@ export function createApple2UiStateService({
     const supportsColor = supportsHires;
     const supportsSound = ioConfig.sound ? ioConfig.sound.enabled !== false : true;
     const hires = supportsHires && !!state.apple2.displayHires;
+    const canvas = active && (hires || displayMode === 'vga_text');
     setDomProperty(dom.toggleHires, 'checked', hires);
     setDomProperty(dom.toggleHires, 'disabled', !active || !supportsHires);
     setDomProperty(dom.toggleColor, 'checked', !!state.apple2.displayColor && supportsColor);
     setDomProperty(dom.toggleColor, 'disabled', !active || !supportsColor || !state.apple2.displayHires);
     setDomProperty(dom.toggleSound, 'checked', !!state.apple2.soundEnabled);
     setDomProperty(dom.toggleSound, 'disabled', !active || !supportsSound);
-    setDomProperty(dom.apple2TextScreen, 'hidden', active && (displayMode === 'gameboy' || hires));
-    setDomProperty(dom.apple2HiresCanvas, 'hidden', !(active && hires));
+    setDomProperty(dom.apple2TextScreen, 'hidden', canvas || (active && displayMode === 'gameboy'));
+    setDomProperty(dom.apple2HiresCanvas, 'hidden', !canvas);
     const gameBoy = ioConfig.api === 'gameboy';
     if (gameBoy) {
       if (!disabledForGameBoy) {

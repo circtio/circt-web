@@ -166,7 +166,7 @@ function normalizeDisplay(display: Unsafe = {}, fallback: Unsafe) {
     enabled: asBoolean(display.enabled, fallback.enabled),
     mode: asString(display.mode, fallback.mode),
     text: {
-      start: asUint(textRaw.start, fallback.text.start, U16_MAX),
+      start: asUint(textRaw.start, fallback.text.start, U32_MAX),
       width: Math.max(1, asUint(textRaw.width, fallback.text.width, 0x4000)),
       height: Math.max(1, asUint(textRaw.height, fallback.text.height, 0x4000)),
       rowStride: Math.max(1, asUint(textRaw.rowStride, fallback.text.rowStride, 0x4000)),

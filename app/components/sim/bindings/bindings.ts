@@ -25,6 +25,7 @@ export function bindSimBindings({
   });
 
   function finishReset(traceEnabled: boolean) {
+    sim.resetThroughputSampling?.();
     // Restoring a different Game Boy checkpoint can also move time forward.
     runtime.overview?.resetActivity();
     sim.initializeTrace({ enabled: traceEnabled });
@@ -51,7 +52,6 @@ export function bindSimBindings({
       if (!run) store.setRunningState(false);
       store.setCycleState(board.startDots);
       store.setUiCyclesPendingState(0);
-      sim.resetThroughputSampling?.();
       finishReset(traceEnabled);
       if (run && !state.running) dom.runBtn.click();
     } catch (error) {

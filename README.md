@@ -8,7 +8,7 @@ checks for packaged assets and production bundle. It consumes the
 
 Choose a runner and select **Load**, or open **Demos** to start an example.
 The **System** view puts the running display next to a map of the hardware.
-Click the display to type. On a serial console, you can also compose a
+Click the display to type. On a serial console or in DOS, you can compose a
 command and choose **Send line**. On the Game Boy, use the on-screen
 buttons or keyboard shortcuts. For generic IR, the display lists up to
 32 inputs and 32 outputs. The map prefers wider data ports and an
@@ -52,6 +52,7 @@ local build. Choosing a demo starts a new run in the same tab.
 | `?runner=cpu&demo=mandelbrot&speed=max` | Watch the CPU8 compute a fractal one character at a time. |
 | `?runner=mos6502&demo=cycles` | Follow the 6502 as it writes successive letters. |
 | `?runner=gameboy&demo=lcd` | Hold Right to invert the scrolling skyline's palette. |
+| `?runner=ao486&demo=dos` | Watch the floppy boot MS-DOS 6.22. At `A:\>`, type `VER` and press Enter. |
 | `?runner=riscv&demo=xv6` | Wait for the xv6 shell and type `ls`. |
 | `?runner=riscv_linux&demo=linux` | Follow Linux boot messages on the serial console. Booting can take many minutes. |
 
@@ -68,6 +69,46 @@ Two board-specific details can affect what you see.
 - On Apple II, Verilator can hide the keyboard acknowledgment while video
   uses the bus. The simulator then waits a scanline before the next key.
   If a custom program polls the keyboard slowly, type one key at a time.
+
+### AO486 floppy boot
+
+Open **Demos → Booting MS-DOS**. The demo starts at **Max** and can take
+a few minutes to reach the prompt. It uses the CIRCT-imported AO486 CPU
+compiled with Verilator, the workspace runner’s BIOS startup patches,
+16 MiB of RAM, a read-only 1.44 MB floppy, an 80 × 25 VGA text screen and a
+US keyboard. The map counts real sector transfers. The boot indicator uses
+FAT12 file reads and the prompt printed after the workspace boot script.
+The CPU readout shows the instruction offset within the current code segment.
+
+Normal builds omit the two BIOS ROMs and MS-DOS disk.
+Select your own `rom/boot0.rom`, `rom/boot1.rom` and `bin/msdos622_boot.img`
+from `examples/ao486/software` in the CIRCT workspace. The browser checks
+the ROM revisions and disk size before booting. The files stay in this tab.
+**Reset** reboots the same media. Type on the display or use **Send line**.
+
+For a private build that loads these files automatically, run the following
+from the web checkout. Keep the resulting `dist/` private. An ordinary
+`bun run build:prod` removes the three files on the next build.
+
+```sh
+export CIRCT_WORKSPACE_ROOT=/path/to/circt-workspace
+bun run build:dos
+CIRCT_TEST_DOS_BOOT=1 RHDL_TEST_DIST_ONLY=1 RHDL_REQUIRE_CHROMIUM=1 bun test test/integration/ao486_dos.test.ts
+```
+
+The browser check also works on a normal build by selecting local files.
+The short tests execute an independent x86 program without any firmware.
+
+To regenerate the CPU, use a workspace with the AO486 reference submodule
+and the workspace CIRCT tools available. The checked-in model used
+[circt-workspace 9bbe2aa](https://github.com/circtio/circt-workspace/tree/9bbe2aacc92e925482ec53da6db30893fcf1cba5),
+[AO486 7429fac](https://github.com/MiSTer-devel/ao486_MiSTer/tree/7429fac61c51356d88a1caed49d079f7ce439479),
+Verilator 5.032 and Emscripten 3.1.69. See the [hardware license](assets/ao486/LICENSE).
+
+```sh
+ruby tools/ao486/build.rb "$CIRCT_WORKSPACE_ROOT"
+ruby tools/ao486/generate_bootstrap.rb "$CIRCT_WORKSPACE_ROOT" > app/components/ao486/boot_patches.ts
+```
 
 ### Other views
 
@@ -138,7 +179,8 @@ production bundle. See the [test levels](https://github.com/circtio/circt-docs/b
 for the required browser install and asset generation.
 
 After a production build, run `bun run bench:overview` to compare activity
-off and on in Chromium for all six boards with tracing off. It reports
+off and on in Chromium for the six generated presets with tracing off.
+Add `dos` to an explicit list of demo IDs after a private DOS build. It reports
 median throughput, main-thread time and paired differences, and checks
 the bounds on history and DOM size. For a quick two-board check, use
 `bun run bench:overview 500 300 1 glider lcd` (sample milliseconds,

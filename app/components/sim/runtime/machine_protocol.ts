@@ -1,3 +1,4 @@
+import type { BootMedia } from '../../ao486/pc';
 import type { resolveRunnerIoConfig } from '../../runner/lib/io_config';
 import type { WasmIrSimulator } from './wasm_ir_simulator';
 
@@ -6,6 +7,7 @@ export type IoConfig = ReturnType<typeof resolveRunnerIoConfig>;
 export interface MachineInit {
   preset: Record<string, unknown>;
   baseURL: string;
+  pcMedia?: BootMedia;
   names: string[];
   clocks: string[];
   transferChunkBytes?: number;

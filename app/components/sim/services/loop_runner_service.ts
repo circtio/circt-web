@@ -197,9 +197,10 @@ export function createSimLoopRunnerService({
     if (keyboardCfg.enabled === false) {
       return;
     }
+    const textInput = keyboardCfg.mode === 'uart' || keyboardCfg.mode === 'bios';
     const normalized = keyboardCfg.mode === 'memory_mapped'
       ? normalizeMappedKeyCode(value, keyboardCfg)
-      : (keyboardCfg.mode === 'uart'
+      : (textInput
           ? normalizeUartKeyCode(value)
           : normalizeApple2KeyCode(value));
     if (normalized == null) {
@@ -210,7 +211,7 @@ export function createSimLoopRunnerService({
       return;
     }
 
-    if (runtime.sim?.queueInput && (keyboardCfg.mode === 'uart' || keyboardCfg.mode === 'memory_mapped')) {
+    if (runtime.sim?.queueInput && (textInput || keyboardCfg.mode === 'memory_mapped')) {
       runtime.sim.queueInput(normalized);
       runtime.overview?.sentInput();
       refreshStatus();

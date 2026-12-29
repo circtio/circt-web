@@ -35,6 +35,8 @@ interface MapProps {
   focus?: Block;
   demo?: Demo;
   sampling: boolean;
+  bootFile?: string;
+  promptReached?: boolean;
   select: (block: Block) => void;
   toggle: () => void;
   explore: () => void;
@@ -68,7 +70,7 @@ function mapHint(runner: Runner, block: Block, snapshot?: ActivitySnapshot) {
   return value;
 }
 
-export function systemMap({ runner, snapshot, focus, demo, sampling, select, toggle, explore }: MapProps) {
+export function systemMap({ runner, snapshot, focus, demo, sampling, bootFile, promptReached, select, toggle, explore }: MapProps) {
   const blocks = blocksFor(runner);
   const generic = runner === 'generic';
   const serial = isSerial(runner);
@@ -87,6 +89,11 @@ export function systemMap({ runner, snapshot, focus, demo, sampling, select, tog
     </button>`;
   }
   const guide = demo && focus === demo.block ? demo : undefined;
+  const dos = runner === 'ao486' && focus === 'floppy';
+  const title = dos && promptReached ? 'DOS prompt reached' : guide?.title || (focus && blocks[focus]) || boards[runner].name;
+  const note = dos && promptReached ? 'Type VER to check the DOS version or DIR to list the files on drive A.'
+    : dos && bootFile ? `DOS read ${bootFile} from drive A. Booting can take a few minutes at Max.`
+    : guide?.note || (focus ? describeBlock(runner, focus) : boards[runner].note);
   return html`
     <div class="board-heading">
       <h2>System map</h2>
@@ -110,11 +117,11 @@ export function systemMap({ runner, snapshot, focus, demo, sampling, select, tog
       ${node('input')}${node('memory')}${node('cpu')}${node('display')}${node(auxiliary)}
     </div>
     <div class="map-info">
-      <div><strong>${guide?.title || (focus && blocks[focus]) || boards[runner].name}</strong>
+      <div><strong>${title}</strong>
         ${focus === 'floppy' && snapshot?.floppy.value != null ? html`
-          <span class="drive-stats">${snapshot.floppy.sectorsRead} read · ${snapshot.floppy.sectorsWritten} written</span>
+          <span class="drive-stats">${snapshot.floppy.sectorsRead} ${snapshot.floppy.sectorsRead === 1 ? 'sector' : 'sectors'} read · Read-only</span>
         ` : nothing}
-        <p>${guide?.note || (focus ? describeBlock(runner, focus) : boards[runner].note)}</p>
+        <p>${note}</p>
       </div>
       <button id="exploreBlock" ?disabled=${!snapshot && sampling}
           @click=${explore} title="Explore this block in the schematic with the display in view">Explore ${icon('arrow')}</button>

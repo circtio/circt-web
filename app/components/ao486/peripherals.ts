@@ -63,6 +63,7 @@ export class PcPeripherals {
     this.floppy = new Floppy(ram, disk, () => { this.pending |= 1 << 6; });
   }
 
+  get bootFile() { return this.floppy.bootFile; }
   get readCount() { return this.floppy.readCount; }
   get lastSector() { return this.floppy.lastSector; }
   readonly writeCount = 0; // Both BIOS and FDC expose read-only floppy media.

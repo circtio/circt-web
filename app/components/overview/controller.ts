@@ -3,6 +3,7 @@ import { setReadoutText } from '../../core/lib/dom_updates';
 import type { AppState } from '../../types/state';
 import type { RuntimeContext } from '../../types/runtime';
 import type { ControllerRegistry } from '../../types/services';
+import { bootFiles, reachedPrompt } from '../ao486/boot_progress';
 import { requestsHalfAdder } from '../editor/lib/half_adder';
 import { focusSystemComponent, resolveSystemFocus } from '../explorer/lib/system_focus';
 import { getRunSpeed, setRunSpeed, type RunSpeed } from '../sim/services/speed';
@@ -26,6 +27,9 @@ export class SystemOverview {
   private readonly root = byId('ioTab');
   private readonly rate = byId('achievedSpeed');
   private readonly shell = byId('appShell');
+  private readonly boot = byId('dosBoot');
+  private bootFile = -1;
+  private promptReached = false;
   private readonly map = byId('systemMap');
   private readonly metrics = byId('systemActivity');
   private readonly ports = byId('portDisplay');
@@ -60,7 +64,7 @@ export class SystemOverview {
       el.disabled = false;
       el.addEventListener('click', action, { signal });
     };
-    const speed = this.params.get('speed');
+    const speed = this.params.get('speed') ?? (this.demo && 'speed' in this.demo ? this.demo.speed : null);
     if (speed === 'slow' || speed === 'max') setRunSpeed(this.runtime, speed);
     this.speed.disabled = false;
     this.speed.value = getRunSpeed(this.runtime);
@@ -140,13 +144,20 @@ export class SystemOverview {
     this.pins = this.runtime.sim as Pins;
     this.root.dataset.runner = this.runner;
     byId('screenName').textContent = boards[this.runner].screen;
+    byId('apple2HiresCanvas').setAttribute('aria-label', this.runner === 'ao486' ? 'VGA text display' : 'Graphics display');
+    this.boot.hidden = this.runner !== 'ao486';
+    this.bootFile = -1;
+    this.promptReached = false;
     const serial = isSerial(this.runner);
+    const lineInput = serial || this.runner === 'ao486';
     const input = byId<HTMLInputElement>('apple2KeyInput');
     input.value = '';
-    input.maxLength = serial ? 128 : 1;
-    input.placeholder = serial ? 'Serial input' : 'Key';
-    input.setAttribute('aria-label', serial ? 'Send a line to the serial console' : 'Keyboard input');
-    byId('apple2SendKeyBtn').textContent = serial ? 'Send line' : 'Send';
+    input.setCustomValidity('');
+    if (this.runner === 'ao486') input.removeAttribute('maxlength');
+    else input.maxLength = serial ? 128 : 1;
+    input.placeholder = serial ? 'Serial input' : lineInput ? 'DOS command' : 'Key';
+    input.setAttribute('aria-label', serial ? 'Send a line to the serial console' : lineInput ? 'DOS command' : 'Keyboard input');
+    byId('apple2SendKeyBtn').textContent = lineInput ? 'Send line' : 'Send';
     this.ports.hidden = this.runner !== 'generic';
     this.portNames = [];
     if (!this.ports.hidden) {
@@ -162,10 +173,12 @@ export class SystemOverview {
   }
 
   resetActivity() {
+    if (this.runner === 'ao486' && !this.state.cycle) this.updateBoot(true);
     this.activityTime = new ActivityTime();
     this.snapshot = undefined;
     this.sampler = this.pins && this.enabled ? new ActivitySampler(this.runner, this.pins, this.runtime.irMeta) : undefined;
     const sources: Block[] = this.runner === 'generic' ? ['input', 'cpu', 'display']
+      : this.runner === 'ao486' ? ['cpu', 'memory', 'floppy']
       : this.runner === 'gameboy' ? ['cpu', 'memory', 'display'] : ['cpu', 'memory', 'bus'];
     this.histories = sources.map(id => new History(id));
     this.memory = new MemoryActivity(this.runner);
@@ -197,7 +210,22 @@ export class SystemOverview {
 
   sentInput() { this.sample(this.state.cycle, { inputSent: true }); }
 
+  private updateBoot(reset: boolean) {
+    const file = reset ? 0 : this.pins?.peek('floppy_boot_file') ?? 0;
+    const prompt = !reset && (this.promptReached || reachedPrompt(byId('apple2TextScreen').textContent || ''));
+    if (this.bootFile === file && this.promptReached === prompt) return;
+    this.bootFile = file;
+    this.promptReached = prompt;
+    const stage = prompt ? 3 : file >= 4 ? 2 : file > 0 ? 1 : 0;
+    const steps = ['BIOS', 'DOS', 'Shell', 'Prompt'];
+    render(html`${steps.map((label, i) => html`
+      <span class=${i < stage || prompt ? 'done' : i === stage ? 'current' : ''}
+            aria-current=${i === stage ? 'step' : 'false'}>${label}</span>`)}`, this.boot);
+    this.schedulePaint(performance.now());
+  }
+
   screenBytes(start: number, bytes: Uint8Array) {
+    if (this.runner === 'ao486' && this.pins === this.runtime.sim) this.updateBoot(!this.state.cycle);
     if (!this.enabled || !this.visible || !this.pins || this.pins !== this.runtime.sim) return;
     const changed = this.memory.screenBytes(start, bytes);
     if (changed && this.snapshot) this.snapshot.display.level = 1;
@@ -263,6 +291,7 @@ export class SystemOverview {
     render(systemMap({
       runner: this.runner, snapshot: this.snapshot, focus: this.focus,
       demo: this.runtime.gameboy?.isDefault === false ? undefined : this.demo, sampling: this.enabled,
+      bootFile: bootFiles[this.bootFile], promptReached: this.promptReached,
       select: this.select, toggle: this.toggle, explore: this.explore
     }), this.map);
     this.metrics.hidden = !this.enabled || !this.snapshot;

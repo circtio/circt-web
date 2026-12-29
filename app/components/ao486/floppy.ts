@@ -1,4 +1,5 @@
 import { isRom } from './bootstrap';
+import { bootSectors } from './boot_progress';
 
 // The DOS host BIOS and the hardware floppy controller read the same
 // write-protected 1.44 MiB image. BIOS sector numbers start at one.
@@ -14,6 +15,8 @@ function lba(cylinder: number, head: number, sector: number) {
 export class Floppy {
   readCount = 0;
   lastSector = -1;
+  bootFile = 0;
+  private readonly bootSectors: Uint8Array;
   private dor = 0;
   private cylinder = 0;
   private status = 0x80;
@@ -25,7 +28,9 @@ export class Floppy {
   private dmaCount = 0;
   private dmaPage = 0;
 
-  constructor(private ram: Uint8Array, private disk: Uint8Array, private irq: () => void) {}
+  constructor(private ram: Uint8Array, private disk: Uint8Array, private irq: () => void) {
+    this.bootSectors = bootSectors(disk);
+  }
 
   private transfer(drive: number, first: number, address: number, length: number) {
     // The native runner zero-fills sparse or absent sectors. Clip the
@@ -41,6 +46,9 @@ export class Floppy {
       const sectors = Math.ceil(bytes / SECTOR);
       this.readCount += sectors;
       this.lastSector = first + sectors - 1;
+      for (let i = first; i <= this.lastSector; i++) {
+        this.bootFile = Math.max(this.bootFile, this.bootSectors[i]);
+      }
     }
   }
 

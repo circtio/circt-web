@@ -9,11 +9,16 @@
 import { existsSync, mkdirSync, cpSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadMedia, mediaPath, writeMedia } from "./tools/ao486/media";
+import { workspaceRoot } from "./tools/paths";
 import { mediaFallbacks } from "./tools/bundled_simulators";
 
 const isProduction = process.env.NODE_ENV === "production";
 const webRoot = import.meta.dir;
 const distDir = resolve(webRoot, "dist");
+const dosMedia = process.env.CIRCT_AO486_MEDIA === "1"
+  ? loadMedia(resolve(workspaceRoot, "examples/ao486/software"), true)
+  : undefined;
 
 // ---------------------------------------------------------------------------
 // Plugin: rewrite CDN ESM URLs to bare npm specifiers so Bun resolves them
@@ -76,6 +81,7 @@ const result = await Bun.build({
   external: [],
   define: {
     "process.env.NODE_ENV": JSON.stringify(isProduction ? "production" : "development"),
+    "__CIRCT_DOS_MEDIA__": JSON.stringify(!!dosMedia),
     "__CIRCT_MEDIA_FALLBACKS__": JSON.stringify(mediaFallbacks(webRoot)),
   },
 });
@@ -118,9 +124,14 @@ if (existsSync(resolve(webRoot, "coi-serviceworker.js"))) {
 }
 
 // WASM and fixture assets
-  if (existsSync(resolve(webRoot, "assets"))) {
-  cpSync(resolve(webRoot, "assets"), resolve(distDir, "assets"), { recursive: true });
+if (existsSync(resolve(webRoot, "assets"))) {
+  const privateDir = resolve(webRoot, mediaPath);
+  cpSync(resolve(webRoot, "assets"), resolve(distDir, "assets"), {
+    recursive: true, filter: path => path !== privateDir,
+  });
 }
+writeMedia(distDir, dosMedia);
+if (dosMedia) console.warn("[build] Private build includes AO486 BIOS and DOS boot media. Keep dist/ private.");
 
 // mirb worker bundle (compiled from TypeScript source into static asset path)
 mkdirSync(resolve(distDir, "assets", "pkg"), { recursive: true });

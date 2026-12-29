@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
+import { ao486Preset } from "../app/components/ao486/preset";
+import { firmware } from "../app/components/ao486/media";
+import { loadMedia, mediaPath } from "./ao486/media";
 import { selectCheckpoint } from "../app/components/gameboy/lib/checkpoints";
-import { validatePlan, type SimulatorBinding } from "../app/components/sim/runtime/execution_plan";
+import { validatePlan, verifyDigest, type SimulatorBinding } from "../app/components/sim/runtime/execution_plan";
 import { GENERATED_RUNNER_PRESETS } from "../app/components/runner/config/generated_presets";
 
 function nonEmptyFile(path: string): boolean {
@@ -105,6 +108,26 @@ export function hasBundledPlan(
       const name = basename(binding.path);
       return binding.model_id === id && binding.path === `./assets/pkg/${name}` && outputs[name] === binding.sha256;
     });
+  } catch {
+    return false;
+  }
+}
+
+// The AO486 is a fixed Verilator CPU with a checked pin directory. Its
+// optional private boot media is deliberately outside the generic IR stamp.
+export function hasBundledAo486(web: string, dist: string): boolean {
+  try {
+    const { simIrPath, explorerIrPath, simulators: { verilator } } = ao486Preset;
+    verifyDigest(readFileSync(resolve(dist, verilator.path)), verilator.sha256, "AO486");
+    const pins = JSON.parse(readFileSync(resolve(dist, simIrPath), "utf8"));
+    verifyDigest(new TextEncoder().encode(JSON.stringify(pins)), verilator.pins, "AO486 pins");
+    for (const file of [explorerIrPath, "assets/ao486/LICENSE"]) {
+      const source = resolve(web, file);
+      if (!nonEmptyFile(source) || !readFileSync(source).equals(readFileSync(resolve(dist, file)))) return false;
+    }
+    const media = resolve(dist, mediaPath);
+    if (firmware.some(file => existsSync(resolve(media, file.name)))) loadMedia(media);
+    return true;
   } catch {
     return false;
   }
