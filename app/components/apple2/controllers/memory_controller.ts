@@ -76,12 +76,19 @@ export function createApple2MemoryController({
     return runtime.sim.runner_kind();
   }
 
+  function supportsPcAddress(runnerKind: string | null) {
+    // AO486's EIP probes are offsets within CS. Its shared Avalon port
+    // carries data accesses as well as instruction fetches.
+    return runnerKind !== 'ao486';
+  }
+
   function getApple2ProgramCounter() {
     if (!runtime.sim || !isApple2UiEnabled()) {
       return null;
     }
 
     const runnerKind = currentRunnerKind();
+    if (!supportsPcAddress(runnerKind)) return null;
     const backendId = String(state?.backend || '').trim().toLowerCase();
     // HDL backends expose debug_pc as virtual address once Linux enables paging.
     // For memory panel follow mode, prefer current fetch physical address.
@@ -152,13 +159,16 @@ export function createApple2MemoryController({
   async function refreshMemoryView() {
     const request = ++revision;
     const sim = runtime.sim;
+    const runnerKind = currentRunnerKind();
+    const followDisabled = !supportsPcAddress(runnerKind);
+    const followChecked = !followDisabled && !!state.memory.followPc;
     if (lastMachine !== sim) resetHighlightState();
     lastMachine = sim;
     if (!dom.memoryDump || !runtime.sim) {
       resetHighlightState();
       renderMemoryPanel(dom, {
-        followDisabled: !isApple2UiEnabled(),
-        followChecked: !!state.memory.followPc,
+        followDisabled: followDisabled || !isApple2UiEnabled(),
+        followChecked,
         showSourceDisabled: !hasSourceMap(),
         showSourceChecked: !!state.memory.showSource,
         dumpText: '',
@@ -172,7 +182,7 @@ export function createApple2MemoryController({
       resetHighlightState();
       renderMemoryPanel(dom, {
         followDisabled: true,
-        followChecked: !!state.memory.followPc,
+        followChecked,
         showSourceDisabled: true,
         showSourceChecked: !!state.memory.showSource,
         dumpText: 'Load a runner with memory + I/O support to browse memory.',
@@ -202,8 +212,9 @@ export function createApple2MemoryController({
     let start = Math.max(0, parseHexOrDec(dom.memoryStart?.value, 0)) % addrSpace;
     const length = Math.max(1, Math.min(maxLength, parseHexOrDec(dom.memoryLength?.value, maxLength)));
     const pc = getApple2ProgramCounter();
+    const follow = followChecked && pc != null;
 
-    if (state.memory.followPc && pc != null) {
+    if (follow) {
       const maxStart = Math.max(0, addrSpace - length);
       const centered = Math.max(0, (pc >>> 0) - Math.floor(length / 2));
       const bounded = Math.min(maxStart, centered);
@@ -228,8 +239,8 @@ export function createApple2MemoryController({
     if (!data || data.length === 0) {
       resetHighlightState();
       renderMemoryPanel(dom, {
-        followDisabled: false,
-        followChecked: !!state.memory.followPc,
+        followDisabled,
+        followChecked,
         showSourceDisabled: !hasSourceMap(),
         showSourceChecked: !!state.memory.showSource,
         dumpText: 'No memory data',
@@ -293,11 +304,9 @@ export function createApple2MemoryController({
     }
 
     const disasmLineCount = Math.max(1, Math.ceil(length / BYTES_PER_MEMORY_ROW));
-    const runnerKind = currentRunnerKind();
     // A row of hex spans 16 bytes, but a row of decoded code spans one
     // instruction. Place the decoder near the sampled PC in the same
     // snapshot so the current instruction is inside the decoded range.
-    const follow = state.memory.followPc && pc != null;
     const contextBytes = Math.floor(disasmLineCount / 2) * (runnerKind === 'riscv' ? 2 : 1);
     const disasmStart = follow ? Math.max(start, pc - contextBytes) : start;
     const disasmOpts: Unsafe = { highlightPc: pc, addressSpace: addrSpace };
@@ -333,15 +342,15 @@ export function createApple2MemoryController({
       disasmText = `Disassembly unavailable for ${runnerKind} runner.`;
     }
     renderMemoryPanel(dom, {
-      followDisabled: false,
-      followChecked: !!state.memory.followPc,
+      followDisabled,
+      followChecked,
       showSourceDisabled: !hasSourceMap(),
       showSourceChecked: !!state.memory.showSource,
       dumpText: lines.join('\n'),
       dumpRows,
       disasmText,
       disasmLines,
-      followPc: !!state.memory.followPc,
+      followPc: followChecked,
       pcAddress: pc,
       windowStart: start,
       addressSpace: addrSpace,
