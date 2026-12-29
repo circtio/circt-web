@@ -11,6 +11,7 @@ import type {
 
 export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
   let keyboard: Apple2Keyboard | undefined;
+  let syncInstruction: (() => void) | undefined;
   const io = {
     enabled: false,
     ioConfig: resolveRunnerIoConfig(init.preset),
@@ -45,6 +46,15 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
     });
     if (io.enabled && hasApple2Keyboard(sim, io.ioConfig.keyboard.mode)) {
       keyboard = new Apple2Keyboard(sim);
+    }
+    if (init.preset.id === 'riscv_linux' && Array.isArray(init.preset.defaultAssets)) {
+      const offsets = init.preset.defaultAssets.map(asset => Number(asset.offset)).filter(Number.isSafeInteger);
+      syncInstruction = sim.riscvInstructionSync(offsets);
+      if (syncInstruction) {
+        log.push('Linux image exceeds the interpreter instruction store. Synchronizing fetches from RAM.');
+        runLimit = 8;
+        syncInstruction();
+      }
     }
     initializeTraceCapture(sim, !!init.traceEnabled);
     return {
@@ -101,7 +111,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
     const out: Execution = { cycles_run: 0, key_cleared: false, speaker_toggles: 0, text_dirty: false };
     const stops = breakpoints.map(bp => ({ ...bp, index: sim.get_signal_idx(bp.name) }));
     while (out.cycles_run < count) {
-      const ticks = stops.length ? 1 : count - out.cycles_run;
+      const ticks = stops.length || syncInstruction ? 1 : count - out.cycles_run;
       const runner = io.enabled && !keyboard && sim.runner_run_cycles(ticks, key ?? 0, key != null && !out.key_cleared);
       if (keyboard) {
         keyboard.run(ticks, key, out);
@@ -111,6 +121,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
         out.speaker_toggles += runner.speaker_toggles;
         out.key_cleared ||= !!runner.key_cleared;
         out.text_dirty ||= !!runner.text_dirty;
+        syncInstruction?.();
         sim.captureTraceIfEnabled();
       } else {
         if (clock) sim.run_clock_ticks(clock, ticks);
@@ -157,14 +168,15 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
         return { bytes: addressSpace
           ? readMemoryWindow(read, offset, length, addressSpace) : read(offset, length) };
       }
-      case 'write':
-        return {
-          ok: sim.memory_write_byte(command.address, command.value, { mapped: command.mapped }),
-          snapshot: snapshot()
-        };
+      case 'write': {
+        const ok = sim.memory_write_byte(command.address, command.value, { mapped: command.mapped });
+        syncInstruction?.();
+        return { ok, snapshot: snapshot() };
+      }
       case 'load': {
         const ok = command.rom ? sim.runner_load_rom(command.bytes, command.offset)
           : sim.memory_load(command.bytes, command.offset, { isRom: false });
+        syncInstruction?.();
         return { ok, snapshot: snapshot() };
       }
       case 'resetVector':
@@ -183,6 +195,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
         if (command.releaseCycles == null) sim.reset();
         else resetBoard(sim, command.releaseCycles);
         if (keyboard) keyboard = new Apple2Keyboard(sim);
+        syncInstruction?.();
         initializeTraceCapture(sim, enabled);
         return { snapshot: snapshot() };
       }
