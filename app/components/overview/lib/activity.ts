@@ -1,0 +1,239 @@
+/** A sample is a view of the latest accepted machine state, never an instruction trace. */
+export interface Reading {
+  /** Strength of recent changes, independent of whether a pin is high. */
+  level: number;
+  value: number | null;
+  label: string;
+  bits: number;
+}
+
+export interface ActivitySnapshot {
+  cpu: Reading;
+  memory: Reading;
+  bus: Reading;
+  input: Reading;
+  display: Reading;
+  sound: Reading;
+  address: number | null;
+  data: number | null;
+  addressBits: number;
+  dataBits: number;
+  operation: 'read' | 'write' | null;
+}
+
+export interface ActivityBatch {
+  speaker_toggles?: number;
+  key_cleared?: boolean;
+  text_dirty?: boolean;
+  /** Raw active-low Game Boy joypad pins that were clocked by the worker. */
+  joystick?: number;
+  /** A one-shot host event. It does not imply that hardware consumed the byte. */
+  inputSent?: boolean;
+}
+
+interface Pins {
+  has_signal(name: string): boolean;
+  peek(name: string): number;
+  get_signal_idx?(name: string): number;
+  peek_by_idx?(index: number): number;
+  input_names?(): readonly string[];
+  output_names?(): readonly string[];
+  runner_frame_count?(): number;
+  runner_riscv_uart_tx_len?(): number;
+}
+
+interface SignalDirectory {
+  names?: readonly string[];
+  widths?: ReadonlyMap<string, number>;
+  clockCandidates?: readonly string[];
+}
+
+type Sample = () => number | null;
+const unavailable = () => null;
+
+// Resolve aliases and slots once. WorkerSimulator reads only its local snapshot,
+// and native Game Boy pins can be read by index without encoding names each time.
+function pin(sim: Pins, name: string): Sample {
+  if (!sim.has_signal(name)) return unavailable;
+  const slot = sim.get_signal_idx?.(name) ?? -1;
+  return slot >= 0 && sim.peek_by_idx
+    ? () => sim.peek_by_idx!(slot) >>> 0
+    : () => sim.peek(name) >>> 0;
+}
+
+class Meter implements Reading {
+  level = 0;
+  value: number | null = null;
+  label: string;
+
+  constructor(readonly name: string, readonly bits = 0, readonly read: Sample = unavailable) {
+    this.label = name;
+  }
+
+  observe(first: boolean, fade: number, event = false, value = this.read()) {
+    const changed = !first && value !== this.value;
+    this.value = value;
+    this.level = first ? 0 : Math.max(0, this.level - fade);
+    if (event || changed) this.level = Math.min(1, this.level + 0.65);
+    if (!this.level) this.label = this.name;
+  }
+}
+
+// Select a representative pin per group. Ignore clocks and signals wider than
+// the simulator's 32-bit snapshot slots, which would otherwise look truncated.
+function representative(sim: Pins, meta: SignalDirectory | null, names: readonly string[], label: string) {
+  for (const name of names) {
+    const bits = meta?.widths?.get(name) ?? 0;
+    if (bits > 32 || meta?.clockCandidates?.includes(name) || /(^|[_.])(clk|clock)([_.]|$)/i.test(name)) continue;
+    const read = pin(sim, name);
+    if (read !== unavailable) return new Meter(name, bits, read);
+  }
+  return new Meter(label);
+}
+
+function strobes(read: Sample, write: Sample) {
+  return (): ActivitySnapshot['operation'] => {
+    const r = read() === 1, w = write() === 1;
+    return r === w ? null : w ? 'write' : 'read';
+  };
+}
+
+// A sampled write can identify a screen update even on a CPU-only model.
+// The last eight bytes of each interleaved Apple II row group are unused.
+function screenAddress(runner: string, address: number | null) {
+  if (address == null) return false;
+  if (runner === 'cpu') return address >= 0x800 && address < 0x800 + 80 * 24;
+  if (runner !== 'apple2' && runner !== 'mos6502') return false;
+  return (address & 0x7f) < 120 && ((address >= 0x400 && address < 0x800)
+    || (address >= 0x2000 && address < 0x4000));
+}
+
+export class ActivitySampler {
+  private cpu = new Meter('PC');
+  private memory = new Meter('Address');
+  private bus = new Meter('Data');
+  private input = new Meter('Input');
+  private display = new Meter('Display');
+  private sound = new Meter('Sound');
+  private direction: () => ActivitySnapshot['operation'] = unavailable;
+  private dataIn: Sample = unavailable;
+  private dataOut: Sample = unavailable;
+  private readonly snapshot: ActivitySnapshot;
+  private cycle?: number;
+  private time = 0;
+
+  constructor(private readonly runner: string, sim: Pins, meta: SignalDirectory | null = null) {
+    const read = (name: string) => pin(sim, name);
+    const meter = (label: string, bits: number, name: string) => new Meter(label, bits, read(name));
+    switch (runner) {
+      case 'apple2': {
+        // Shared CPU/video address. An inactive write enable alone does not
+        // establish a RAM read. The RAM output pin is still observable.
+        this.cpu = meter('PC', 16, 'pc_debug');
+        this.memory = meter('RAM address', 16, 'ram_addr');
+        this.direction = strobes(unavailable, read('ram_we'));
+        this.dataIn = read('ram_do');
+        this.dataOut = read('d');
+        this.input = meter('Key latch', 8, 'k');
+        this.display = sim.has_signal('video_address')
+          ? meter('Video address', 16, 'video_address') : meter('Video', 1, 'video');
+        this.sound = meter('Speaker', 1, 'speaker');
+        break;
+      }
+      case 'cpu':
+        this.cpu = meter('PC', 16, 'pc_out');
+        this.memory = meter('Address', 16, 'mem_addr');
+        this.direction = strobes(read('mem_read_en'), read('mem_write_en'));
+        this.dataIn = read('mem_data_in');
+        this.dataOut = read('mem_data_out');
+        break;
+      case 'mos6502': {
+        this.cpu = meter('PC', 16, 'reg_pc');
+        this.memory = meter('Address', 16, 'addr');
+        const rw = read('rw');
+        this.direction = () => {
+          const bit = rw();
+          return bit === 0 ? 'write' : bit === 1 ? 'read' : null;
+        };
+        this.dataIn = read('data_in');
+        this.dataOut = read('data_out');
+        break;
+      }
+      case 'gameboy': {
+        this.cpu = meter('PC', 16, 'debug_pc');
+        const low = read('ext_bus_addr'), high = read('ext_bus_a15');
+        this.memory = new Meter('Cart address', 16, () => {
+          const lo = low(), hi = high();
+          return lo == null || hi == null ? null : (hi << 15) | lo;
+        });
+        this.direction = strobes(read('cart_rd'), read('cart_wr'));
+        this.dataIn = read('cart_do');
+        this.dataOut = read('cart_di');
+        this.input = meter('Joypad', 8, 'joystick');
+        this.display = sim.runner_frame_count
+          ? new Meter('Frame', 32, () => sim.runner_frame_count!()) : meter('LCD', 2, 'lcd_data_gb');
+        this.sound = meter('Audio L', 16, 'audio_l');
+        break;
+      }
+      case 'riscv':
+      case 'riscv_linux':
+        this.cpu = meter('PC', 32, 'debug_pc');
+        this.memory = meter('Data address', 32, 'data_addr');
+        this.direction = strobes(read('data_re'), read('data_we'));
+        this.dataIn = read('data_rdata');
+        this.dataOut = read('data_wdata');
+        this.input = new Meter('UART RX');
+        this.display = new Meter('TX bytes', 32, () => sim.runner_riscv_uart_tx_len?.() ?? null);
+        break;
+      default: {
+        const inputs = sim.input_names?.() ?? [], outputs = sim.output_names?.() ?? [];
+        const ports = new Set([...inputs, ...outputs]);
+        this.input = representative(sim, meta, inputs, 'Input');
+        this.display = representative(sim, meta, outputs, 'Output');
+        this.cpu = representative(sim, meta, meta?.names?.filter(name => !ports.has(name)) ?? [], 'Internal');
+      }
+    }
+    if (this.memory.bits) this.bus = new Meter('Data', this.memory.bits === 32 ? 32 : 8);
+    this.snapshot = {
+      cpu: this.cpu, memory: this.memory, bus: this.bus, input: this.input,
+      display: this.display, sound: this.sound, operation: null,
+      address: null, addressBits: this.memory.bits, data: null, dataBits: this.bus.bits
+    };
+  }
+
+  reset() {
+    this.cycle = undefined;
+  }
+
+  /** Reuses one snapshot. Callers retaining a history must copy the fields they need. */
+  sample(cycle: number, batch?: ActivityBatch | null, now = performance.now()): ActivitySnapshot {
+    const first = this.cycle == null || cycle < this.cycle;
+    // A status repaint can replay the last batch while paused. Count it once.
+    const advanced = !first && cycle !== this.cycle;
+    const fade = Math.max(0, now - this.time) / 800;
+    this.cycle = cycle;
+    this.time = now;
+    const view = this.snapshot;
+    const operation = this.direction();
+    const data = operation === 'write' ? this.dataOut()
+      : operation === 'read' || this.runner === 'apple2' ? this.dataIn() : null;
+    this.cpu.observe(first, fade);
+    this.memory.observe(first, fade);
+    this.bus.observe(first, fade, !first && operation !== view.operation, data);
+    this.bus.label = operation === 'write' ? 'Write' : operation === 'read' ? 'Read'
+      : this.runner === 'apple2' ? 'RAM out' : 'Data';
+    const consumed = advanced && !!batch?.key_cleared;
+    this.input.observe(first, fade, consumed || !!batch?.inputSent,
+      this.runner === 'gameboy' ? batch?.joystick : undefined);
+    if (consumed) this.input.label = 'Consumed';
+    else if (batch?.inputSent) this.input.label = 'Sent';
+    const screenWrite = operation === 'write' && (view.operation !== operation ||
+      this.memory.value !== view.address || data !== view.data) && screenAddress(this.runner, this.memory.value);
+    this.display.observe(first, fade, advanced && (!!batch?.text_dirty || screenWrite));
+    this.sound.observe(first, fade, advanced && (batch?.speaker_toggles ?? 0) > 0);
+    view.operation = operation;
+    view.address = this.memory.value;
+    view.data = data;
+    return view;
+  }
+}
