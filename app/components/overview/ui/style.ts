@@ -158,7 +158,7 @@ export const OVERVIEW_STYLE = String.raw`
   #ioTab [data-block="memory"] { --ink: var(--violet); --x: 18%; --y: 75%; }
   #ioTab [data-block="display"] { --ink: var(--live); --x: 82%; --y: 25%; }
   #ioTab [data-block="sound"] { --ink: var(--rose); --x: 82%; --y: 75%; }
-  #ioTab [data-block="bus"] { --ink: var(--sky); --x: 82%; --y: 75%; }
+  #ioTab :is([data-block="bus"], [data-block="floppy"]) { --ink: var(--sky); --x: 82%; --y: 75%; }
   .map-wire, .map-pulse { stroke: var(--ink); vector-effect: non-scaling-stroke; stroke-linejoin: round; }
   .map-wire { stroke-width: 1.3; opacity: .42; }
   .map-pulse { stroke-width: 2.2; }
@@ -234,6 +234,13 @@ export const OVERVIEW_STYLE = String.raw`
     font-size: 13px;
   }
   .map-info strong { font-weight: 600; }
+  .map-info .drive-stats {
+    display: inline-block;
+    margin-inline-start: 8px;
+    color: var(--sky);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
   .map-info p, #demoGallery p, .map-notice {
     margin: 4px 0 0;
     color: var(--muted);
