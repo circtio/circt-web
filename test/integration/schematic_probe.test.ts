@@ -14,8 +14,11 @@ test('a Game Boy display link opens sampled LCD pins and clearing focus returns 
   });
   const routed = (path: string) => page.waitForFunction(expected => {
     const components = (window as Simulator).__RHDL_UX_STATE__?.components;
+    // A tab change schedules the new drawing on the next animation frame.
+    // The previous LCD layout may still be routed while focus is already top.
     return components?.graphLayoutEngine === 'elk' &&
-      components.model?.nodes.get(components.graphFocusId!)?.path === expected;
+      components.model?.nodes.get(components.graphFocusId!)?.path === expected &&
+      components.graph?.canvas?.getAttribute('aria-label')?.startsWith(`Schematic for ${expected}.`);
   }, path, { timeout: 60000 });
   await routed('gb_core.video_unit');
   assert.ok(await page.locator('#ioTab.is-inset').isVisible());
@@ -29,7 +32,9 @@ test('a Game Boy display link opens sampled LCD pins and clearing focus returns 
   await page.click('button.map-node[data-block=display][aria-pressed=true]');
   await page.click('#exploreBlock');
   await routed('top');
-  assert.ok(await page.locator('.schematic-modules').isVisible());
+  const modules = page.getByRole('combobox', { name: 'Open child module' });
+  await modules.waitFor();
+  assert.ok(await modules.locator('option:enabled').count(), 'the full board offers a child module');
 });
 
 test('changing net values keep an opaque background even when the drawing worker falls behind', { timeout: 120000 }, async t => {
