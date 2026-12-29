@@ -42,6 +42,10 @@ export interface Advance {
 export interface Execution {
   cycles_run: number;
   key_cleared: boolean;
+  /** A serialized keyboard may accept a host byte before the guest reads it. */
+  keyAccepted?: boolean;
+  /** The last bit of a host key has reached the board. */
+  inputSent?: boolean;
   speaker_toggles: number;
   text_dirty: boolean;
   hit?: { signal: string; value: bigint };

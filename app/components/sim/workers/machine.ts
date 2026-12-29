@@ -1,4 +1,5 @@
 import { readMemoryWindow, writeMappedKey } from '../services/machine_io';
+import { Apple2Keyboard, hasApple2Keyboard } from '../services/apple2_keyboard';
 import { initializeTraceCapture } from '../services/trace_control';
 import { resetBoard } from '../services/reset_sequence';
 import { initializeApple2Mode } from '../services/initializer_runtime_service';
@@ -9,6 +10,7 @@ import type {
 } from '../runtime/machine_protocol';
 
 export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
+  let keyboard: Apple2Keyboard | undefined;
   const io = {
     enabled: false,
     ioConfig: resolveRunnerIoConfig(init.preset),
@@ -41,6 +43,9 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
       fetchImpl: (path: string, options?: RequestInit) => fetch(new URL(path, init.baseURL), options),
       log: (message: string) => log.push(message)
     });
+    if (io.enabled && hasApple2Keyboard(sim, io.ioConfig.keyboard.mode)) {
+      keyboard = new Apple2Keyboard(sim);
+    }
     initializeTraceCapture(sim, !!init.traceEnabled);
     return {
       backend: sim.backend.id, features: sim.features, runner: sim.runner_kind(),
@@ -97,8 +102,11 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
     const stops = breakpoints.map(bp => ({ ...bp, index: sim.get_signal_idx(bp.name) }));
     while (out.cycles_run < count) {
       const ticks = stops.length ? 1 : count - out.cycles_run;
-      const runner = io.enabled && sim.runner_run_cycles(ticks, key ?? 0, key != null && !out.key_cleared);
-      if (runner && runner.cycles_run) {
+      const runner = io.enabled && !keyboard && sim.runner_run_cycles(ticks, key ?? 0, key != null && !out.key_cleared);
+      if (keyboard) {
+        keyboard.run(ticks, key, out);
+        sim.captureTraceIfEnabled();
+      } else if (runner && runner.cycles_run) {
         out.cycles_run += runner.cycles_run;
         out.speaker_toggles += runner.speaker_toggles;
         out.key_cleared ||= !!runner.key_cleared;
@@ -174,6 +182,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
         const enabled = sim.trace_enabled();
         if (command.releaseCycles == null) sim.reset();
         else resetBoard(sim, command.releaseCycles);
+        if (keyboard) keyboard = new Apple2Keyboard(sim);
         initializeTraceCapture(sim, enabled);
         return { snapshot: snapshot() };
       }

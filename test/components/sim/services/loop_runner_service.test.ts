@@ -171,6 +171,72 @@ test('runFrame re-reads cycles/frame from DOM each frame', () => {
   assert.deepEqual(runCalls, [5, 9]);
 });
 
+test('direct Apple II clock serializes queued keys and waits for the guest strobe', () => {
+  const { controller, runtime, state, calls } = createHarness();
+  state.apple2.ioConfig = { keyboard: { mode: 'apple2_special' } };
+  let data = 1, clk = 1, ticks = 0, clear = false;
+  const samples: { inputSent?: boolean; key_cleared?: boolean }[] = [];
+  const bits: number[] = [];
+  Object.assign(runtime, { overview: { sample: (_cycle: number, result: object) => samples.push(result) } });
+  Object.assign(runtime.sim, {
+    has_signal: (name: string) => ['ps2_clk', 'ps2_data', 'k', 'read_key'].includes(name),
+    poke(name: string, value: number) {
+      if (name === 'ps2_data') data = value;
+      if (name === 'ps2_clk') {
+        if (clk && !value) bits.push(data);
+        clk = value;
+      }
+    },
+    runner_run_cycles(count: number) {
+      ticks += count;
+      return { cycles_run: count, key_cleared: clear, speaker_toggles: 0, text_dirty: false };
+    }
+  });
+  controller.queueApple2Key('a');
+  controller.queueApple2Key('?');
+  controller.queueApple2Key('b');
+  assert.ok(calls.some(message => message.includes('keyboard ROM')));
+  controller.runApple2Cycles(12);
+  assert.ok(!samples[0].inputSent);
+  controller.runApple2Cycles(10);
+  assert.equal(samples[1].inputSent, true);
+  // Set 2 A (0x1c), low bit first, odd parity, start and stop framing.
+  assert.deepEqual(bits, [0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1]);
+  controller.runApple2Cycles(500);
+  assert.equal(bits.length, 11);
+  assert.deepEqual(state.apple2.keyQueue, [66]);
+  clear = true;
+  controller.runApple2Cycles(1);
+  assert.equal(samples[3].key_cleared, true);
+  clear = false;
+  controller.runApple2Cycles(22);
+  assert.equal(bits.length, 22);
+  assert.deepEqual(state.apple2.keyQueue, []);
+  assert.equal(ticks, 545);
+  assert.equal(state.cycle, ticks);
+});
+
+test('Apple II video ownership does not fabricate a keyboard acknowledgement on Verilator', () => {
+  const { controller, runtime, state } = createHarness();
+  state.apple2.ioConfig = { keyboard: { mode: 'apple2_special' } };
+  const samples: { inputSent?: boolean; key_cleared?: boolean }[] = [];
+  Object.assign(runtime, { overview: { sample: (_cycle: number, result: object) => samples.push(result) } });
+  Object.assign(runtime.sim, {
+    has_signal: (name: string) => ['ps2_clk', 'ps2_data', 'ram_addr'].includes(name),
+    poke() {},
+    peek: () => 0x0400
+  });
+  controller.queueApple2Key('A');
+  controller.queueApple2Key('B');
+  controller.runApple2Cycles(22);
+  controller.runApple2Cycles(64);
+  assert.deepEqual(state.apple2.keyQueue, [66]);
+  controller.runApple2Cycles(23);
+  assert.equal(samples.filter(sample => sample.inputSent).length, 2);
+  assert.ok(samples.every(sample => !sample.key_cleared));
+  assert.deepEqual(state.apple2.keyQueue, []);
+});
+
 test('Slow clocks generic IR one tick at a time and Step always uses its configured size', async () => {
   let now = 0;
   const { controller, runtime, state, dom, frames, runCalls } = createHarness({

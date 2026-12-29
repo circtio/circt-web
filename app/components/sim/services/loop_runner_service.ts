@@ -1,4 +1,5 @@
 import { writeMappedKey } from './machine_io';
+import { Apple2Keyboard, apple2KeySupported, hasApple2Keyboard } from './apple2_keyboard';
 import type { GameBoySession } from '../../gameboy/lib/session';
 import type { WorkerSimulator } from '../runtime/worker_simulator';
 import type { ClockSample } from '../../gameboy/lib/clock';
@@ -72,6 +73,7 @@ export function createSimLoopRunnerService({
   requireFn('nowMs', nowMs);
 
   const pacer = new RunPacer();
+  let keyboard: Apple2Keyboard | undefined;
   let speed = getRunSpeed(runtime);
   let lastStatus = -Infinity;
   let lastPanel = -Infinity;
@@ -203,6 +205,10 @@ export function createSimLoopRunnerService({
     if (normalized == null) {
       return;
     }
+    if (hasApple2Keyboard(runtime.sim, keyboardCfg.mode) && !apple2KeySupported(normalized)) {
+      log('This character is unavailable in the Apple II keyboard ROM.');
+      return;
+    }
 
     if (runtime.sim?.queueInput && (keyboardCfg.mode === 'uart' || keyboardCfg.mode === 'memory_mapped')) {
       runtime.sim.queueInput(normalized);
@@ -245,7 +251,11 @@ export function createSimLoopRunnerService({
     const key = state.apple2.keyQueue[0];
     const keyReady = state.apple2.keyQueue.length > 0;
     const requestedCycles = Math.max(0, Number.parseInt(cycles, 10) || 0);
-    const result = stopAtFrame
+    if (keyboard?.sim !== runtime.sim || state.cycle === 0) {
+      keyboard = hasApple2Keyboard(runtime.sim, currentIoConfig().keyboard?.mode)
+        ? new Apple2Keyboard(runtime.sim) : undefined;
+    }
+    const result = keyboard ? keyboard.run(requestedCycles, key) : stopAtFrame
       ? runtime.sim.runner_run_cycles(cycles, key || 0, keyReady, true)
       : runtime.sim.runner_run_cycles(cycles, key || 0, keyReady);
     if (!result) {
@@ -253,7 +263,7 @@ export function createSimLoopRunnerService({
       return;
     }
 
-    if (result.key_cleared && state.apple2.keyQueue.length > 0) {
+    if ((result.keyAccepted ?? result.key_cleared) && keyReady) {
       state.apple2.keyQueue.shift();
     }
 
@@ -316,7 +326,8 @@ export function createSimLoopRunnerService({
       breakpoints: continuous ? state.breakpoints : undefined
     });
     if (!isCurrent(clock) || clock.generation !== generation || !result) return;
-    if (result.key_cleared && queue.length) queue.shift();
+    const accepted = 'keyAccepted' in result ? result.keyAccepted : result.key_cleared;
+    if (accepted && queue.length) queue.shift();
     const sampled = 'joystick' in result ? Number(result.joystick) ^ 255 : undefined;
     acceptRunnerResult(result, result.cycles_run, false, false, sampled);
     return result;
