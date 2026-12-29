@@ -43,6 +43,8 @@ test('AO486 offers a bootable DOS link and a distinct, shareable floppy target',
     'https://example.org/?runner=ao486&view=system&demo=dos&focus=floppy&speed=max');
   assert.equal(viewLink('https://example.org/', runner, 'componentGraphTab', 'normal', { focus: 'floppy', inset: true }),
     'https://example.org/?runner=ao486&view=schematic&focus=floppy&inset=1');
+  assert.equal(viewLink('https://example.org/', runner, 'ioTab', 'normal', { demo: demo.id }),
+    'https://example.org/?runner=ao486&view=system&demo=dos&speed=normal');
   assert.equal(linkedDemo('?demo=dos', 'cpu'), undefined);
 });
 

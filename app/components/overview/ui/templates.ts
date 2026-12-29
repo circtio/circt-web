@@ -35,6 +35,7 @@ interface MapProps {
   focus?: Block;
   demo?: Demo;
   sampling: boolean;
+  complete?: boolean;
   bootFile?: string;
   promptReached?: boolean;
   select: (block: Block) => void;
@@ -46,6 +47,12 @@ function mapHint(runner: Runner, block: Block, snapshot?: ActivitySnapshot) {
   if (!snapshot) return '—';
   const reading = snapshot[block];
   const value = formatValue(reading);
+  if (runner === 'sparc64') {
+    if (reading.value == null) return block === 'display' ? 'Pending' : '—';
+    if (block === 'bus') return reading.value + ' ACK';
+    if (block === 'display') return reading.value.toLocaleString('en-US');
+    return hex(reading.value, 4);
+  }
   if (runner === 'ao486') {
     if (block === 'floppy') {
       const { lastLba } = snapshot.floppy;
@@ -70,19 +77,25 @@ function mapHint(runner: Runner, block: Block, snapshot?: ActivitySnapshot) {
   return value;
 }
 
-export function systemMap({ runner, snapshot, focus, demo, sampling, bootFile, promptReached, select, toggle, explore }: MapProps) {
+export function systemMap({ runner, snapshot, focus, demo, sampling, complete, bootFile, promptReached, select, toggle, explore }: MapProps) {
   const blocks = blocksFor(runner);
   const generic = runner === 'generic';
   const serial = isSerial(runner);
-  const auxiliary = blocks.sound ? 'sound' : blocks.floppy ? 'floppy' : 'bus';
+  const dual = runner === 'sparc64';
+  const leftTop = dual ? 'cpu' : 'input';
+  const leftBottom = dual ? 'cpu1' : 'memory';
+  const center = dual ? 'bus' : 'cpu';
+  const auxiliary = dual ? 'memory' : blocks.sound ? 'sound' : blocks.floppy ? 'floppy' : 'bus';
   function node(block: Block) {
     const label = blocks[block];
     if (!label) return nothing;
     const reading = snapshot?.[block];
     const hint = mapHint(runner, block, snapshot);
-    const symbol = serial && (block === 'display' || block === 'input') ? 'serial'
+    const symbol = block === 'cpu1' ? 'cpu'
+      : dual && block === 'display' ? 'memory'
+      : serial && (block === 'display' || block === 'input') ? 'serial'
       : runner === 'gameboy' && block === 'input' ? 'joypad' : block;
-    return html`<button class="map-node" data-block=${block} aria-pressed=${String(focus === block)}
+    return html`<button class="map-node ${block === center ? 'center-node' : ''}" data-block=${block} aria-pressed=${String(focus === block)}
         @click=${() => select(block)} title=${reading ? `${reading.label} · ${hint}` : label}>
       <i class="map-light" style=${`--level:${(reading?.level || 0).toFixed(1)}`}></i>
       ${icon(symbol)}<strong>${label}</strong><span>${hint}</span>
@@ -91,7 +104,8 @@ export function systemMap({ runner, snapshot, focus, demo, sampling, bootFile, p
   const guide = demo && focus === demo.block ? demo : undefined;
   const dos = runner === 'ao486' && focus === 'floppy';
   const title = dos && promptReached ? 'DOS prompt reached' : guide?.title || (focus && blocks[focus]) || boards[runner].name;
-  const note = dos && promptReached ? 'Type VER to check the DOS version or DIR to list the files on drive A.'
+  const note = complete && (guide || !focus) ? 'The program has stopped. Choose Run to replay it or Reset to return to the first cycle.'
+    : dos && promptReached ? 'Type VER to check the DOS version or DIR to list the files on drive A.'
     : dos && bootFile ? `DOS read ${bootFile} from drive A. Booting can take a few minutes at Max.`
     : guide?.note || (focus ? describeBlock(runner, focus) : boards[runner].note);
   return html`
@@ -108,13 +122,13 @@ export function systemMap({ runner, snapshot, focus, demo, sampling, bootFile, p
           ${wire('M90 125H230 M90 135H230', 'input', snapshot)}
           ${wire('M270 125H410 M270 135H410', 'display', snapshot)}
         ` : svg`
-          ${wire('M90 65H153L188 100H216L236 120 M90 73H149L184 108H210L230 128', 'input', snapshot)}
-          ${wire('M90 195H153L188 160H216L236 140 M90 187H149L184 152H210L230 132', 'memory', snapshot)}
+          ${wire('M90 65H153L188 100H216L236 120 M90 73H149L184 108H210L230 128', leftTop, snapshot)}
+          ${wire('M90 195H153L188 160H216L236 140 M90 187H149L184 152H210L230 132', leftBottom, snapshot)}
           ${wire('M410 65H347L312 100H284L264 120 M410 73H351L316 108H290L270 128', 'display', snapshot)}
           ${wire('M410 195H347L312 160H284L264 140 M410 187H351L316 152H290L270 132', auxiliary, snapshot)}
         `}
       </svg>
-      ${node('input')}${node('memory')}${node('cpu')}${node('display')}${node(auxiliary)}
+      ${node(leftTop)}${node(leftBottom)}${node(center)}${node('display')}${node(auxiliary)}
     </div>
     <div class="map-info">
       <div><strong>${title}</strong>

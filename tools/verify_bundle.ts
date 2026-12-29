@@ -4,7 +4,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { webRoot as webDir } from "./paths";
 import { GENERATED_RUNNER_PRESETS } from "../app/components/runner/config/generated_presets";
-import { hasBundledAo486, hasBundledTerminal, hasBundledEntry, hasBundledSimulators, hasBundledPlan, hasBundledCheckpoints, hasBundledDefaults } from "./bundled_simulators";
+import {
+  hasBundledAo486, hasBundledSparc64, hasBundledPipeline, hasBundledTerminal, hasBundledEntry,
+  hasBundledSimulators, hasBundledPlan, hasBundledCheckpoints, hasBundledDefaults
+} from "./bundled_simulators";
 
 const distDir = resolve(webDir, "dist");
 // Use the checked-in stamp. The copy in dist/ could itself be stale.
@@ -37,6 +40,14 @@ const hasRequiredDist = (): boolean => {
   }
   if (!hasBundledAo486(webDir, distDir)) {
     console.warn("[verify:bundle] Missing or stale AO486 CPU, hierarchy or boot files");
+    return false;
+  }
+  if (!hasBundledSparc64(webDir, distDir)) {
+    console.warn("[verify:bundle] Missing or stale SPARC64 CPU, hierarchy, license or corresponding source");
+    return false;
+  }
+  if (!hasBundledPipeline(webDir, distDir)) {
+    console.warn("[verify:bundle] Missing or stale RV32 pipeline, UART guest or schematics");
     return false;
   }
   for (const preset of Object.values(GENERATED_RUNNER_PRESETS)) {

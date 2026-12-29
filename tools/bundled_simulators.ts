@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
+import { pipelinePreset } from "../app/components/rv32_pipeline/preset";
+import { sparcPreset } from "../app/components/sparc64/preset";
 import { ao486Preset } from "../app/components/ao486/preset";
 import { firmware } from "../app/components/ao486/media";
 import { loadMedia, mediaPath } from "./ao486/media";
@@ -113,21 +115,53 @@ export function hasBundledPlan(
   }
 }
 
-// The AO486 is a fixed Verilator CPU with a checked pin directory. Its
-// optional private boot media is deliberately outside the generic IR stamp.
+// Fixed HDL boards have their own pin directories and binaries outside
+// the generated IR stamp. Never require boot media for a public build.
+function sameFiles(web: string, dist: string, paths: string[]) {
+  return paths.every(file => {
+    const source = resolve(web, file);
+    return nonEmptyFile(source) && readFileSync(source).equals(readFileSync(resolve(dist, file)));
+  });
+}
+
+function checkFixedBoard(web: string, dist: string, preset: typeof ao486Preset | typeof sparcPreset) {
+  const { id, simIrPath, explorerIrPath, simulators: { verilator } } = preset;
+  verifyDigest(readFileSync(resolve(dist, verilator.path)), verilator.sha256, id);
+  const pins = JSON.parse(readFileSync(resolve(dist, simIrPath), "utf8"));
+  verifyDigest(new TextEncoder().encode(JSON.stringify(pins)), verilator.pins, id + " pins");
+  return sameFiles(web, dist, [explorerIrPath]);
+}
+
 export function hasBundledAo486(web: string, dist: string): boolean {
   try {
-    const { simIrPath, explorerIrPath, simulators: { verilator } } = ao486Preset;
-    verifyDigest(readFileSync(resolve(dist, verilator.path)), verilator.sha256, "AO486");
-    const pins = JSON.parse(readFileSync(resolve(dist, simIrPath), "utf8"));
-    verifyDigest(new TextEncoder().encode(JSON.stringify(pins)), verilator.pins, "AO486 pins");
-    for (const file of [explorerIrPath, "assets/ao486/LICENSE"]) {
-      const source = resolve(web, file);
-      if (!nonEmptyFile(source) || !readFileSync(source).equals(readFileSync(resolve(dist, file)))) return false;
-    }
+    if (!checkFixedBoard(web, dist, ao486Preset) || !sameFiles(web, dist, ["assets/ao486/LICENSE"])) return false;
     const media = resolve(dist, mediaPath);
     if (firmware.some(file => existsSync(resolve(media, file.name)))) loadMedia(media);
     return true;
+  } catch {
+    return false;
+  }
+}
+
+export function hasBundledSparc64(web: string, dist: string): boolean {
+  try {
+    const archive = readFileSync(resolve(dist, "assets/sparc64/source.tar.gz"));
+    verifyDigest(archive, sparcPreset.simulators.verilator.source, "SPARC64 source");
+    return checkFixedBoard(web, dist, sparcPreset) &&
+      sameFiles(web, dist, ["assets/sparc64/COPYING", "assets/sparc64/NOTICE"]);
+  } catch {
+    return false;
+  }
+}
+
+export function hasBundledPipeline(web: string, dist: string): boolean {
+  try {
+    const { simIrPath, explorerIrPath, schematicPath, defaultBin, simulators: { interpreter } } = pipelinePreset;
+    const { rhdl_model: model } = JSON.parse(readFileSync(resolve(dist, simIrPath), "utf8"));
+    if (model?.path !== simIrPath.replace(/\.json$/, ".rhdp")) return false;
+    const id = validatePlan(readFileSync(resolve(dist, model.path)), model);
+    verifyDigest(readFileSync(resolve(dist, interpreter.path)), interpreter.sha256, "RV32 interpreter");
+    return id === interpreter.model_id && sameFiles(web, dist, [simIrPath, explorerIrPath, schematicPath, defaultBin.path]);
   } catch {
     return false;
   }

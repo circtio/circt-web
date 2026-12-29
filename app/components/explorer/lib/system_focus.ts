@@ -21,6 +21,10 @@ const targets: Record<string, Record<string, Destination>> = {
     cpu: ['top'], memory: ['top', 'addr'], input: ['top', 'data_in'],
     display: ['top', 'data_out'], bus: ['top', { read: 'data_in', write: 'data_out' }]
   },
+  sparc64: {
+    cpu: ['sparc_0'], cpu1: ['sparc_1'], bus: ['os2wb_inst', 'wb_ack'],
+    memory: ['top', 'wbm_addr_o'], display: ['top', 'wbm_we_o']
+  },
   ao486: {
     cpu: ['top', 'trace_wr_eip'], memory: ['top', 'avm_address'], input: ['top', 'io_read_data'],
     display: ['top', 'avm_writedata'], floppy: ['top', 'io_write_address']
@@ -44,9 +48,10 @@ function destination(model: unknown, runner: string, target: string, sample?: Fo
       if (signal) return { node, signal };
     }
   }
-  const board = runner === 'riscv_linux' ? 'riscv' : runner;
+  const board = runner === 'riscv_linux' || runner === 'riscv_pipeline' ? 'riscv' : runner;
   const pins = Object.hasOwn(targets, board) ? targets[board] : undefined;
-  const [path, pin] = pins && Object.hasOwn(pins, target) ? pins[target] : [target];
+  const [path, pin] = runner === 'riscv_pipeline' && target === 'cpu' ? ['pc_reg', 'pc']
+    : pins && Object.hasOwn(pins, target) ? pins[target] : [target];
   const name = typeof pin === 'object' ? pin[sample?.operation ?? 'write'] : pin;
   let node: ComponentNode = root;
   if (path !== 'top') {

@@ -50,6 +50,8 @@ export interface Execution {
   inputSent?: boolean;
   speaker_toggles: number;
   text_dirty: boolean;
+  /** This finite guest reached its status store or the hardware stopped. */
+  finished?: 'passed' | 'failed' | 'timeout';
   hit?: { signal: string; value: bigint };
 }
 

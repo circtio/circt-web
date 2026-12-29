@@ -14,8 +14,12 @@ export const boards = {
     screen: '6502 display', note: 'The 6502 drives a 16-bit address and exchanges one byte at a time with the board.' },
   gameboy: { name: 'Game Boy', cpu: 'SM83', input: 'Joypad', memory: 'Cartridge', display: 'LCD', sound: 'Audio',
     screen: 'Game Boy', note: 'The SM83 runs the cartridge program. The LCD controller scans a frame in 70,224 dots.' },
+  sparc64: { name: 'SPARC64 · W1', cpu: 'Core 0', cpu1: 'Core 1', memory: 'Shared RAM', display: 'Mailbox', bus: 'Wishbone',
+    screen: 'Dual-core sum of squares', note: 'Each core processes four inputs. They exchange partial sums in RAM and check that their totals agree.' },
   ao486: { name: 'AO486 · MS-DOS', cpu: 'AO486', input: 'Keyboard', memory: 'RAM', display: 'VGA text', floppy: 'Floppy',
     screen: 'MS-DOS 6.22', note: 'The BIOS loads the boot sector from the floppy into RAM. Watch DOS write characters to the VGA text page.' },
+  riscv_pipeline: { name: 'RISC-V · Pipeline', cpu: 'RV32', input: 'UART RX', memory: 'Memory', display: 'UART TX',
+    screen: 'Five-stage pipeline', note: 'Follow an instruction from fetch to write-back. The program prints a banner and then echoes serial input.' },
   riscv: { name: 'RISC-V · xv6', cpu: 'RV32', input: 'UART RX', memory: 'Memory', display: 'UART TX',
     screen: 'xv6 console', note: 'The CPU boots xv6 from RAM. The serial port connects the shell to this console.' },
   riscv_linux: { name: 'RISC-V · Linux', cpu: 'RV32', input: 'UART RX', memory: 'Memory', display: 'UART TX',
@@ -24,16 +28,20 @@ export const boards = {
     screen: 'Model ports', note: 'The map samples an input, an internal signal and an output from your design. Open the schematic for individual nets.' }
 };
 export type Runner = keyof typeof boards;
-export type Block = 'cpu' | 'input' | 'memory' | 'display' | 'sound' | 'bus' | 'floppy';
+export type Block = 'cpu' | 'cpu1' | 'input' | 'memory' | 'display' | 'sound' | 'bus' | 'floppy';
 export function knownRunner(id: string): Runner {
   return Object.hasOwn(boards, id) ? id as Runner : 'generic';
 }
 
 export function isSerial(runner: Runner) {
-  return runner === 'riscv' || runner === 'riscv_linux';
+  return runner === 'riscv' || runner === 'riscv_linux' || runner === 'riscv_pipeline';
 }
 
 export function blocksFor(runner: Runner): Partial<Record<Block, string>> {
+  if (runner === 'sparc64') {
+    const { cpu, cpu1, bus, memory, display } = boards.sparc64;
+    return { cpu, cpu1, bus, memory, display };
+  }
   const b = boards[runner];
   if (!('memory' in b)) return { input: b.input, cpu: b.cpu, display: b.display };
   return { input: b.input, cpu: b.cpu, memory: b.memory, display: b.display,
@@ -41,6 +49,15 @@ export function blocksFor(runner: Runner): Partial<Record<Block, string>> {
 }
 
 export function describeBlock(runner: Runner, block: Block) {
+  if (runner === 'sparc64') {
+    switch (block) {
+      case 'cpu': return 'Core 0 squares the first four inputs, publishes its sum and checks the two totals.';
+      case 'cpu1': return 'Core 1 squares the last four inputs and reads the other partial sum from shared memory.';
+      case 'bus': return 'The Wishbone bridge serves both cores. The count advances when memory acknowledges a transfer.';
+      case 'memory': return 'The last acknowledged address appears here. Both cores share RAM starting at zero.';
+      case 'display': return 'Core 0 stores the result at $1008, then reports whether both totals passed its checks at $1000.';
+    }
+  }
   if (runner === 'ao486') {
     switch (block) {
       case 'cpu': return 'EIP is the instruction offset within the current code segment. The map samples it at the CPU’s write-back stage.';
@@ -49,8 +66,12 @@ export function describeBlock(runner: Runner, block: Block) {
       case 'display': return 'The 80 × 25 text page starts at $B8000. Each character uses one byte for its code and one for its appearance.';
     }
   }
+  if (runner === 'riscv_pipeline' && block === 'cpu') {
+    return 'The fetch address feeds the first stage. A stall holds instructions in place. A taken branch discards instructions fetched on the old path.';
+  }
   const uart = isSerial(runner);
   switch (block) {
+    case 'cpu1': return 'The second processor shares the memory bus.';
     case 'cpu': return runner === 'generic' ? 'Internal logic connects the model’s inputs and outputs.'
       : 'The program counter (PC) identifies an instruction address. A change here shows that execution advanced between samples.';
     case 'memory': return runner === 'gameboy' ? 'The cartridge bus carries addresses and bytes between the handheld and the cartridge.'
@@ -79,7 +100,9 @@ export const demos = [
   { id: 'mandelbrot', runner: 'cpu', block: 'cpu', title: 'Computing a fractal', note: 'The CPU8 uses fixed-point arithmetic to draw the Mandelbrot set. Each result becomes a dot or a # in screen RAM.' },
   { id: 'cycles', runner: 'mos6502', block: 'cpu', title: 'Inside the 6502', note: 'Follow the program counter and bus as a short program writes to screen memory.' },
   { id: 'lcd', runner: 'gameboy', block: 'display', title: 'Scanning the LCD', note: 'The CPU scrolls the skyline by one pixel every frame. Hold Right to invert the LCD palette.' },
+  { id: 'squares', runner: 'sparc64', block: 'bus', title: 'Two cores, one result', note: 'Follow the two partial sums into shared RAM. Each core reads the other sum and computes the total.' },
   { id: 'dos', runner: 'ao486', block: 'floppy', speed: 'max', title: 'Booting MS-DOS', note: 'Boot MS-DOS 6.22 from a floppy. At the A:\\> prompt, type VER and press Enter.' },
+  { id: 'pipeline', runner: 'riscv_pipeline', block: 'cpu', title: 'Inside a five-stage CPU', note: 'Watch instructions move between stages. When Echo > appears, send a line to see it travel through the UART.' },
   { id: 'xv6', runner: 'riscv', block: 'display', title: 'Booting xv6', note: 'Watch the kernel start, then type ls and press Enter at the shell prompt.' },
   { id: 'linux', runner: 'riscv_linux', block: 'display', title: 'Booting Linux', note: 'Linux starts in RAM and sends its boot log through the UART. Booting can take several minutes.' }
 ] as const;
@@ -102,12 +125,15 @@ export function viewLink(href: string, runner: Runner, tab: string, speed: strin
   const view = Object.entries(views).find(([, id]) => id === tab)?.[0] ?? 'system';
   url.hash = '';
   url.search = new URLSearchParams({ runner, view }).toString();
-  if (demo && demos.some(d => d.runner === runner && d.id === demo)) url.searchParams.set('demo', demo);
+  const example = demos.find(d => d.runner === runner && d.id === demo);
+  if (example) url.searchParams.set('demo', example.id);
   if (focus && Object.hasOwn(blocksFor(runner), focus)) url.searchParams.set('focus', focus);
   else if (focus === null && url.searchParams.has('demo')) url.searchParams.set('focus', 'none');
   if (inset !== undefined && (view === 'schematic' || view === 'components')) {
     url.searchParams.set('inset', inset ? '1' : '0');
   }
-  if (speed === 'slow' || speed === 'max') url.searchParams.set('speed', speed);
+  if (speed === 'slow' || speed === 'max' || (speed === 'normal' && example && 'speed' in example)) {
+    url.searchParams.set('speed', speed);
+  }
   return url.href;
 }

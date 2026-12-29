@@ -1,3 +1,4 @@
+import { SparcBoard } from '../../sparc64/board';
 import { Ao486Pc, pcCounters } from '../../ao486/pc';
 import { readMemoryWindow, writeMappedKey } from '../services/machine_io';
 import { Apple2Keyboard, hasApple2Keyboard } from '../services/apple2_keyboard';
@@ -12,6 +13,7 @@ import type {
 
 export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
   let pc: Ao486Pc | undefined;
+  let sparc: SparcBoard | undefined;
   let keyboard: Apple2Keyboard | undefined;
   let syncInstruction: (() => void) | undefined;
   const io = {
@@ -35,7 +37,12 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
   async function boot(): Promise<MachineMetadata> {
     const log: string[] = [];
     const watches: string[] = [];
-    if (init.preset.id === 'ao486') {
+    if (init.preset.id === 'sparc64') {
+      sparc = new SparcBoard(sim);
+      io.enabled = true;
+      watches.push(...io.ioConfig.watchSignals);
+      log.push('SPARC64 ready. Both cores will run the sum of squares program.');
+    } else if (init.preset.id === 'ao486') {
       if (!init.pcMedia || sim.runner_kind() !== 'ao486') throw new Error('AO486 requires its CPU and boot media');
       pc = new Ao486Pc(sim, init.pcMedia);
       io.enabled = true;
@@ -129,8 +136,15 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
     const stops = breakpoints.map(bp => ({ ...bp, index: sim.get_signal_idx(bp.name) }));
     while (out.cycles_run < count) {
       const ticks = stops.length || syncInstruction ? 1 : count - out.cycles_run;
-      const runner = io.enabled && !keyboard && !pc && sim.runner_run_cycles(ticks, key ?? 0, key != null && !out.key_cleared);
-      if (pc) {
+      const runner = io.enabled && !keyboard && !pc && !sparc && sim.runner_run_cycles(ticks, key ?? 0, key != null && !out.key_cleared);
+      if (sparc) {
+        out.cycles_run += sparc.run(ticks);
+        sim.captureTraceIfEnabled();
+        if (sparc.finished) {
+          out.finished = sparc.finished;
+          return out;
+        }
+      } else if (pc) {
         if (key != null && !out.key_cleared) {
           pc.enqueue(key);
           out.key_cleared = true;
@@ -194,19 +208,25 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
       case 'screen':
       case 'read': {
         const { offset, length, mapped, addressSpace } = command;
-        if (pc && command.type === 'screen') return { bytes: pc.screen() };
+        if (command.type === 'screen') {
+          if (pc) return { bytes: pc.screen() };
+          if (sparc) return { bytes: sparc.screen() };
+        }
         const read = (start: number, count: number) => pc
           ? pc.ram.slice(start, start + count) : sim.memory_read(start, count, { mapped });
         return { bytes: addressSpace
           ? readMemoryWindow(read, offset, length, addressSpace) : read(offset, length) };
       }
       case 'write': {
+        // A read witness must continue to identify the operand the core saw.
+        if (sparc) return { ok: false };
         const ok = pc ? pc.write(command.address, Uint8Array.of(command.value))
           : sim.memory_write_byte(command.address, command.value, { mapped: command.mapped });
         syncInstruction?.();
         return { ok, snapshot: snapshot() };
       }
       case 'load': {
+        if (sparc) return { ok: false };
         const ok = pc ? !command.rom && pc.write(command.offset, command.bytes)
           : command.rom ? sim.runner_load_rom(command.bytes, command.offset)
           : sim.memory_load(command.bytes, command.offset, { isRom: false });
@@ -226,7 +246,8 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
       case 'reset': {
         uartLength = -1;
         const enabled = sim.trace_enabled();
-        if (command.releaseCycles == null) sim.reset();
+        if (sparc) sparc.reset();
+        else if (command.releaseCycles == null) sim.reset();
         else resetBoard(sim, command.releaseCycles);
         if (pc) pc = new Ao486Pc(sim, pc.media);
         if (keyboard) keyboard = new Apple2Keyboard(sim);

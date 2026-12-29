@@ -11,7 +11,7 @@ const sampleMs = Number(length), warmupMs = Number(warm), pairs = Number(count);
 assert(Number.isSafeInteger(sampleMs) && sampleMs >= 250);
 assert(Number.isSafeInteger(warmupMs) && warmupMs >= 200);
 assert(Number.isSafeInteger(pairs) && pairs > 0);
-const selected = ids.length ? ids : ['video', 'glider', 'cycles', 'lcd', 'xv6', 'linux'];
+const selected = ids.length ? ids : ['video', 'glider', 'cycles', 'lcd', 'xv6', 'linux', 'pipeline', 'squares'];
 assert.equal(new Set(selected).size, selected.length, 'Expected unique demo IDs');
 const targets = selected.map(id => {
   const demo = demos.find(d => d.id === id);
@@ -66,7 +66,17 @@ async function benchmark(page: Page, baseUrl: string, demo: Demo) {
   assert.equal(await page.inputValue('#runSpeed'), 'normal');
   const backend = await page.inputValue('#backendSelect');
   const measure = async (enabled: boolean) => {
+    // W1 stops after 3,663 cycles. Start every trial on this finite
+    // workload from the same cold state, excluding reset from timing.
+    if (demo.id === 'squares') {
+      assert(sampleMs + warmupMs <= 8000, 'For squares use at most 8000 ms of sampling plus warmup');
+      await page.click('#pauseBtn');
+      await page.waitForSelector('#executionState[data-state=Paused]');
+      await page.click('#resetBtn');
+      await page.waitForFunction(() => document.getElementById('cycleCount')!.textContent === '0');
+    }
     await page.setChecked('#sampleActivity', enabled);
+    if (demo.id === 'squares') await page.click('#runBtn');
     await Bun.sleep(warmupMs);
     const start = await sample(page, cdp, enabled);
     await Bun.sleep(sampleMs);

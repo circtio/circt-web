@@ -1,3 +1,5 @@
+import { pipelinePreset } from '../../rv32_pipeline/preset';
+import { sparcPreset } from '../../sparc64/preset';
 import { ao486Preset } from '../../ao486/preset';
 import { views } from '../../overview/lib/catalog';
 import {
@@ -53,6 +55,8 @@ const GENERIC_PRESET = Object.freeze({
 const mergedPresets: Record<string, Unsafe> = {
   generic: GENERIC_PRESET,
   ao486: ao486Preset,
+  sparc64: sparcPreset,
+  riscv_pipeline: pipelinePreset,
   ...(GENERATED_RUNNER_PRESETS && typeof GENERATED_RUNNER_PRESETS === 'object' ? GENERATED_RUNNER_PRESETS : {})
 };
 
@@ -61,7 +65,7 @@ const generatedOrder = Array.isArray(GENERATED_RUNNER_ORDER)
   : Object.keys(mergedPresets);
 
 export const RUNNER_ORDER = Object.freeze(
-  uniqueTokens(['generic', ...generatedOrder, 'ao486']).filter((id) => mergedPresets[id])
+  uniqueTokens(['generic', ...generatedOrder, 'ao486', 'sparc64', 'riscv_pipeline']).filter((id) => mergedPresets[id])
 );
 
 const normalizedPresets: Record<string, Unsafe> = {};
@@ -86,7 +90,7 @@ export function startupRunnerId(search: string, fallback: string): string {
   const requested = params.get('runner');
   if (requested === 'generic' && Object.hasOwn(views, params.get('view') ?? '')) return 'generic';
   return requested && RUNNER_ORDER.includes(requested) &&
-    ['cpu', 'apple2', 'mos6502', 'riscv', 'riscv_linux', 'gameboy', 'ao486'].includes(requested)
+    ['cpu', 'apple2', 'mos6502', 'riscv', 'riscv_linux', 'gameboy', 'ao486', 'sparc64', 'riscv_pipeline'].includes(requested)
     ? requested
     : fallback;
 }

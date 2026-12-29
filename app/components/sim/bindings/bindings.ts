@@ -71,7 +71,7 @@ export function bindSimBindings({
     }
   });
 
-  listeners.on(dom.resetBtn, 'click', async () => {
+  async function resetSimulation() {
     if (!runtime.sim) {
       return;
     }
@@ -98,16 +98,21 @@ export function bindSimBindings({
       if (runtime.sim !== target) return;
       finishReset(traceEnabled);
       log('Simulator reset');
+      return true;
     } catch (error) {
       if (runtime.sim === target) log('Reset failed: ' + error);
     }
-  });
+  }
 
-  listeners.on(dom.stepBtn, 'click', () => {
+  listeners.on(dom.resetBtn, 'click', resetSimulation);
+
+  listeners.on(dom.stepBtn, 'click', async () => {
+    if (runtime.sim?.finished && !await resetSimulation()) return;
     sim.step();
   });
 
-  listeners.on(dom.runBtn, 'click', () => {
+  listeners.on(dom.runBtn, 'click', async () => {
+    if (runtime.sim?.finished && !await resetSimulation()) return;
     startSimulation({
       runtime, state,
       resetThroughputSampling: sim.resetThroughputSampling,

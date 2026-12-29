@@ -52,7 +52,9 @@ local build. Choosing a demo starts a new run in the same tab.
 | `?runner=cpu&demo=mandelbrot&speed=max` | Watch the CPU8 compute a fractal one character at a time. |
 | `?runner=mos6502&demo=cycles` | Follow the 6502 as it writes successive letters. |
 | `?runner=gameboy&demo=lcd` | Hold Right to invert the scrolling skyline's palette. |
+| `?runner=sparc64&demo=squares` | Follow the two cores as they exchange partial sums and verify the result in RAM. |
 | `?runner=ao486&demo=dos` | Watch the floppy boot MS-DOS 6.22. At `A:\>`, type `VER` and press Enter. |
+| `?runner=riscv_pipeline&demo=pipeline` | Watch the five pipeline stages. At `Echo >`, send a line through the serial port. |
 | `?runner=riscv&demo=xv6` | Wait for the xv6 shell and type `ls`. |
 | `?runner=riscv_linux&demo=linux` | Follow Linux boot messages on the serial console. Booting can take many minutes. |
 
@@ -110,6 +112,42 @@ ruby tools/ao486/build.rb "$CIRCT_WORKSPACE_ROOT"
 ruby tools/ao486/generate_bootstrap.rb "$CIRCT_WORKSPACE_ROOT" > app/components/ao486/boot_patches.ts
 ```
 
+### SPARC64 and five-stage RISC-V
+
+**Two cores, one result** runs the W1 dual-core sum-of-squares guest. Each
+core reads four operands, writes its partial sum to shared RAM and reads the
+other core’s sum. **From reads** shows a running calculation from observed
+inputs. **Partial** appears when the store is acknowledged. The simulation
+stops when the guest reports the outcome. The bundled program verifies
+87 + 940 = 1,027 at cycle 3,663. Choose **Run** to replay or **Reset** to
+inspect the starting state. The memory view is read-only for this guest.
+
+The [W1 model](assets/sparc64/NOTICE) is distributed under
+[GPLv2](assets/sparc64/COPYING). **Model source** in the display header
+downloads its [complete source archive](assets/sparc64/source.tar.gz).
+Extract it and follow `BUILD.txt` to rebuild the standalone WebAssembly module.
+The hierarchy shows two levels of hardware interfaces. The activity strip
+follows the mailbox at `$1000` and counts acknowledged Wishbone transfers.
+
+**Inside a five-stage CPU** uses the RV32 pipeline design with the IR
+interpreter. Choose **Slow** to follow instructions through the five stages,
+including stalls, branch redirects and register forwarding. The bundled
+UART program uses 32-bit instructions. The Memory and Writeback addresses
+are recovered from its saved next addresses by subtracting four bytes.
+
+To regenerate both boards from the CIRCT workspace used for AO486, install
+the workspace native IR tools, the SPARCV9 and RISC-V LLVM 19 toolchains,
+Verilator and Emscripten. Initialize `examples/sparc64/reference` in the
+workspace before running these commands from the web checkout.
+
+```sh
+out=$(mktemp -d)
+ruby tools/sparc64/build.rb "$CIRCT_WORKSPACE_ROOT" "$out/w1"
+ruby tools/sparc64/firmware.rb "$CIRCT_WORKSPACE_ROOT" "$out/guest"
+python3 tools/sparc64/package.py "$out/w1" "$out/guest"
+ruby tools/rv32_pipeline/generate.rb "$CIRCT_WORKSPACE_ROOT"
+```
+
 ### Other views
 
 With the tab bar focused, use **Left** or **Right** to switch views.
@@ -145,8 +183,9 @@ bun run build:prod
 
 These commands exercise the browser code, check the shipped simulator
 binaries in unit tests and bundle the app and workers. Repeat the frozen
-install after editing the visualizer. Loading the board presets also
-requires the generated hardware plans, source bundles and software assets.
+install after editing the visualizer. The SPARC64 and RV32 pipeline demos
+run directly in this build. AO486 prompts for local media. The other runners
+require the workspace’s generated hardware plans, source bundles and software assets.
 When default media are missing at build time, the Apple II, MOS 6502 and
 Game Boy runners use the built-in video, counter and LCD programs respectively.
 The LCD demo uses minimal boot firmware. Some local cartridges need the full
@@ -179,8 +218,10 @@ production bundle. See the [test levels](https://github.com/circtio/circt-docs/b
 for the required browser install and asset generation.
 
 After a production build, run `bun run bench:overview` to compare activity
-off and on in Chromium for the six generated presets with tracing off.
-Add `dos` to an explicit list of demo IDs after a private DOS build. It reports
+off and on in Chromium for the six generated presets, the five-stage
+pipeline and W1 with tracing off. Each W1 trial starts from reset to fit
+inside its finite run. Add `dos` to an explicit list of demo IDs after a
+private DOS build. The benchmark reports
 median throughput, main-thread time and paired differences, and checks
 the bounds on history and DOM size. For a quick two-board check, use
 `bun run bench:overview 500 300 1 glider lcd` (sample milliseconds,

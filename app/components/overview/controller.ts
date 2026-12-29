@@ -1,3 +1,7 @@
+import { renderPipeline } from '../rv32_pipeline/display';
+import { renderSparcDisplay } from '../sparc64/display';
+import { decodeSparcScreen } from '../sparc64/screen';
+import { guest } from '../sparc64/model';
 import { html, render } from 'lit';
 import { setReadoutText } from '../../core/lib/dom_updates';
 import type { AppState } from '../../types/state';
@@ -27,6 +31,8 @@ export class SystemOverview {
   private readonly root = byId('ioTab');
   private readonly rate = byId('achievedSpeed');
   private readonly shell = byId('appShell');
+  private readonly pipeline = byId('pipelineDisplay');
+  private readonly sparc = byId('sparcDisplay');
   private readonly boot = byId('dosBoot');
   private bootFile = -1;
   private promptReached = false;
@@ -145,6 +151,9 @@ export class SystemOverview {
     this.root.dataset.runner = this.runner;
     byId('screenName').textContent = boards[this.runner].screen;
     byId('apple2HiresCanvas').setAttribute('aria-label', this.runner === 'ao486' ? 'VGA text display' : 'Graphics display');
+    this.pipeline.hidden = this.runner !== 'riscv_pipeline';
+    this.sparc.hidden = this.runner !== 'sparc64';
+    byId('sparcSource').hidden = this.sparc.hidden;
     this.boot.hidden = this.runner !== 'ao486';
     this.bootFile = -1;
     this.promptReached = false;
@@ -174,10 +183,12 @@ export class SystemOverview {
 
   resetActivity() {
     if (this.runner === 'ao486' && !this.state.cycle) this.updateBoot(true);
+    if (!this.sparc.hidden && !this.state.cycle) renderSparcDisplay(this.sparc, null);
     this.activityTime = new ActivityTime();
     this.snapshot = undefined;
     this.sampler = this.pins && this.enabled ? new ActivitySampler(this.runner, this.pins, this.runtime.irMeta) : undefined;
     const sources: Block[] = this.runner === 'generic' ? ['input', 'cpu', 'display']
+      : this.runner === 'sparc64' ? ['cpu', 'cpu1', 'bus']
       : this.runner === 'ao486' ? ['cpu', 'memory', 'floppy']
       : this.runner === 'gameboy' ? ['cpu', 'memory', 'display'] : ['cpu', 'memory', 'bus'];
     this.histories = sources.map(id => new History(id));
@@ -224,6 +235,12 @@ export class SystemOverview {
     this.schedulePaint(performance.now());
   }
 
+  sparcScreen(packet: Uint8Array) {
+    if (this.runner !== 'sparc64' || this.pins !== this.runtime.sim) return;
+    renderSparcDisplay(this.sparc, decodeSparcScreen(packet));
+    this.screenBytes(guest.mailboxBase, packet.subarray(0, guest.mailboxSize));
+  }
+
   screenBytes(start: number, bytes: Uint8Array) {
     if (this.runner === 'ao486' && this.pins === this.runtime.sim) this.updateBoot(!this.state.cycle);
     if (!this.enabled || !this.visible || !this.pins || this.pins !== this.runtime.sim) return;
@@ -251,6 +268,12 @@ export class SystemOverview {
       else this.renderPorts();
     }
     if (!this.visible) return;
+    // Paint the stage strip and fetch PC from the same worker snapshot.
+    // Stages remain visible when history sampling is turned off.
+    if (!this.pipeline.hidden && !this.enabled) {
+      if (this.state.running) this.schedulePaint(performance.now());
+      else this.paint();
+    }
     if (this.state.cycle !== this.lastCycle || !this.state.running) this.sample(this.state.cycle);
     if (this.lastPaint === -Infinity || (!this.state.running && this.enabled)) this.paint();
   }
@@ -288,9 +311,11 @@ export class SystemOverview {
     this.lastPaint = performance.now();
     if (this.runner === 'generic' && this.state.running) this.renderPorts();
     if (this.inset) return;
+    if (!this.pipeline.hidden) renderPipeline(this.pipeline, this.pins);
     render(systemMap({
       runner: this.runner, snapshot: this.snapshot, focus: this.focus,
       demo: this.runtime.gameboy?.isDefault === false ? undefined : this.demo, sampling: this.enabled,
+      complete: this.runner === 'sparc64' && !!(this.runtime.sim as { finished?: string }).finished,
       bootFile: bootFiles[this.bootFile], promptReached: this.promptReached,
       select: this.select, toggle: this.toggle, explore: this.explore
     }), this.map);

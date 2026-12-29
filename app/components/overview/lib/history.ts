@@ -1,5 +1,5 @@
 import type { ActivitySnapshot, Reading } from './activity';
-import type { Block, Runner } from './catalog';
+import { isSerial, type Block, type Runner } from './catalog';
 
 export const HISTORY_SIZE = 48;
 const REGIONS = 32;
@@ -69,9 +69,9 @@ export class MemoryActivity {
   private time = -1;
 
   constructor(private readonly runner: Runner) {
-    this.screen = runner === 'cpu' || runner === 'apple2' || runner === 'mos6502' || runner === 'ao486';
+    this.screen = runner === 'cpu' || runner === 'apple2' || runner === 'mos6502' || runner === 'ao486' || runner === 'sparc64';
     if (runner === 'gameboy') this.length = 65536;
-    if (runner === 'riscv' || runner === 'riscv_linux') {
+    if (isSerial(runner)) {
       this.start = 0x80000000;
       // The stock xv6 fast boot sets PHYSTOP to $80200000. Linux boots
       // with the full 128 MiB region described by its device tree.
@@ -133,13 +133,14 @@ export class MemoryActivity {
   get label() {
     if (this.runner === 'gameboy') return 'Cartridge bus';
     if (this.runner === 'ao486') return 'VGA text RAM';
+    if (this.runner === 'sparc64') return 'Shared mailbox';
     return this.screen ? 'Screen RAM' : 'Data addresses';
   }
 }
 
 export function formatValue(reading: Reading) {
   if (reading.value === null) return '—';
-  if (reading.label === 'Frame' || reading.label === 'TX bytes' || reading.label === 'Sectors' ||
+  if (reading.label === 'Frame' || reading.label === 'TX bytes' || reading.label === 'Sectors' || reading.label === 'Transfers' ||
       reading.label === 'Keys' || reading.bits === 1) {
     return String(reading.value);
   }

@@ -113,7 +113,8 @@ export async function readExecutionPlan(
     if (!local) throw new Error('Reload the saved plan file');
     bytes = local;
   } else {
-    if (!/^\.\/assets\/fixtures\/[\w-]+\/ir\/[\w-]+\.rhdp$/.test(descriptor.path)) {
+    if (descriptor.path !== './assets/rv32_pipeline/model.rhdp' &&
+        !/^\.\/assets\/fixtures\/[\w-]+\/ir\/[\w-]+\.rhdp$/.test(descriptor.path)) {
       throw new Error('Invalid model path');
     }
     const response = await request(descriptor.path);

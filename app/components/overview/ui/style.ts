@@ -124,8 +124,8 @@ export const OVERVIEW_STYLE = String.raw`
   .io-keyboard-panel .ui-icon { color: var(--muted); width: 18px; height: 18px; }
   #apple2KeyInput { width: 48px; text-align: center; }
   #apple2KeyStatus { margin-left: auto; font-size: 11px; white-space: nowrap; }
-  #ioTab:is([data-runner="riscv"], [data-runner="riscv_linux"], [data-runner="ao486"]) #apple2KeyStatus { display: none; }
-  #ioTab:is([data-runner="riscv"], [data-runner="riscv_linux"], [data-runner="ao486"]) #apple2KeyInput {
+  #ioTab:is([data-runner="riscv"], [data-runner="riscv_linux"], [data-runner="riscv_pipeline"], [data-runner="ao486"]) #apple2KeyStatus { display: none; }
+  #ioTab:is([data-runner="riscv"], [data-runner="riscv_linux"], [data-runner="riscv_pipeline"], [data-runner="ao486"]) #apple2KeyInput {
     flex: 1;
     min-width: 0;
     text-align: left;
@@ -177,6 +177,13 @@ export const OVERVIEW_STYLE = String.raw`
   #ioTab [data-block="display"] { --ink: var(--live); --x: 82%; --y: 25%; }
   #ioTab [data-block="sound"] { --ink: var(--rose); --x: 82%; --y: 75%; }
   #ioTab :is([data-block="bus"], [data-block="floppy"]) { --ink: var(--sky); --x: 82%; --y: 75%; }
+  #ioTab[data-runner="sparc64"] [data-block="cpu"] { --x: 18%; --y: 25%; }
+  #ioTab[data-runner="sparc64"] [data-block="cpu1"] { --ink: var(--violet); --x: 18%; --y: 75%; }
+  #ioTab[data-runner="sparc64"] [data-block="bus"] { --x: 50%; --y: 50%; }
+  #ioTab[data-runner="sparc64"] [data-block="memory"] { --ink: var(--warn); --x: 82%; --y: 75%; }
+  #ioTab[data-runner="sparc64"] .io-keyboard-panel { display: none; }
+  #sparcSource { font-size: 11px; color: var(--muted); }
+  #sparcSource:hover { color: var(--accent); }
   .map-wire, .map-pulse { stroke: var(--ink); vector-effect: non-scaling-stroke; stroke-linejoin: round; }
   .map-wire { stroke-width: 1.3; opacity: .42; }
   .map-pulse { stroke-width: 2.2; }
@@ -216,7 +223,7 @@ export const OVERVIEW_STYLE = String.raw`
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .map-node[data-block="cpu"] {
+  .map-node.center-node {
     width: 23%;
     height: clamp(96px, 19cqw, 138px);
     max-width: 160px;
@@ -224,8 +231,8 @@ export const OVERVIEW_STYLE = String.raw`
     border-color: var(--accent);
     background-color: var(--accent-bg);
   }
-  .map-node[data-block="cpu"] .ui-icon { width: 28px; height: 28px; }
-  .map-node[data-block="cpu"]::before, .map-node[data-block="cpu"]::after {
+  .map-node.center-node .ui-icon { width: 28px; height: 28px; }
+  .map-node.center-node::before, .map-node.center-node::after {
     content: '';
     position: absolute;
     height: 6px;
@@ -233,7 +240,7 @@ export const OVERVIEW_STYLE = String.raw`
     top: -7px;
     background: repeating-linear-gradient(to right, var(--border) 0 4px,transparent 4px 10px);
   }
-  .map-node[data-block="cpu"]::after { top: 100%; margin-top: 1px; }
+  .map-node.center-node::after { top: 100%; margin-top: 1px; }
   .map-light {
     position: absolute;
     width: 6px;
@@ -420,7 +427,7 @@ export const OVERVIEW_STYLE = String.raw`
     .map-info { padding: 12px; gap: 8px; }
     .map-info p { font-size: 12px; }
     .map-node { width: 28%; }
-    .map-node[data-block="cpu"] { width: 26%; }
+    .map-node.center-node { width: 26%; }
     .map-node strong { font-size: 11px; }
     .board-heading { padding: 10px 12px; }
     .io-toggle-row { gap: 7px; }

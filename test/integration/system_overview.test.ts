@@ -152,6 +152,16 @@ test('hardware demos boot the selected board without external game media and acc
         await panel.getByRole('heading', { name: 'local.gb' }).waitFor();
         await panel.getByRole('button', { name: 'Moonlit skyline', exact: true }).click();
         await panel.getByRole('heading', { name: 'Moonlit skyline' }).waitFor();
+      } else if (demo.id === 'squares') {
+        await page.waitForSelector('#sparcDisplay [data-core="1"]');
+        assert.equal(await page.isVisible('#apple2TextScreen'), false);
+        assert.equal(await page.isVisible('#apple2KeyInput'), false);
+        await page.waitForSelector('.map-node[data-block="bus"] span:text-matches("[0-9]+ ACK")');
+      } else if (demo.id === 'pipeline') {
+        await page.waitForSelector('#pipelineDisplay [data-stage="EX"]');
+        assert.equal(await page.isVisible('#sparcDisplay'), false);
+        assert.equal(await page.isVisible('#dosBoot'), false);
+        await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.includes('Echo >'));
       } else if (demo.id === 'dos') {
         assert.equal(await page.inputValue('#runSpeed'), 'max');
         await page.waitForFunction(() => document.querySelector('.map-node[data-block="floppy"] span')

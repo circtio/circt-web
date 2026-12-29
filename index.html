@@ -195,6 +195,7 @@
           <section class="io-display-panel board-panel">
             <div class="board-heading">
               <h2 id="screenName">Display</h2>
+              <a id="sparcSource" href="./assets/sparc64/source.tar.gz" download hidden>Model source · GPLv2</a>
               <div id="dosBoot" role="status" aria-label="Boot progress" hidden></div>
               <div class="io-toggle-row">
                 <label class="toggle-pill"><input id="toggleHires" type="checkbox" /> Hi-res</label>
@@ -202,9 +203,11 @@
                 <label class="toggle-pill"><input id="toggleSound" type="checkbox" /> Sound</label>
               </div>
             </div>
+            <div id="pipelineDisplay" hidden></div>
             <div class="screen-bezel">
               <pre id="apple2TextScreen" tabindex="0" aria-label="Text display" class="screen-output">Loading display…</pre>
               <canvas id="apple2HiresCanvas" tabindex="0" aria-label="Graphics display" class="hires-canvas" width="280" height="192" hidden></canvas>
+              <div id="sparcDisplay" hidden></div>
               <div id="portDisplay" hidden></div>
             </div>
             <div class="io-keyboard-panel">

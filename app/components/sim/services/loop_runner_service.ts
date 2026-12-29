@@ -362,6 +362,10 @@ export function createSimLoopRunnerService({
         if (state.running) scheduleRunFrame(runtime, requestFrame, runFrame);
         return;
       }
+      if ('finished' in result && result.finished) {
+        setRunningState(false);
+        log('Guest program ' + result.finished + ' at cycle ' + state.cycle);
+      }
       const hit = result.hit;
       if (hit) {
         setRunningState(false);
@@ -420,6 +424,10 @@ export function createSimLoopRunnerService({
           if (!result) {
             if (board?.usingFallback) break;
             return;
+          }
+          if ('finished' in result && result.finished) {
+            remaining = 0;
+            break;
           }
           remaining -= result.cycles_run;
         }

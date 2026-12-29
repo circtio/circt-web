@@ -11,6 +11,7 @@ export interface Reading {
 
 export interface ActivitySnapshot {
   cpu: Reading;
+  cpu1: Reading;
   memory: Reading;
   bus: Reading;
   input: Reading;
@@ -157,6 +158,7 @@ function screenAddress(runner: string, address: number | null) {
 export class ActivitySampler {
   private cpu = new Meter('PC');
   private memory = new Meter('Address');
+  private cpu1 = new Meter('Core 1 PC');
   private bus = new Meter('Data');
   private input = new Meter('Input');
   private display = new Meter('Display');
@@ -222,6 +224,28 @@ export class ActivitySampler {
         this.sound = meter('Audio L', 16, 'audio_l');
         break;
       }
+      case 'sparc64': {
+        // Each 48-bit PC is exactly representable in JS. The W1 memory
+        // interface exposes a 40-bit physical address with requester tags.
+        const pair = (name: string, bits: number) => {
+          const lo = read(name + '_lo'), hi = read(name + '_hi');
+          const mask = 2 ** (bits - 32) - 1;
+          return () => {
+            const low = lo(), high = hi();
+            return low == null || high == null ? null : (high & mask) * 0x100000000 + low;
+          };
+        };
+        this.cpu = new Meter('Core 0 PC', 48, pair('core0_pc', 48));
+        this.cpu1 = new Meter('Core 1 PC', 48, pair('core1_pc', 48));
+        const count = read('wb_count'), we = read('wb_we'), address = pair('wb_addr', 40);
+        this.bus = new Meter('Transfers', 32, count);
+        this.memory = new Meter('Last address', 40, () => count() ? address() : null);
+        this.direction = () => count() ? (we() ? 'write' : 'read') : null;
+        this.dataIn = this.dataOut = read('wb_data_lo');
+        const stores = read('mailbox_writes'), result = read('mailbox_result');
+        this.display = new Meter('Result', 32, () => (stores() ?? 0) & 2 ? result() : null);
+        break;
+      }
       case 'ao486': {
         this.cpu = meter('EIP', 32, 'trace_wr_eip');
         const address = read('avm_address');
@@ -248,7 +272,8 @@ export class ActivitySampler {
       }
       case 'riscv':
       case 'riscv_linux':
-        this.cpu = meter('PC', 32, 'debug_pc');
+      case 'riscv_pipeline':
+        this.cpu = this.runner === 'riscv_pipeline' ? meter('Fetch PC', 32, 'inst_addr') : meter('PC', 32, 'debug_pc');
         this.memory = meter('Data address', 32, 'data_addr');
         this.direction = strobes(read('data_re'), read('data_we'));
         this.dataIn = read('data_rdata');
@@ -264,9 +289,9 @@ export class ActivitySampler {
         this.cpu = representative(sim, meta, meta?.names?.filter(name => !ports.has(name)) ?? [], 'Internal');
       }
     }
-    if (this.memory.bits) this.bus = new Meter('Data', this.memory.bits === 32 ? 32 : 8);
+    if (this.memory.bits && !this.bus.bits) this.bus = new Meter('Data', this.memory.bits === 32 ? 32 : 8);
     this.snapshot = {
-      cpu: this.cpu, memory: this.memory, bus: this.bus, input: this.input,
+      cpu: this.cpu, cpu1: this.cpu1, memory: this.memory, bus: this.bus, input: this.input,
       display: this.display, sound: this.sound, floppy: this.floppy, operation: null,
       address: null, addressBits: this.memory.bits, data: null, dataBits: this.bus.bits
     };
@@ -291,6 +316,15 @@ export class ActivitySampler {
       : operation === 'read' || this.runner === 'apple2' || ao486 ? this.dataIn() : null;
     this.cpu.observe(first, fade);
     this.memory.observe(first, fade);
+    if (this.runner === 'sparc64') {
+      this.cpu1.observe(first, fade);
+      this.bus.observeCount(first, fade);
+      this.display.observe(first, fade);
+      view.operation = operation;
+      view.address = this.memory.value;
+      view.data = data;
+      return view;
+    }
     this.bus.observe(first, fade, !first && operation !== view.operation, data);
     this.bus.label = operation === 'write' ? 'Write' : ao486 && data != null ? 'Read data' : operation === 'read' ? 'Read'
       : this.runner === 'apple2' ? 'RAM out' : 'Data';

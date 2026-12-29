@@ -222,6 +222,10 @@ export function createApple2VisualController({
       bytes = sim?.memory_read?.(start, length, { mapped: !hires }) ?? new Uint8Array();
     }
 
+    if (displayMode === 'sparc64') {
+      runtime.overview?.sparcScreen(bytes);
+      return;
+    }
     if (vga) {
       if (bytes?.length >= VGA_BYTES) {
         vga.draw(bytes);
