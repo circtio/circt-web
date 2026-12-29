@@ -38,7 +38,7 @@ test('bindSimBindings starts run loop and supports teardown', () => {
     sim: {},
     parser: { reset: () => {} }
   };
-  const runFrame = () => {};
+  const runFrame = () => calls.push(['frame']);
 
   const teardown = bindSimBindings({
     dom,
@@ -85,11 +85,12 @@ test('bindSimBindings starts run loop and supports teardown', () => {
   });
 
   dom.runBtn.dispatchEvent(new Event('click'));
-  assert.deepEqual(calls, [
-    ['setRunningState', true],
-    ['refreshStatus'],
-    ['raf', runFrame]
-  ]);
+  assert.deepEqual(calls.map(call => call[0]), ['setRunningState', 'refreshStatus', 'raf']);
+  assert.deepEqual(calls[0], ['setRunningState', true]);
+  const next = calls[2][1];
+  assert(typeof next === 'function');
+  next();
+  assert.deepEqual(calls[3], ['frame']);
 
   calls.length = 0;
   teardown();

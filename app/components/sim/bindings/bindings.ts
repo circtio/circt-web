@@ -135,8 +135,8 @@ export function bindSimBindings({
   });
 
   function refreshTraceMode() {
-    // No further simulation poll is guaranteed when tracing stops or the
-    // machine is paused. Clear or initialize the wire colors immediately.
+    // Reflect recording changes in the schematic toolbar even while
+    // paused. Live wire colors are independent of waveform recording.
     if (state.activeTab === 'componentGraphTab') components.refreshActiveTab();
     sim.refreshStatus();
   }

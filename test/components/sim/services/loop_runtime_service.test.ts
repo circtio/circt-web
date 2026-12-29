@@ -98,6 +98,23 @@ test('shouldRefreshUiAfterRun suppresses follower refresh while running when tra
   }), true);
 });
 
+test('a pending paced frame cannot double a resumed clock or advance the next runner', () => {
+  const frames: Array<() => void> = [];
+  const runtime = { sim: {} };
+  let ticks = 0;
+  const schedule = () => scheduleRunFrame(runtime, cb => frames.push(cb), () => ticks++);
+  schedule();
+  schedule();
+  frames[0]();
+  assert.equal(ticks, 0);
+  frames[1]();
+  assert.equal(ticks, 1);
+  schedule();
+  runtime.sim = {};
+  frames[2]();
+  assert.equal(ticks, 1);
+});
+
 test('Game Boy schedules one visible task and drops callbacks from a previous run or board', () => {
   const tasks: Array<() => void> = [];
   const frames: Array<() => void> = [];
