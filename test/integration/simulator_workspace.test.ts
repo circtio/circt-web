@@ -26,6 +26,47 @@ async function checkBoardLayout(page: Page) {
   assert.ok(bounds.top >= bounds.controls && bounds.bottom <= bounds.panel, JSON.stringify(bounds));
 }
 
+test('a Pages cold start waits for isolation before loading the first board', { timeout: 60000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage();
+  // Serve the entry point with the same header limitations as GitHub Pages.
+  const url = session.baseUrl + '/index.html?runner=apple2';
+  await page.route(url, async route => {
+    const response = await route.fetch();
+    const headers = response.headers();
+    delete headers['cross-origin-opener-policy'];
+    delete headers['cross-origin-embedder-policy'];
+    await route.fulfill({ response, headers });
+  });
+  await page.addInitScript(() => {
+    const loads = JSON.parse(sessionStorage.getItem('loads') ?? '[]');
+    sessionStorage.setItem('loads', JSON.stringify([...loads, window.crossOriginIsolated]));
+    if (!window.crossOriginIsolated) {
+      const workers = navigator.serviceWorker;
+      const register = workers.register.bind(workers);
+      workers.register = async (...args) => {
+        // Let the test observe the page during a slow worker installation.
+        await new Promise(resolve => window.addEventListener('install-worker', resolve, { once: true }));
+        return register(...args);
+      };
+    }
+  });
+  await page.goto(url, { waitUntil: 'commit' });
+  await page.waitForFunction(() => !!customElements.get('rhdl-app-shell'));
+  const ranEarly = await page.evaluate(() => {
+    const started = '__RHDL_UX_STATE__' in window;
+    window.dispatchEvent(new Event('install-worker'));
+    return started;
+  });
+  assert.equal(ranEarly, false);
+  await page.waitForFunction(() => window.crossOriginIsolated);
+  await waitForApple2Startup(page);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem('loads')!)), [false, true]);
+  assert.equal(page.url(), url);
+  await page.close();
+});
+
 test('simulator keeps the runner, clock controls and board accessible across viewport changes',
   { timeout: 120000 }, async t => {
     const session = await startBrowserTest(t);

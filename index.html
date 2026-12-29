@@ -36,32 +36,6 @@
       }
       rhdl-app-shell:not(:defined) { visibility: hidden }
     </style>
-    <script>
-      (function registerCoiServiceWorker() {
-        if (!window.isSecureContext || window.crossOriginIsolated || !('serviceWorker' in navigator)) {
-          return;
-        }
-
-        const host = String(window.location.hostname || '');
-        const isGithubPages = host.endsWith('.github.io');
-        const isCirct = host === 'circt.io' || host === 'www.circt.io';
-        const isLocalhost = host === 'localhost' || host === '127.0.0.1' || host === '::1';
-        if (!isGithubPages && !isCirct && !isLocalhost) {
-          return;
-        }
-
-        navigator.serviceWorker.register('./coi-serviceworker.js').then((registration) => {
-          if (registration.waiting) {
-            registration.waiting.postMessage({ type: 'activate' });
-          }
-          if (!navigator.serviceWorker.controller) {
-            window.location.reload();
-          }
-        }).catch((error) => {
-          console.warn('Failed to register COI service worker:', error);
-        });
-      })();
-    </script>
     <!-- Dependencies bundled by Bun (see build.ts) -->
   </head>
   <body>

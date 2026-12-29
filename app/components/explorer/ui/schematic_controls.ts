@@ -258,12 +258,26 @@ export function attachSchematicControls({
     canvas.focus({ preventScroll: true });
     canvas.scrollIntoView({ block: 'nearest' });
   }, options);
-  search.addEventListener('submit', event => { event.preventDefault(); find(); }, options);
+  // WebKit can consume Enter in a native datalist without submitting the
+  // form. Preserve native suggestion selection, then handle the key release
+  // only when neither a replacement nor a submit already ran the search.
+  let pendingEnter = false;
+  function submitQuery() {
+    pendingEnter = false;
+    find();
+  }
+  search.addEventListener('submit', event => { event.preventDefault(); submitQuery(); }, options);
+  input.addEventListener('keydown', event => {
+    pendingEnter = event.key === 'Enter' && !event.isComposing;
+  }, options);
+  input.addEventListener('keyup', event => {
+    if (event.key === 'Enter' && pendingEnter && !event.isComposing) submitQuery();
+  }, options);
   input.addEventListener('input', event => {
     input.setCustomValidity('');
     if (!input.value) choose();
     // A datalist selection is an atomic replacement, independent of Enter.
-    else if ((event as InputEvent).inputType === 'insertReplacementText') find();
+    else if ((event as InputEvent).inputType === 'insertReplacementText') submitQuery();
   }, options);
   center.addEventListener('click', () => { if (selected) { centerOn(selected); repaint(); } }, options);
   open.addEventListener('click', () => choose(selected, true), options);

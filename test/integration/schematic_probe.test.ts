@@ -42,6 +42,16 @@ test('probe the running Apple II, fit its routes and enter the timing hierarchy 
     return routes.length > 0 && routes.every(w => w.signalWidth === 16 && w.bus);
   }));
   await search('pc_debug');
+  // Some browsers consume Enter in the native datalist without submitting
+  // the form. The same search must work with and without a native submit.
+  const find = page.locator('.schematic-search input');
+  await find.fill('a_debug');
+  await find.dispatchEvent('keydown', { key: 'Enter' });
+  await find.dispatchEvent('keyup', { key: 'Enter' });
+  assert.equal(await name.textContent(), 'a_debug');
+  await find.fill('pc_debug');
+  await find.press('Enter');
+  assert.equal(await name.textContent(), 'pc_debug');
   await page.click('.schematic-probe [data-clear]');
   const point = await page.evaluate(() => {
     const graph = (window as Simulator).__RHDL_UX_STATE__!.components.graph!;
