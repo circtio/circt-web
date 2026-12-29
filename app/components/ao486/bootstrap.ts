@@ -6,6 +6,12 @@ for (const [first, last, pointer] of vectorRuns) {
   for (let n = first; n <= last; n++) vectors.setUint32(n * 4, pointer, true);
 }
 
+// CPU stores and floppy DMA share the same read-only ROM windows.
+export function isRom(address: number) {
+  return (address >= boot1Address && address < boot1Address + 0x8000)
+    || (address >= boot0Address && address < boot0Address + 0x10000);
+}
+
 // Match IrRunner#load_bios and #load_dos on a fresh PC with one 1.44 MiB
 // floppy. Keep the original ROMs and disk intact for subsequent cold resets.
 export function prepareBoot(ram: Uint8Array, boot0: Uint8Array, boot1: Uint8Array, disk: Uint8Array): void {
