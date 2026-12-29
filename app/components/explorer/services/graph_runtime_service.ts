@@ -67,6 +67,7 @@ interface LocalGraphHandle extends ExplorerGraphLike {
   home?: GraphViewport;
   spatialIndex: SpatialIndex;
   renderList: RenderList;
+  workerGeometry?: RenderList;
   renderLegendOverlay: (palette: ThemePalette) => void;
   containerCssWidth: number;
   containerCssHeight: number;
@@ -289,8 +290,7 @@ export function createExplorerGraphRuntimeService({
       return false;
     }
     graph.controls?.centerOnOpen();
-    const renderList = renderListRef || graph.renderList;
-    graph.renderer.render(renderList, viewport, palette);
+    graph.renderer.render(graph.workerGeometry ?? graph.renderList, viewport, palette);
     if (typeof graph.renderLegendOverlay === 'function') {
       graph.renderLegendOverlay(palette);
     }
@@ -459,6 +459,12 @@ export function createExplorerGraphRuntimeService({
       };
       const labelCanvas = addLayer('labels');
       const labelCtx = labelCanvas.getContext('2d');
+      // The offscreen worker can be a frame behind the label canvas. Paint
+      // each net's background with its text so rapidly changing values keep
+      // their contrast. Both layers share the nodes positioned by ELK.
+      const netRenderer = workerRenderer && labelCtx
+        ? createCanvasRenderer(labelCanvas, { externalOverlay: true }) : null;
+      const netLayer: RenderList = { ...renderList, symbols: [], pins: [], wires: [] };
       const legendCanvas = addLayer('legend');
       const legendCtx = legendCanvas.getContext('2d');
       let drawnLegend: { width: number; height: number; theme?: string } | undefined;
@@ -466,8 +472,13 @@ export function createExplorerGraphRuntimeService({
         const ratio = graphHandle?.pixelRatio || pixelRatio;
         const { width, height } = legendCanvas;
         if (labelCtx) {
+          labelCtx.setTransform(1, 0, 0, 1, 0, 0);
+          if (netRenderer) {
+            netRenderer.render(netLayer, {
+              x: viewport.x * ratio, y: viewport.y * ratio, scale: viewport.scale * ratio
+            }, palette);
+          } else labelCtx.clearRect(0, 0, width, height);
           labelCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
-          labelCtx.clearRect(0, 0, width / ratio, height / ratio);
           drawSchematicLabels(labelCtx, renderList, viewport, palette, {
             selectedComponentId: state.components.graphSelectedId, pixelRatio: ratio
           });
@@ -482,6 +493,7 @@ export function createExplorerGraphRuntimeService({
 
       await yieldToBrowser();
       if (!shouldContinueBuild(token, graphKey)) {
+        netRenderer?.destroy();
         renderer.destroy();
         canvas.remove?.();
         labelCanvas.remove();
@@ -531,6 +543,7 @@ export function createExplorerGraphRuntimeService({
         viewport,
         spatialIndex,
         renderList,
+        workerGeometry: netRenderer ? { ...renderList, nets: [] } : undefined,
         renderLegendOverlay,
         containerCssWidth: cssWidth,
         containerCssHeight: cssHeight,
@@ -538,6 +551,7 @@ export function createExplorerGraphRuntimeService({
           layout.abort();
           resize?.disconnect();
           controls?.destroy();
+          netRenderer?.destroy();
           renderer.destroy();
           interactions.destroy();
         }

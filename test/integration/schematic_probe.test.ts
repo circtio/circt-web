@@ -32,6 +32,48 @@ test('a Game Boy display link opens sampled LCD pins and clearing focus returns 
   assert.ok(await page.locator('.schematic-modules').isVisible());
 });
 
+test('changing net values keep an opaque background even when the drawing worker falls behind', { timeout: 120000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  // Hold the background layer still while the Apple II video circuit runs.
+  // A value and the fill that determines its contrast must paint together.
+  await page.route('**/schematic_render_worker.js', route => route.fulfill({
+    headers: { 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Opener-Policy': 'same-origin' },
+    contentType: 'application/javascript',
+    body: "self.onmessage = e => { if (e.data.type === 'init') self.postMessage({type:'ready',backend:'canvas2d'}); }"
+  }));
+  await page.goto(session.baseUrl + '/index.html?runner=apple2&demo=video&view=schematic&focus=display');
+  await page.waitForFunction(() => {
+    const components = (window as Simulator).__RHDL_UX_STATE__?.components;
+    return components?.graphLayoutEngine === 'elk' && components.graphRenderBackend === 'canvas2d' &&
+      components.graph?.renderList?.nets.some(net => net.toggled);
+  }, null, { timeout: 60000 });
+  const checkContrast = async () => {
+    const covered = await page.evaluate(() => {
+      const graph = (window as Simulator).__RHDL_UX_STATE__!.components.graph!;
+      const v = graph.viewport!;
+      const canvas = document.querySelector<HTMLCanvasElement>('[data-schematic-layer=labels]')!;
+      const ctx = canvas.getContext('2d')!;
+      const ratio = canvas.width / canvas.clientWidth;
+      return graph.renderList!.nets.flatMap(net => {
+        if (!net.displayValue) return [];
+        const x = Math.round((v.x + net.x! * v.scale) * ratio);
+        const y = Math.round((v.y + net.y! * v.scale) * ratio);
+        if (x < 6 || y < 2 || x + 6 >= canvas.width || y + 2 >= canvas.height) return [];
+        const pixels = ctx.getImageData(x - 6, y - 2, 12, 4).data;
+        return [pixels.every((value, i) => i % 4 !== 3 || value === 255)];
+      });
+    });
+    assert.ok(covered.length >= 3 && covered.every(Boolean), 'every visible value has a solid fill under its text');
+  };
+  await checkContrast();
+  await openSettings(page);
+  await page.selectOption('#themeSelect', 'original');
+  await page.click('#sidebarToggleBtn');
+  await checkContrast();
+});
+
 test('probe the running Apple II, fit its routes and enter the timing hierarchy on mobile', { timeout: 180000 }, async t => {
   const session = await startBrowserTest(t);
   if (!session) return;
