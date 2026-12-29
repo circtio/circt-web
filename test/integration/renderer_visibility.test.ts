@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { openSettings } from './helpers/settings';
 
 type Counts = Record<string, number>;
 
@@ -107,6 +108,7 @@ test('hidden panels stop rendering during live simulation and resume on demand',
     }
   });
   // Keep the UI responsive even on a slow software backend.
+  await openSettings(page);
   await page.fill('#runBatch', '20');
   await page.fill('#uiUpdateCycles', '20');
   await page.click('#runBtn');
@@ -131,6 +133,11 @@ test('hidden panels stop rendering during live simulation and resume on demand',
       await page.waitForSelector('#componentVisual canvas', { timeout: 90000 });
       await page.waitForFunction(() => document.querySelector('#componentGraphMeta')?.textContent?.includes('layout=elk'));
       await page.click('#componentGraphZoomInBtn');
+      const live = await samplePanel(page, tab);
+      assert.ok(live['componentGraphTab:activity'] > 0, 'live activity reaches the worker without VCD recording');
+      assert.equal(live['componentGraphTab:geometry'] || 0, 0, 'untraced updates reuse the layout');
+      assert.equal(live['componentGraphTab:render:componentConnectionBody'] || 0, 0, 'static connections are reused');
+      assert.match(await page.innerText('#traceStatus'), /Trace disabled/);
     }
     if (tab === 'editorTab') {
       await page.waitForSelector('#editorTerminalOutput canvas');

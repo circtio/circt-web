@@ -215,7 +215,11 @@ export function createExplorerInspectorController({
     });
   }
 
-  function renderComponentLiveSignals(node: ComponentNode | null): void {
+  function renderComponentLiveSignals(node: ComponentNode | null, snapshot?: ReadonlyMap<string, unknown>): void {
+    const read = (name?: string | null) => {
+      if (!name) return null;
+      return snapshot?.has(name) ? snapshot.get(name) : signalLiveValueByName(name);
+    };
     const highlight = state.components.graphHighlightedSignal;
     const signals = node?.signals || [];
     const nets = state.components.graph?.renderList?.nets || [];
@@ -228,7 +232,7 @@ export function createExplorerInspectorController({
       fullName: signal.fullName || signal.name,
       width: signal.width,
       netId: routes.get(signal.liveName || '') || routes.get(signal.fullName) || routes.get(signal.name),
-      value: signalLiveValue(signal),
+      value: read(signal.liveName),
       matchesHighlight: !!highlight && (
         (!!highlight.liveName && (signal.liveName === highlight.liveName || signal.fullName === highlight.liveName))
         || (!!highlight.signalName && (signal.name === highlight.signalName || signal.fullName === highlight.signalName))
@@ -246,7 +250,7 @@ export function createExplorerInspectorController({
           fullName: net.signalName || net.liveName || net.id,
           width: net.signalWidth || 1,
           netId: net.id,
-          value: net.liveName ? signalLiveValueByName(net.liveName) : null,
+          value: read(net.liveName),
           matchesHighlight: selected
         });
       }

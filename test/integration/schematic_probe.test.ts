@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ExplorerStateLike } from '../../app/components/explorer/lib/types';
 import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { openSettings } from './helpers/settings';
 
 type Simulator = Window & { __RHDL_UX_STATE__?: ExplorerStateLike };
 
@@ -68,8 +69,7 @@ test('probe the running Apple II, fit its routes and enter the timing hierarchy 
   const before = await value.textContent();
   assert.match(before!, /^0x[0-9A-F]{4}$/);
   const trace = page.locator('.schematic-actions [data-trace]');
-  await trace.click();
-  await page.waitForSelector('.schematic-actions [aria-pressed=true]');
+  assert.equal(await trace.getAttribute('aria-pressed'), 'false');
   assert.equal(await page.evaluate(() =>
     (window as Simulator).__RHDL_UX_STATE__!.components.graph!.renderList!.wires.some(w => w.toggled)), false);
   await page.click('#stepBtn');
@@ -77,12 +77,21 @@ test('probe the running Apple II, fit its routes and enter the timing hierarchy 
     const layout = (window as Simulator).__RHDL_UX_STATE__!.components.graph!.renderList!;
     const net = layout.nets.find(n => n.signalName === 'pc_debug');
     const reading = document.querySelector('.schematic-probe [data-value]')?.textContent;
-    return net?.selected && net.displayValue === reading && reading !== previous &&
-      layout.wires.some(w => w.selected && w.signalName === 'pc_debug');
+    return net?.selected && net.toggled && net.displayValue === reading && reading !== previous &&
+      layout.wires.some(w => w.selected && w.toggled && w.signalName === 'pc_debug');
   }, before);
+  assert.equal(await trace.getAttribute('aria-pressed'), 'false', 'stepping should not start a recording');
+  assert.match(await page.innerText('#traceStatus'), /Trace disabled/);
   assert.equal(await page.textContent('#componentLiveSignals .highlight .value'), await value.textContent());
+  const sampled = await value.textContent();
+  await trace.click();
+  await page.waitForSelector('.schematic-actions [aria-pressed=true]');
   await trace.click();
   await page.waitForSelector('.schematic-actions [aria-pressed=false]');
+  assert.equal(await value.textContent(), sampled);
+  assert.ok(await page.evaluate(() =>
+    (window as Simulator).__RHDL_UX_STATE__!.components.graph!.renderList!.nets.some(n => n.selected && n.displayValue)),
+    'stopping the recording preserves the selected live net');
   await page.getByRole('button', { name: 'a_debug', exact: true }).click();
   assert.equal(await name.textContent(), 'a_debug');
   const centered = await viewport();
@@ -91,7 +100,9 @@ test('probe the running Apple II, fit its routes and enter the timing hierarchy 
   await page.click('.schematic-probe [data-center]');
   assert.deepEqual(await viewport(), centered);
 
+  await openSettings(page);
   await page.selectOption('#themeSelect', 'original');
+  await page.click('#sidebarToggleBtn');
   await page.click('#stepBtn');
   assert.deepEqual(await viewport(), centered);
   await canvas.press('f');
@@ -123,6 +134,14 @@ test('probe the running Apple II, fit its routes and enter the timing hierarchy 
   await page.tap('#componentGraphUpBtn');
   await routed();
   assert.match(await page.innerText('#componentGraphTitle'), /top/);
+  await page.selectOption('.schematic-modules', { label: 'keyboard' });
+  await routed();
+  assert.match(await page.innerText('#componentGraphTitle'), /keyboard/);
+  assert.equal(await page.evaluate(() =>
+    (window as Simulator).__RHDL_UX_STATE__!.components.graph!.renderList!.wires.some(w => w.toggled)), false,
+    'navigation establishes an activity baseline for the new schematic');
+  await page.tap('#componentGraphTopBtn');
+  await routed();
 
   await page.setViewportSize({ width: 1360, height: 920 });
   const scroll = async (name: string) => {

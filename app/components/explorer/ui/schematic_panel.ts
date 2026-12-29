@@ -91,18 +91,23 @@ class RhdlComponentLiveSignals extends LitElement {
       : (value: unknown) => String(value ?? '');
     const dataRecord = asRecord(data) || {};
     const signals = Array.isArray(dataRecord.signals) ? dataRecord.signals : [];
-    this.rows = signals.map((signal): LiveSignalRow => {
+    const rows = signals.map((signal): LiveSignalRow => {
       const signalRecord = asRecord(signal) || {};
       return {
         netId: String(signalRecord.netId || ''),
         name: String(signalRecord.fullName || signalRecord.name || ''),
         value:
           signalRecord.value == null
-            ? '-'
+            ? '—'
             : formatter(signalRecord.value, Number(signalRecord.width) || 1),
         matchesHighlight: signalRecord.matchesHighlight === true
       };
     });
+    if (rows.length !== this.rows.length || rows.some((row, i) => {
+      const old = this.rows[i];
+      return row.name !== old.name || row.netId !== old.netId ||
+        row.value !== old.value || row.matchesHighlight !== old.matchesHighlight;
+    })) this.rows = rows;
     this.highlightLabel = String(dataRecord.highlightLabel || '');
     this.highlightMissing = !!(dataRecord.highlight && Number(dataRecord.highlightedRows || 0) === 0 && this.highlightLabel);
     this.extraSignals = Math.max(0, Number(dataRecord.extraSignals || 0));
@@ -119,7 +124,7 @@ class RhdlComponentLiveSignals extends LitElement {
             @click=${() => this.dispatchEvent(new CustomEvent('schematic-probe', {
               detail: row.netId, bubbles: true, composed: true
             }))}>${row.name}</button>` : html`<span class="name" title=${row.name}>${row.name}</span>`}
-          <span class="value">${row.value}</span>
+          <span class="value" title=${row.value === '—' ? 'Unavailable on this backend' : ''}>${row.value}</span>
         </div>
       `)}
       ${this.highlightMissing ? html`

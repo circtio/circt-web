@@ -464,7 +464,7 @@ test('explorer graph runtime service reset viewport restores defaults and rerend
   assert.ok(legends > 0);
 });
 
-test('renderComponentVisual keeps schematic activity static when trace is disabled', (t) => {
+test('schematic shows sampled signal levels and transitions independently of trace recording', (t) => {
   const previousWindow = globalThis.window;
   globalThis.window = {
     ...(previousWindow || {}),
@@ -475,21 +475,24 @@ test('renderComponentVisual keeps schematic activity static when trace is disabl
   });
 
   let liveValueReads = 0;
+  let liveValue: number | null = 123;
+  let renders = 0;
   const signalName = 'top.cpu.sig';
   const focusNode = asNode({ id: 'cpu', path: 'top.cpu', parentId: 'top', children: [], signals: [] });
   const model = asModel({ rootId: 'top' });
-  const net: { valueKey: string; liveName: string; signalName: string; active?: boolean; toggled?: boolean; selected?: boolean } = {
+  const net: { valueKey: string; liveName: string; signalName: string; active?: boolean; toggled?: boolean; selected?: boolean; displayValue?: string } = {
     valueKey: 'sig_key', liveName: signalName, signalName: 'sig', active: true, toggled: true
   };
   const wire: { valueKey: string; liveName: string; signalName: string; active?: boolean; toggled?: boolean; selected?: boolean } = {
     valueKey: 'sig_key', liveName: signalName, signalName: 'sig', active: true, toggled: true
   };
   const graph = {
-    renderer: { render() {} },
-    renderList: { nets: [net], pins: [], wires: [wire] },
+    renderer: { render() { renders++; } },
+    renderList: { nets: [net], pins: [{ ...net }], wires: [wire] },
     viewport: { x: 0, y: 0, scale: 1 }
   };
   const state = {
+    cycle: 10,
     theme: 'default',
     activeTab: 'componentGraphTab',
     components: {
@@ -520,26 +523,56 @@ test('renderComponentVisual keeps schematic activity static when trace is disabl
     currentComponentGraphFocusNode: () => focusNode,
     signalLiveValueByName: () => {
       liveValueReads += 1;
-      return 123;
+      return liveValue;
     },
     isTraceEnabled: () => false
   });
 
-  const result = service.renderComponentVisual({
+  const sample = () => service.renderComponentVisual({
     node: focusNode,
     model,
-    rerender: () => {}
+    rerender: () => {},
+    signalsOnly: true
   });
 
-  assert.equal(result.ok, true);
-  assert.equal(liveValueReads, 0);
-  assert.equal(net.active, false);
-  assert.equal(net.toggled, false);
+  assert.equal(sample().ok, true);
+  assert.equal(liveValueReads, 1, 'pins and nets share one read per signal');
+  assert.equal(net.active, true);
+  assert.equal(net.toggled, true);
   assert.equal(net.selected, true);
+  assert.equal(wire.active, true);
+  assert.equal(wire.toggled, true);
+  assert.equal(wire.selected, true);
+  assert.equal(state.components.graphLiveValues.get('sig_key'), '123');
+  assert.equal(renders, 1);
+  sample();
+  assert.equal(wire.toggled, false);
+  assert.equal(wire.active, true);
+  assert.equal(renders, 2, 'clear the transition after an unchanged sample');
+  sample();
+  assert.equal(renders, 2, 'no further drawing needed on unchanged samples');
+
+  liveValue = null;
+  sample();
+  assert.equal(net.displayValue, undefined);
   assert.equal(wire.active, false);
   assert.equal(wire.toggled, false);
-  assert.equal(wire.selected, true);
+  assert.equal(wire.selected, true, 'selection survives missing live data');
   assert.equal(state.components.graphLiveValues.get('sig_key'), '');
+  liveValue = 0;
+  sample();
+  assert.equal(net.displayValue, '0');
+  assert.equal(wire.toggled, false, 'first known value is not a transition');
+  assert.equal(wire.active, false);
+  liveValue = 1;
+  sample();
+  assert.equal(wire.toggled, true);
+  assert.equal(wire.active, true);
+  state.cycle = 0;
+  liveValue = 0;
+  sample();
+  assert.equal(wire.toggled, false, 'reset establishes a new baseline');
+  assert.equal(wire.active, false);
 });
 
 test('renderComponentVisual animates schematic activity when trace is enabled', (t) => {

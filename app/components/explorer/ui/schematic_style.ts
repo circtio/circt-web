@@ -79,7 +79,7 @@ export const schematicStyle = `
   padding: 0;
   margin: 4px 0 10px;
 }
-#componentGraphTab .component-graph-controls :is(input,button),
+#componentGraphTab .component-graph-controls :is(input,button,select),
 #componentGraphTab .schematic-probe button {
   min-height: 34px;
   padding: 5px 10px;
@@ -93,6 +93,10 @@ export const schematicStyle = `
   min-width: 0;
   flex: 1 1 210px;
   margin-right: 4px;
+}
+#componentGraphTab .component-graph-controls .schematic-modules {
+  width: 106px;
+  cursor: pointer;
 }
 #componentGraphTab .schematic-search input {
   flex: 1;
@@ -155,9 +159,10 @@ export const schematicStyle = `
 }
 @container (max-width: 530px) {
   #componentVisual [data-schematic-layer=overview] { display: none; }
-  #componentGraphTab .component-graph-controls :is(input,button),
+  #componentGraphTab .component-graph-controls :is(input,button,select),
   #componentGraphTab .schematic-probe button { padding: 5px 7px; font-size: 12px; min-height: 38px; }
   #componentGraphTab .component-graph-controls { flex-wrap: wrap; }
+  #componentGraphTab .component-graph-controls .schematic-modules { width: 90px; }
   #componentGraphTab .schematic-actions { display: contents; }
   #componentGraphTab .schematic-actions [data-trace] { order: -1; }
   #componentGraphTab .schematic-search { flex-basis: calc(100% - 90px); order: -2; }

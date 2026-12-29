@@ -1,8 +1,7 @@
 import {
-  fitViewport, formatSignalValue, schematicBounds,
+  fitViewport, schematicBounds,
   type GraphViewport, type RenderList, type RenderNet, type RenderSymbol, type ThemePalette
 } from '@circt/visualizer';
-import { toBigInt } from '../../../core/lib/numeric_utils';
 import type { ComponentNode, ExplorerStateLike } from '../lib/types';
 import { schematicStyle } from './schematic_style';
 
@@ -14,7 +13,6 @@ interface ControlOptions {
   viewport: GraphViewport;
   repaint: () => void;
   select: () => void;
-  signalValue: (name: string) => unknown;
   tracing: () => boolean;
 }
 
@@ -24,7 +22,7 @@ const title = (target: Target) => target.signalName || target.label?.split('\n')
 /** Per-layout controls. They read the same model and viewport as the renderer,
  * and never start a simulator or request another ELK layout. */
 export function attachSchematicControls({
-  canvas, state, focus, list, viewport, repaint, select, signalValue, tracing
+  canvas, state, focus, list, viewport, repaint, select, tracing
 }: ControlOptions) {
   const panel = canvas.closest?.('.component-visual-panel');
   const toolbar = panel?.querySelector<HTMLElement>('.component-graph-controls');
@@ -58,7 +56,7 @@ export function attachSchematicControls({
   actions.className = 'schematic-actions';
   actions.innerHTML = `<button type="button" data-fit title="Fit entire design (F)">Fit</button>
     <span data-scale></span>
-    <button type="button" data-trace title="Start or stop waveform capture to color active wires"></button>`;
+    <button type="button" data-trace title="Record waveforms. Wire colors follow live samples even when recording is off."></button>`;
   toolbar.append(actions);
   const scale = actions.querySelector<HTMLElement>('[data-scale]')!;
   const trace = actions.querySelector<HTMLButtonElement>('[data-trace]')!;
@@ -84,12 +82,31 @@ export function attachSchematicControls({
   surface.append(overview);
   const ctx = overview.getContext('2d');
   const size = () => ({ width: surface.clientWidth, height: surface.clientHeight });
-  const targets: Target[] = [...list.symbols.filter(n => n.componentId && ['component', 'focus'].includes(n.type || '')), ...list.nets];
+  const symbols = list.symbols.filter(n => n.componentId && (n.type === 'component' || n.type === 'focus'));
+  const targets: Target[] = [...symbols, ...list.nets];
   for (const target of targets) {
     const entry = doc.createElement('option');
     entry.value = title(target);
     if (entry.value) suggestions.append(entry);
   }
+  // Large designs may start zoomed into a single block. Make the rest of
+  // this level accessible without knowing module names or panning the canvas.
+  const children = symbols.filter(n => n.componentId !== focus.id);
+  const modules = doc.createElement('select');
+  modules.className = 'schematic-modules';
+  modules.setAttribute('aria-label', 'Open child module');
+  modules.innerHTML = '<option value="" disabled selected>Modules</option>';
+  for (const child of children) {
+    const option = doc.createElement('option');
+    option.value = child.componentId!;
+    option.textContent = title(child);
+    modules.append(option);
+  }
+  if (children.length) search.after(modules);
+  modules.addEventListener('change', () => {
+    const child = children.find(n => n.componentId === modules.value);
+    if (child) choose(child, true);
+  }, options);
   let selected: Target | undefined;
   let bounds: ReturnType<typeof schematicBounds> = null;
   let overviewView: GraphViewport;
@@ -176,6 +193,17 @@ export function attachSchematicControls({
     viewport.x = width / 2 - (target.x || 0) * viewport.scale;
     viewport.y = height / 2 - (target.y || 0) * viewport.scale;
   }
+  // Wait for real route coordinates before centering a system overview link.
+  // Consume the request only once, so later polls never move the viewport.
+  function centerOnOpen() {
+    const signal = state.components.graphHighlightedSignal;
+    if (!signal?.centerOnOpen || !bounds) return;
+    delete signal.centerOnOpen;
+    const target = list.nets.find(net => net.signalName === signal.signalName || (!!net.liveName && net.liveName === signal.liveName));
+    if (!target) return;
+    input.value = title(target);
+    centerOn(target);
+  }
   function choose(target?: Target, drill = false) {
     const c = state.components;
     c.graphLastTap = null;
@@ -217,8 +245,7 @@ export function attachSchematicControls({
       trace.setAttribute('aria-pressed', String(active));
     }
     if (!selected || selected.type !== 'net') return;
-    const raw = selected.liveName ? signalValue(selected.liveName) : null;
-    const next = raw == null ? 'Unavailable' : formatSignalValue(toBigInt(raw), (selected as RenderNet).signalWidth || 1);
+    const next = (selected as RenderNet).displayValue ?? 'Unavailable';
     if (value.value !== next) value.value = next;
   }
 
@@ -237,7 +264,7 @@ export function attachSchematicControls({
       const bits = (target as RenderNet | undefined)?.signalWidth || 1;
       label.textContent = target ? title(target) : list.symbols.length + ' symbols · ' + list.nets.length + ' nets';
       label.title = label.textContent;
-      info.textContent = !target ? 'Select a wire to inspect its value' : isNet
+      info.textContent = !target ? 'Live samples · Select a wire or open a module' : isNet
         ? bits + (bits === 1 ? ' bit' : ' bits') : 'Module';
       open.hidden = !target || isNet || (target as RenderSymbol).componentId === focus.id;
       value.hidden = !isNet;
@@ -305,11 +332,11 @@ export function attachSchematicControls({
   }, options);
 
   return {
-    render, refreshValue, layoutReady, layoutError, refit,
+    render, refreshValue, layoutReady, layoutError, refit, centerOnOpen,
     destroy() {
       abort.abort();
       panel.classList.remove('schematic-ready');
-      for (const element of [overview, search, footer, actions, status]) element.remove();
+      for (const element of [overview, search, modules, footer, actions, status]) element.remove();
     }
   };
 }

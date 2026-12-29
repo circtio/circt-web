@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createExplorerInspectorController } from '../../../../app/components/explorer/controllers/inspector_controller';
+import { buildComponentModel } from '../../../../app/components/explorer/lib/model_utils';
 
 function createNoopRenderers() {
   const noop = () => {};
@@ -70,6 +71,22 @@ test('explorer inspector resolveNodeSignalRef resolves live names from lookup', 
   });
 });
 
+test('a module derived from flat IR displays its exported internal nets', () => {
+  const model = buildComponentModel({ names: ['alu__sum'] });
+  const controller = createExplorerInspectorController({
+    dom: {},
+    state: { components: {} } as unknown as Parameters<typeof createExplorerInspectorController>[0]['state'],
+    runtime: {},
+    ...createNoopRenderers()
+  });
+  const alu = model.nodes.get(model.pathMap!.get('alu')!)!;
+  const elements = controller.createSchematicElements(model, alu, true);
+  assert.ok(elements.some(element => {
+    const { data } = element as { data: Record<string, unknown> };
+    return data.nodeRole === 'net' && data.liveName === 'alu__sum';
+  }));
+});
+
 test('layout and viewport changes reuse static connections until a source or selection changes', () => {
   const schematicBundleByPath = new Map();
   let renders = 0;
@@ -115,4 +132,22 @@ test('schematic probes distinguish an unexposed IR net from a measured zero', ()
   assert.equal(inspector.signalLiveValueByName('core__pc'), null);
   assert.equal(inspector.signalLiveValueByName('pc'), 0);
   assert.deepEqual(reads, ['pc']);
+});
+
+test('live signal rows share the exact schematic snapshot, including unexposed pins', () => {
+  const reads: string[] = [];
+  let rows: unknown[] = [];
+  const model = buildComponentModel({ names: ['clk', 'pc', 'rx'] });
+  const controller = createExplorerInspectorController({
+    dom: {},
+    state: { components: {} } as unknown as Parameters<typeof createExplorerInspectorController>[0]['state'],
+    runtime: { sim: { peek(name) { reads.push(name); return 17; } } },
+    ...createNoopRenderers(),
+    renderComponentLiveSignalsView(_dom, data) {
+      rows = (data.signals as { value: unknown }[]).map(row => row.value);
+    }
+  });
+  controller.renderComponentLiveSignals(model.nodes.get(model.rootId!)!, new Map([['clk', 0], ['pc', null]]));
+  assert.deepEqual(reads, ['rx']);
+  assert.deepEqual(rows, [0, null, 17]);
 });

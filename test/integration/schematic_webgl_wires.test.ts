@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { openSettings } from './helpers/settings';
 
 const WEBGL_LAUNCH_ARGS = ['--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'];
 
@@ -147,6 +148,7 @@ test('schematic webgl renderer draws all wires with instanced segments and per-v
 
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
   await waitForApple2Startup(page);
+  await openSettings(page);
 
   await page.click('[data-tab="componentGraphTab"]');
   await page.waitForFunction(() => {

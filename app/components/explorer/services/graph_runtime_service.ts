@@ -86,6 +86,7 @@ interface RenderPanelOptions {
   node: ComponentNode | null;
   model: ComponentModel | null;
   rerender: () => void;
+  signalsOnly?: boolean;
 }
 
 interface DescribePanelOptions {
@@ -141,7 +142,7 @@ export function createExplorerGraphRuntimeService({
   renderComponentViews,
   createSchematicElements,
   signalLiveValueByName,
-  isTraceEnabled = () => true
+  isTraceEnabled = () => false
 }: GraphRuntimeServiceOptions) {
   if (!dom || !state) {
     throw new Error('createExplorerGraphRuntimeService requires dom/state');
@@ -157,6 +158,7 @@ export function createExplorerGraphRuntimeService({
   let graphBuildVersion = 0;
   let graphBuildInFlight: InFlightGraphBuild | null = null;
   let renderWorkerFailed = false;
+  let lastCycle = 0;
 
   function toCssPixelSize(value: unknown, fallback: number): number {
     const numeric = Number(value);
@@ -279,6 +281,7 @@ export function createExplorerGraphRuntimeService({
       return false;
     }
     syncGraphCanvasSize(graph);
+    graph.controls?.centerOnOpen();
     const renderList = renderListRef || graph.renderList;
     const palette = getThemePalette(state.theme === 'original' ? 'light' : 'dark');
     graph.renderer.render(renderList, viewport, palette);
@@ -352,6 +355,7 @@ export function createExplorerGraphRuntimeService({
     state.components.graphLastTap = null;
     state.components.graphLayoutEngine = 'none';
     state.components.graphElkAvailable = false;
+    state.components.graphLiveValues = new Map();
     renderListRef = null;
   }
 
@@ -505,7 +509,7 @@ export function createExplorerGraphRuntimeService({
       const controls = attachSchematicControls({
         canvas, state, focus: focusNode, list: renderList, viewport, repaint,
         select: () => { renderComponentTree(); renderComponentViews(); },
-        signalValue: signalLiveValueByName, tracing: isTraceEnabled
+        tracing: isTraceEnabled
       });
       const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(repaint) : null;
       resize?.observe(dom.componentVisual);
@@ -541,9 +545,6 @@ export function createExplorerGraphRuntimeService({
       state.components.graph = graphHandle;
       state.components.graphKey = graphKey;
       state.components.graphSelectedId = null;
-      if (!state.components.graphLiveValues) {
-        state.components.graphLiveValues = new Map<string, string>();
-      }
       renderGraphWithViewport(graphHandle);
 
       if (isBuildCurrent(token, graphKey)) {
@@ -574,6 +575,9 @@ export function createExplorerGraphRuntimeService({
           Object.assign(viewport, graphHandle.home);
         }
         workerRenderer?.invalidateLayout();
+        // Samples taken while the loading overlay was visible do not count
+        // as visible transitions on the first routed frame.
+        state.components.graphLiveValues.clear();
         state.components.graphLayoutEngine = 'elk';
         state.components.graphElkAvailable = true;
       } catch {
@@ -641,7 +645,9 @@ export function createExplorerGraphRuntimeService({
     return null;
   }
 
-  function renderComponentVisual({ node, model, rerender }: RenderPanelOptions): { ok: boolean; reason?: string } {
+  function renderComponentVisual({ node, model, rerender, signalsOnly }: RenderPanelOptions): {
+    ok: boolean; reason?: string; snapshot?: ReadonlyMap<string, unknown>;
+  } {
     if (!dom.componentVisual) {
       return { ok: false, reason: 'missing-container' };
     }
@@ -665,7 +671,7 @@ export function createExplorerGraphRuntimeService({
     }
 
     if (dom.componentVisual.clientWidth < 20 || dom.componentVisual.clientHeight < 20) {
-      if (typeof globalThis.requestAnimationFrame === 'function') {
+      if (!signalsOnly && typeof globalThis.requestAnimationFrame === 'function') {
         globalThis.requestAnimationFrame(() => {
           if (state.activeTab === 'componentGraphTab') {
             rerender();
@@ -677,19 +683,38 @@ export function createExplorerGraphRuntimeService({
 
     const renderList = renderListRef || graph.renderList;
 
-    const live = isTraceEnabled();
+    const cycle = Number(state.cycle) || 0;
+    const previous = state.components.graphLiveValues;
+    if (cycle < lastCycle) previous.clear();
+    lastCycle = cycle;
+    // Multiple pins and wires may share one exported signal. Read each
+    // value once per visual sample, including unavailable signals.
+    const snapshot = new Map<string, unknown>();
+    const clearTransition = signalsOnly &&
+      (renderList.nets.some(n => n.toggled) || renderList.pins.some(p => p.toggled));
     const nextValues = updateRenderActivity({
       renderList,
-      signalLiveValueByName: live ? signalLiveValueByName : () => null,
+      signalLiveValueByName(name) {
+        if (!snapshot.has(name)) snapshot.set(name, signalLiveValueByName(name));
+        return snapshot.get(name);
+      },
       toBigInt,
       highlightedSignal: state.components.graphHighlightedSignal,
-      previousValues: live ? state.components.graphLiveValues : null
+      previousValues: previous
     });
     state.components.graphLiveValues = nextValues;
+    // A second identical sample clears the last change highlight. Further
+    // identical polls can skip both the drawing worker and label canvas.
+    let redraw = !signalsOnly || clearTransition || previous.size !== nextValues.size;
+    if (!redraw) {
+      for (const [key, value] of nextValues) {
+        if (previous.get(key) !== value) { redraw = true; break; }
+      }
+    }
+    if (redraw) renderGraphWithViewport(graph);
+    else graph.controls?.refreshValue();
 
-    renderGraphWithViewport(graph);
-
-    return { ok: true };
+    return { ok: true, snapshot };
   }
 
   function describeComponentGraphPanel({ selectedNode, focusNode }: DescribePanelOptions): PanelDescription {
@@ -715,13 +740,7 @@ export function createExplorerGraphRuntimeService({
     };
   }
 
-  function refreshProbe() {
-    const graph = state.components.graph;
-    if (hasRenderableGraph(graph)) graph.controls?.refreshValue();
-  }
-
   return {
-    refreshProbe,
     destroyComponentGraph,
     zoomInComponentGraph,
     zoomOutComponentGraph,

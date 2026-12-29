@@ -167,6 +167,8 @@ export function createComponentExplorerController({
       renderComponentInspectorOnly();
     }
     if (plan.renderGraph) {
+      // On reentry there is no previous *visible* sample to compare against.
+      state.components.graphLiveValues.clear();
       graphController.renderComponentGraphPanel();
     }
   }

@@ -100,7 +100,7 @@ export interface ExplorerComponentsState {
   graphFocusId: string | null;
   graphShowChildren: boolean;
   graphLastTap: GraphTapState | null;
-  graphHighlightedSignal: HighlightedSignal | null;
+  graphHighlightedSignal: (HighlightedSignal & { centerOnOpen?: boolean }) | null;
   graphLiveValues: Map<string, string>;
   graphLayoutEngine: string;
   graphElkAvailable: boolean;

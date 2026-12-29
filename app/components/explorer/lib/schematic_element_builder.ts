@@ -772,6 +772,12 @@ export function createSchematicElementBuilder({
 
     addAssignEdges();
 
+    // Derived scopes can have only sampled nets, without port declarations
+    // or assignment edges. Show the values without inventing connections.
+    if (model.mode === 'flat-derived' || focusNode.kind === 'signal-group') {
+      for (const signal of focusNode.signals.slice(0, maxIoPorts)) ensureNet(signal.name, signal.width);
+    }
+
     return elements;
   }
 

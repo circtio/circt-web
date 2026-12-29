@@ -19,7 +19,7 @@ export function resolveLiveSignalName(
     return null;
   }
   const normalized = raw.replace(/\./g, '__');
-  const candidates = [raw, normalized];
+  const candidates: string[] = [];
   const tokenList = asStringArray(pathTokens);
   const resolvedSignalSet = signalSet instanceof Set ? signalSet : new Set(asStringArray(signalSet));
   if (tokenList.length > 0) {
@@ -30,6 +30,9 @@ export function resolveLiveSignalName(
     candidates.push(`${tail}__${raw}`);
     candidates.push(`${tail}__${normalized}`);
   }
+  // A child's pin can have the same name as an unrelated top-level port.
+  // Use its own sampled value when the flattened design exports both.
+  candidates.push(raw, normalized);
   for (const candidate of candidates) {
     if (resolvedSignalSet.has(candidate)) {
       return candidate;
@@ -398,6 +401,7 @@ function buildHierarchicalComponentModel(meta: unknown): ComponentModel | null {
     }
 
     let explicitChildCount = 0;
+    const expandedNames = new Set<string>();
     for (const key of childKeys) {
       const children = Array.isArray(source[key]) ? source[key] : [];
       const siblingNames = new Set<string>();
@@ -408,6 +412,11 @@ function buildHierarchicalComponentModel(meta: unknown): ComponentModel | null {
         }
 
         const baseName = deriveComponentName(childRecord, `${key}_${index}`);
+        // The generated hierarchy contains both an expanded child definition
+        // and a matching instance reference in the parent's wiring list.
+        // The latter has no pins or children and would shadow the real path.
+        if (key === 'children') expandedNames.add(baseName);
+        if (key === 'instances' && expandedNames.has(baseName)) return;
         let childName = baseName;
         let dedupe = 1;
         while (siblingNames.has(childName)) {
