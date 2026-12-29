@@ -6,6 +6,7 @@ const scans = new Uint8Array(128);
 function keyRow(first: number, row: string) {
   for (let i = 0; i < row.length; i++) scans[row.charCodeAt(i)] = first + i;
 }
+keyRow(0x01, '\x1b');
 keyRow(0x02, '1234567890-=');
 keyRow(0x02, '!@#$%^&*()_+');
 keyRow(0x10, 'qwertyuiop[]');

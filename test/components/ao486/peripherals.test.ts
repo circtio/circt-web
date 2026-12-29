@@ -131,6 +131,10 @@ test('INT 16h and the keyboard controller share a single queue without double de
   assert.deepEqual(key(0), [0x0221, 1]);
   assert.deepEqual(key(0), [0x1c0d, 1]);
   assert.deepEqual(key(0), [0, 0]);
+  assert.equal(pc.enqueue(0x08), true);
+  assert.equal(pc.enqueue(0x1b), true);
+  assert.deepEqual(key(0), [0x0e08, 1]);
+  assert.deepEqual(key(0), [0x011b, 1]);
   assert.equal(pc.read(0x64, 1), 0x18);
   assert.equal(pc.read(0x20, 1), 0);
 });

@@ -1,5 +1,7 @@
 import { createListenerGroup } from '../../../core/bindings/listener_group';
 
+const unsupportedDosCharacter = /[^\x20-\x7e]/;
+
 interface IoBindingDeps {
   dom: Unsafe;
   state: Unsafe;
@@ -51,9 +53,43 @@ export function bindIoBindings({
     sim.refreshStatus();
   });
 
+  const input = dom.apple2KeyInput as HTMLInputElement;
+  const keyboardMode = () => state.apple2.ioConfig?.keyboard?.mode;
+
+  function validateDosLine(line: string) {
+    let error = '';
+    if (/[\r\n]/.test(line)) error = 'Enter one DOS command without line breaks.';
+    else if (line.length > 126) error = 'A DOS command can have at most 126 characters.';
+    else if (unsupportedDosCharacter.test(line)) error = 'Use printable ASCII characters for DOS commands.';
+    input.setCustomValidity(error);
+    if (error) input.reportValidity();
+    return !error;
+  }
+
+  listeners.on(input, 'paste', event => {
+    if (keyboardMode() !== 'bios') return;
+    // A single-line HTML input removes line breaks before firing input.
+    // Check the complete replacement before it can join separate commands.
+    const text = (event as ClipboardEvent).clipboardData?.getData('text/plain');
+    if (!text) return;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    if (!validateDosLine(input.value.slice(0, start) + text + input.value.slice(end))) event.preventDefault();
+  });
+
+  listeners.on(input, 'input', () => {
+    if (keyboardMode() === 'bios') input.setCustomValidity('');
+  });
+
   function sendInput(enter: boolean) {
-    const raw = dom.apple2KeyInput?.value || '';
-    if (state.apple2.ioConfig?.keyboard?.mode === 'uart') {
+    const raw = input.value;
+    const mode = keyboardMode();
+    if (mode === 'bios') {
+      // Don't submit a leftover fragment after rejecting a paste.
+      if (input.validity.customError) { input.reportValidity(); return; }
+      if (!validateDosLine(raw)) return;
+    }
+    if (mode === 'uart' || mode === 'bios') {
       // Touch keyboards need an editable field to compose a shell command.
       // The worker batches the characters sent in the same task.
       for (const key of raw) apple2.queueKey(key);
@@ -61,11 +97,11 @@ export function bindIoBindings({
     } else if (raw || enter) {
       apple2.queueKey(raw ? raw[0] : '\r');
     }
-    dom.apple2KeyInput.value = '';
+    input.value = '';
   }
 
   listeners.on(dom.apple2SendKeyBtn, 'click', () => sendInput(false));
-  listeners.on(dom.apple2KeyInput, 'keydown', (event) => {
+  listeners.on(input, 'keydown', (event) => {
     const keyEvent = event as KeyboardEvent;
     if (keyEvent.key === 'Enter' && !keyEvent.isComposing) {
       keyEvent.preventDefault();
@@ -74,7 +110,8 @@ export function bindIoBindings({
   });
 
   listeners.on(dom.apple2ClearKeysBtn, 'click', () => {
-    dom.apple2KeyInput.value = '';
+    input.value = '';
+    if (keyboardMode() === 'bios') input.setCustomValidity('');
     state.apple2.keyQueue = [];
     sim.refreshStatus();
   });
@@ -83,6 +120,21 @@ export function bindIoBindings({
     const keyEvent = event as KeyboardEvent;
     if (!apple2.isUiEnabled() || keyEvent.defaultPrevented || keyEvent.altKey || keyEvent.metaKey || keyEvent.ctrlKey) {
       return;
+    }
+    if (keyboardMode() === 'bios') {
+      if (keyEvent.isComposing) return;
+      if (keyEvent.key === 'Escape') {
+        const display = event.currentTarget as HTMLElement;
+        if (display.ownerDocument?.fullscreenElement || display.closest?.('.presenting')) return;
+        apple2.queueKey('\x1b');
+        keyEvent.preventDefault();
+        return;
+      }
+      if (keyEvent.key.length === 1 && unsupportedDosCharacter.test(keyEvent.key)) {
+        validateDosLine(keyEvent.key);
+        keyEvent.preventDefault();
+        return;
+      }
     }
     if (keyEvent.key.length === 1) {
       apple2.queueKey(keyEvent.key);
