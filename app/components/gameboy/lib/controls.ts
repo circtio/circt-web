@@ -1,3 +1,5 @@
+export const GAME_BOY_DOTS_PER_SECOND = 4_194_304;
+
 const KEYS: Record<string, number> = {
   ArrowRight: 1,
   ArrowLeft: 2,

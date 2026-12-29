@@ -1,7 +1,7 @@
 import { SimulationWorker } from '../../sim/runtime/simulation_worker';
 import type { WasmIrSimulator } from '../../sim/runtime/wasm_ir_simulator';
 import { restoreState } from './checkpoints';
-import { gameBoySlice, type GameBoyPad } from './controls';
+import { GAME_BOY_DOTS_PER_SECOND, gameBoySlice, type GameBoyPad } from './controls';
 
 export interface ClockInit {
   boot: Uint8Array;
@@ -28,7 +28,7 @@ export interface ClockSample {
 }
 
 const frameDots = 456 * 154;
-const dotsPerMs = 4194304 / 1000;
+const dotsPerMs = GAME_BOY_DOTS_PER_SECOND / 1000;
 
 function clocksWholeFrames(scheduled: boolean, batch: number) {
   return scheduled && batch >= 4096;
