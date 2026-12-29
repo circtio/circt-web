@@ -79,7 +79,7 @@ A host that only accepts an iframe can use a fixed height and omit the
 module. The **iframe** option in each widget provides a suggested height.
 
 ```html
-<iframe title="Full adder simulator" loading="lazy" width="100%" height="530"
+<iframe title="Full adder simulator" loading="lazy" width="100%" height="640"
   style="border:0" allow="clipboard-write"
   src="https://circt.io/embed/v1/index.html?demo=adder"></iframe>
 ```

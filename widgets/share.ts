@@ -8,6 +8,13 @@ import counter from './rtl/counter.rb';
 const sources: Partial<Record<Demo, string>> = { adder, gates, counter };
 const paths: Partial<Record<Demo, string>> = { cpu: 'cpu8', mos6502: 'mos6502', gameboy: 'gameboy', riscv: 'riscv', apple2: 'apple2' };
 
+// Plain iframes cannot ask the publisher to resize. Leave room for each
+// diagram at its widest and for controls that stack at small widths.
+const frameHeights: Record<Demo, number> = {
+  adder: 640, gates: 510, counter: 640, cpu: 450,
+  mos6502: 580, apple2: 730, riscv: 840, gameboy: 700
+};
+
 export function showShare(demo: Demo, onClose: () => void) {
   const dialog = document.querySelector<HTMLDialogElement>('#embed')!;
   const base = new URL('./', location.href).href;
@@ -25,7 +32,7 @@ export function showShare(demo: Demo, onClose: () => void) {
 <circt-widget demo="${demo}"></circt-widget>` :
         `<iframe src="${base}index.html?demo=${demo}"
   title="${titles[demo]} simulator" loading="lazy"
-  width="100%" height="${demo === 'gameboy' ? 720 : demo === 'riscv' ? 860 : demo === 'apple2' || demo === 'mos6502' ? 720 : 530}"
+  width="100%" height="${frameHeights[demo]}"
   style="border:0" allow="clipboard-write"></iframe>`;
     async function copy() {
       // Clipboard permissions can resolve after a tab change or dialog close.

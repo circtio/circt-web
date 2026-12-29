@@ -4,6 +4,7 @@ import { access } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import type { Page } from 'playwright';
+import { demos } from '../../widgets/protocol';
 import { resolveWebRoot, serverBaseUrl, startBrowserTest } from './browser_test_harness';
 
 // The production embed build with Game Boy media is a separate CI target.
@@ -18,7 +19,7 @@ async function session(t: TestContext) {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   t.after(() => assert.deepEqual(errors, []));
-  return { page, base: env.baseUrl + '/embed/v1' };
+  return { page, browser: env.browser, base: env.baseUrl + '/embed/v1' };
 }
 
 async function loaded(page: Page) {
@@ -149,6 +150,33 @@ async function article(t: TestContext, page: Page, base: string, html: string) {
   t.after(() => { host.close(); });
   await page.goto(serverBaseUrl(host));
 }
+
+test('copied iframes fit the circuit and its controls without a host script', options, async t => {
+  const { page, browser, base } = await session(t);
+  const host = await browser.newPage();
+  await article(t, host, base, '<!doctype html><body style="margin:0">');
+  for (const demo of demos) {
+    await page.goto(base + '/index.html?demo=' + demo);
+    await loaded(page);
+    await page.locator('[data-action=embed]').click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByText('iframe', { exact: true }).click();
+    const snippet = await dialog.locator('textarea').inputValue();
+    await host.evaluate(html => { document.body.innerHTML = html; }, snippet);
+    const frame = host.frameLocator('iframe');
+    await frame.locator('#widget[aria-busy=false] article').waitFor();
+    // Check the widest diagram as well as stacked readouts on narrow screens.
+    for (const width of [940, 570, 534, 470, 300]) {
+      await host.setViewportSize({ width, height: 960 });
+      const overflow = await frame.locator('html').evaluate(async root => {
+        await document.fonts.ready;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return Math.max(root.scrollHeight - root.clientHeight, root.scrollWidth - root.clientWidth);
+      });
+      assert.ok(overflow <= 1, `${demo} iframe overflows at ${width}px by ${overflow}px`);
+    }
+  }
+});
 
 test('a cross-origin article controls the frame, pauses it offscreen and tears it down', options, async t => {
   const { page, base } = await session(t);
