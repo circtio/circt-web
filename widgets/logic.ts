@@ -15,11 +15,11 @@ const adder: CircuitDiagram = {
   ],
   nets: [
     { name: 'a', paths: [[[69,55],[157,55]], [[122,55],[122,161],[157,161]]], junctions: [[122,55]] },
-    { name: 'b', paths: [[[69,125],[141,125],[141,79],[157,79]], [[95,125],[95,185],[157,185]]], junctions: [[95,125]] },
+    { name: 'b', paths: [[[69,145],[141,145],[141,79],[157,79]], [[95,145],[95,185],[157,185]]], junctions: [[95,145]] },
     { name: 'generate_bit', paths: [[[229,173],[408,173],[408,188],[442,188]]] },
     { name: 'propagate_bit', paths: [[[229,67],[267,67],[267,55],[320,55]], [[267,67],[267,217],[320,217]]], junctions: [[267,67]] },
     { name: 'cin', paths: [[[69,241],[320,241]], [[296,241],[296,79],[320,79]]], junctions: [[296,241]] },
-    { name: 'carry_in_bit', paths: [[[392,229],[413,229],[413,212],[442,212]]] },
+    { name: 'carry_in_bit', paths: [[[392,229],[413,229],[413,212],[442,212]]], probePoint: [427,212] },
     { name: 'sum', paths: [[[392,67],[582,67]]] },
     { name: 'cout', paths: [[[514,200],[582,200]]] }
   ]
@@ -28,7 +28,7 @@ const adder: CircuitDiagram = {
 // Narrow drawings use a taller circuit with the same physical gates and
 // enough room between inputs for separate finger targets.
 const compactAdder: CircuitDiagram = {
-  title: 'Full adder', width: 444, height: 320,
+  title: 'Full adder', width: 462, height: 320,
   gates: [
     { kind: 'xor', x: 140, y: 65, output: 'propagate_bit', inputs: ['a', 'b'] },
     { kind: 'and', x: 140, y: 193, output: 'generate_bit', inputs: ['a', 'b'] },
@@ -39,12 +39,12 @@ const compactAdder: CircuitDiagram = {
   nets: [
     { name: 'a', paths: [[[55,53],[104,53]], [[84,53],[84,181],[104,181]]], junctions: [[84,53]] },
     { name: 'b', paths: [[[55,152],[96,152],[96,77],[104,77]], [[70,152],[70,205],[104,205]]], junctions: [[70,152]] },
-    { name: 'generate_bit', paths: [[[176,193],[241,193],[241,173],[310,173]]] },
+    { name: 'generate_bit', paths: [[[176,193],[241,193],[241,173],[310,173]]], probePoint: [274,173] },
     { name: 'propagate_bit', paths: [[[176,65],[190,65],[190,53],[226,53]], [[190,65],[190,243],[226,243]]], junctions: [[190,65]] },
     { name: 'cin', paths: [[[55,267],[226,267]], [[208,267],[208,77],[226,77]]], junctions: [[208,267]] },
-    { name: 'carry_in_bit', paths: [[[298,255],[304,255],[304,197],[310,197]]] },
-    { name: 'sum', paths: [[[298,65],[414,65]]] },
-    { name: 'cout', paths: [[[382,185],[414,185]]] }
+    { name: 'carry_in_bit', paths: [[[298,255],[304,255],[304,197],[310,197]]], probePoint: [304,226] },
+    { name: 'sum', paths: [[[298,65],[429,65]]] },
+    { name: 'cout', paths: [[[382,185],[429,185]]], probePoint: [396,185] }
   ]
 };
 
@@ -58,7 +58,7 @@ function gateDiagram(kind: GateKind): CircuitDiagram {
   const unary = kind === 'not';
   const scene: CircuitDiagram = {
     width: 300, height: 166, title: kind.toUpperCase(),
-    gates: [{ kind, x: 152, y: 83, output: kind + '_out' }],
+    gates: [{ kind, x: 152, y: 83, output: kind + '_out', inputs: unary ? ['a'] : ['a','b'] }],
     nets: unary ? [
       { name: 'a', paths: [[[42,83],[116,83]]] },
       { name: 'not_out', paths: [[[188,83],[260,83]]] }
@@ -130,11 +130,11 @@ export function logicView({ isAdder, compact, pins, rows, gate, table, setInputs
   const equation = (kind: GateKind, inputs: readonly string[], output: string) =>
     inputs.map(name => pins[name]).join(' ' + kind.toUpperCase() + ' ') + ' = ' + pins[output];
   const drawing = html`<div class="diagram" role="region" aria-label="Schematic">
-    ${unsafeHTML(renderCircuit(scene, pins, { probe: selected?.output }))}
+    ${unsafeHTML(renderCircuit(scene, pins, { probe }))}
     ${isAdder && compact ? html`
       ${input('a',32,53)}${input('b',32,152)}${input('cin',32,267)}
-      ${lamp('sum',411,65)}${lamp('cout',411,185)}` : isAdder ? html`
-      ${input('a',40,55)}${input('b',40,125)}${input('cin',40,241)}
+      ${lamp('sum',429,65)}${lamp('cout',429,185)}` : isAdder ? html`
+      ${input('a',40,55)}${input('b',40,145)}${input('cin',40,241)}
       ${lamp('sum',587,67)}${lamp('cout',587,200)}`
       : html`${input('a',28,unary ? 83 : 48)}${unary ? nothing : input('b',28,118)}
         ${lamp(gate + '_out',266,83)}`}

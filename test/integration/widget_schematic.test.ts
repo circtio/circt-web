@@ -73,7 +73,8 @@ async function checkSample(frame: FrameLocator, demo: Demo, rows: Sample[], inde
       id: g.dataset.signal!, level: g.dataset.level, net: g.dataset.net, bits: g.dataset.bits,
       active: g.dataset.probe, changed: !!g.dataset.changed, title: g.querySelector('title')!.textContent!,
       reading: Array.from(g.querySelectorAll('text')).at(-1)?.textContent,
-      drawn: !!g.querySelector('.wire')?.getBoundingClientRect().width
+      drawn: !!g.querySelector('.wire')?.getBoundingClientRect().width,
+      marker: !!g.querySelector('.probe-marker')?.getBoundingClientRect().width
     }));
     const lanes = Array.from(article.querySelectorAll<SVGGElement>('.waves g[data-signal]'), g => ({
       id: g.dataset.signal!, label: g.dataset.lane!, active: g.dataset.probe,
@@ -103,9 +104,12 @@ async function checkSample(frame: FrameLocator, demo: Demo, rows: Sample[], inde
     assert.equal(wire.level, pins[id] === 0 ? '0' : '1', message);
     const value = formatted(pins[id], path.bits);
     assert.ok(wire.title.endsWith('= ' + value), wire.title);
-    if (logic) continue;
-    assert.equal(wire.reading, value, message);
     assert.equal(wire.active === 'active', state.probe === id, message);
+    if (logic) {
+      assert.equal(wire.marker, state.probe === id, message);
+      continue;
+    }
+    assert.equal(wire.reading, value, message);
     assert.equal(wire.changed, previous?.[id] !== undefined && previous[id] !== pins[id], message);
     assert.equal(wire.net, path.net, message);
     assert.equal(Number(wire.bits), path.bits, message);
@@ -154,6 +158,32 @@ test('every selectable probe has a measured wire and matching timing lane', opti
       await checkSample(frame, demo, rows, rows.length - 1, label);
     }
   }
+});
+
+test('the adder probe stays clear of the OR gate and the output at layout boundaries', options, async t => {
+  const env = await startBrowserTest(t);
+  assert.ok(env);
+  const page = await env.browser.newPage({ reducedMotion: 'reduce', hasTouch: true });
+  await page.goto(env.baseUrl + '/embed/v1/index.html?demo=adder&view=inspect&probe=cout');
+  await page.locator('.diagram .probe-marker').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 470, 471, 790, 975, 976, 1040, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const gaps = await page.evaluate(async () => {
+      await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const ring = box('.diagram .probe-marker');
+      return [ring.left - box('[data-gate=or]').right, box('[data-pin=cout]').left - ring.right,
+        box('[data-pin=b] .pin-name').top - box('[data-pin=a] .track').bottom];
+    });
+    // A ring touching the OR symbol can be mistaken for an inverter.
+    for (const gap of gaps) assert.ok(gap > 2, 'clearance at ' + width + 'px was ' + gap);
+  }
+  await page.locator('.waves [data-signal=b] [data-tick="0"]').tap();
+  await page.locator('.diagram [data-signal=b] .probe-marker').waitFor();
+  await page.locator('.diagram [data-signal=a].junction').tap();
+  await page.locator('.waves [data-signal=a][data-probe=active]').waitFor();
+  assert.equal(await page.locator('.waves .cursor').getAttribute('data-cycle'), '0');
 });
 
 test('CPU8 accumulator drives ALU input A across writeback, including nonzero bus transitions', options, async t => {

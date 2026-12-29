@@ -28,7 +28,8 @@
 .net-info small { font-size:inherit; overflow-wrap:anywhere }
 .net-info output { margin-left:auto; color:#006c54; font-weight:620 }
 [data-view=inspect] .diagram [data-signal] { cursor:pointer }
-[data-view=inspect] .diagram [data-signal]:hover .wire { stroke:#0050e5 }
+[data-view=inspect] .diagram [data-signal]:hover .wire { stroke:var(--pin-active,#006c54) }
+[data-view=inspect].adder .diagram { --pin-active:#80ffe0 }
 [data-view=inspect] .diagram [data-signal]:hover .bridge { stroke-width:15 }
 .probe-dialog { padding:0; width:min(460px,94%); color:var(--ink); max-height:min(560px,92dvh,var(--dialog-room,92dvh)) }
 .probe-dialog[open] { display:flex; flex-direction:column }
