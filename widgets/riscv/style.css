@@ -165,3 +165,34 @@
   .riscv .rv-state dl { column-gap: 11px; }
   .riscv .rv-serial { min-height: 42px; }
 }
+.riscv .rv-writeback {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.riscv .rv-writeback b {
+  font: 550 13px/1.5 var(--mono);
+  color: var(--blue);
+}
+.riscv .rv-map button { padding-inline: 4px; white-space: nowrap; }
+.riscv .rv-walk { margin: 0; }
+.riscv .rv-walk div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.riscv .rv-walk dt { color: var(--muted); font-size: 13px; }
+.riscv .rv-walk dd { margin: 0; font: 500 13px var(--mono); }
+.riscv .rv-walk b { color: var(--blue); font-weight: 550; }
+@media (pointer: coarse) {
+  .riscv .rv-mode button, .riscv .rv-operands input, .riscv .rv-clock input { min-height: 44px; }
+}

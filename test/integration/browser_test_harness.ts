@@ -33,7 +33,10 @@ function withExtensionFallback(absPath: string): string[] {
   return [absPath, `${absPath}.js`, `${absPath}.mjs`, `${absPath}.ts`];
 }
 
-export async function createStaticServer(rootDir: string, { distOnly = false } = {}): Promise<Server> {
+type AssetOverride = (path: string) => { status: number; body: string } | undefined;
+
+export async function createStaticServer(rootDir: string,
+    { distOnly = false, override }: { distOnly?: boolean; override?: AssetOverride } = {}): Promise<Server> {
   const distDir = path.resolve(rootDir, 'dist');
 
   const server = createServer(async (req, res) => {
@@ -44,6 +47,12 @@ export async function createStaticServer(rootDir: string, { distOnly = false } =
       const rawUrl = req.url || '/';
       const urlPath = decodeURIComponent(rawUrl.split('?')[0]);
       const requestedPath = urlPath === '/' ? '/index.html' : urlPath;
+      const replacement = override?.(requestedPath);
+      if (replacement) {
+        res.writeHead(replacement.status, { 'Cache-Control': 'no-store' });
+        res.end(replacement.body);
+        return;
+      }
       const distPath = path.resolve(distDir, `.${requestedPath}`);
       const rootPath = path.resolve(rootDir, `.${requestedPath}`);
       // Production checks must request real bundle files, without resolving
@@ -138,11 +147,12 @@ export const optionalAssets = {
 type BrowserTestOptions = {
   assets?: keyof typeof optionalAssets;
   args?: string[];
+  override?: AssetOverride;
 };
 
 // Optional source assets can be absent in a developer checkout.
 // Missing packaged assets always fail an explicit production check.
-export async function startBrowserTest(t: TestContext, { assets, args }: BrowserTestOptions = {}) {
+export async function startBrowserTest(t: TestContext, { assets, args, override }: BrowserTestOptions = {}) {
   const webRoot = resolveWebRoot(import.meta.url);
   const distOnly = process.env.RHDL_TEST_DIST_ONLY === '1';
   const assetRoot = distOnly ? path.join(webRoot, 'dist') : webRoot;
@@ -177,7 +187,7 @@ export async function startBrowserTest(t: TestContext, { assets, args }: Browser
   }
 
   t.after(() => browser.close());
-  const server = await createStaticServer(webRoot, { distOnly });
+  const server = await createStaticServer(webRoot, { distOnly, override });
   t.after(() => { server.close(); });
   return { browser, baseUrl: serverBaseUrl(server), webRoot };
 }

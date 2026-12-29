@@ -67,3 +67,26 @@
   .apple2 .a2-charset .choices { margin-top: 0 }
   .apple2 .a2-charset p { text-align: center; margin-top: 4px }
 }
+
+.apple2 .a2-keyboard { padding: clamp(14px, 4cqi, 26px); display: grid; gap: 18px }
+.apple2 .a2-key-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between }
+.apple2 .a2-key-head strong { font: 600 clamp(14px, 3cqi, 18px) var(--mono) }
+.apple2 .a2-key-head button { min-width: clamp(34px, 9cqi, 62px); min-height: 40px; font: 600 16px var(--mono) }
+.apple2 .a2-frame { display: grid; margin: 0; grid-template-columns: 1.5fr repeat(9, minmax(0, 1fr)) 1.5fr; gap: 2px }
+.apple2 .a2-frame div { text-align: center }
+.apple2 .a2-frame dt { margin-bottom: 5px; font-size: clamp(11px, 2.4cqi, 14px); color: var(--muted) }
+.apple2 .a2-frame dd {
+  margin: 0;
+  padding-block: 9px;
+  font: 600 clamp(15px, 3.5cqi, 22px) var(--mono);
+  color: var(--blue);
+  background: var(--tint);
+  border-radius: 4px;
+}
+.apple2 .a2-frame dd[data-bit="1"] { color: var(--paper); background: var(--blue) }
+.apple2 .a2-stores { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(6px, 2cqi, 14px) }
+.apple2 .a2-stores button { display: block; padding: 14px 2px; border-color: var(--line); color: var(--muted); font-size: clamp(11px, 2.4cqi, 14px) }
+.apple2 .a2-stores button[aria-pressed="true"] { background: var(--tint); border-color: var(--blue) }
+.apple2 .a2-stores strong { margin: 10px 0; display: block; font: 600 clamp(12px, 3.4cqi, 23px) var(--mono); color: var(--ink) }
+.apple2 .a2-stores output { color: var(--blue) }
+.apple2 .a2-stores span:last-child, .apple2 .a2-bus { text-align: center; font: 500 clamp(12px, 2.4cqi, 15px) var(--mono) }

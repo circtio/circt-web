@@ -1,16 +1,37 @@
 import type { GameBoyCheckpoint } from '../app/components/gameboy/lib/board';
 
-export const demos = ['adder', 'gates', 'counter', 'cpu', 'mos6502', 'apple2', 'riscv', 'gameboy'] as const;
+export const demos = ['adder', 'gates', 'counter', 'register', 'alu', 'ram', 'pipeline', 'cpu', 'mos6502', 'apple2', 'riscv', 'gameboy'] as const;
 export type Demo = typeof demos[number];
 export const titles: Record<Demo, string> = {
   adder: 'Full adder', gates: 'Logic gates', counter: '4-bit counter', cpu: '8-bit CPU',
+  register: '8-bit register', alu: '8-bit ALU', ram: '256-byte RAM', pipeline: 'Pipeline hazards',
   mos6502: 'MOS 6502', apple2: 'Apple II', riscv: 'RISC-V', gameboy: 'Game Boy'
 };
 export function isDemo(value: unknown): value is Demo {
   return demos.some(name => name === value);
 }
 
+/** Only keys in this catalog can change boot state. Never interpret a preset as a path. */
+export const presets: Partial<Record<Demo, Record<string, string>>> = {
+  cpu: { hash: 'Draw a hash', x: 'Draw an X' },
+  mos6502: { absolute: 'Absolute jump' },
+  apple2: { keyboard: 'Keyboard echo' },
+  gameboy: { fetch: 'Instruction fetch', stop: 'STOP and wake', stripes: 'LCD stripes' },
+  riscv: { registers: 'Register writes', store: 'UART store' }
+};
+
+export function isPreset(demo: Demo, preset: string): boolean {
+  return preset === '' || Object.hasOwn(presets[demo] ?? {}, preset);
+}
+
+export type View = 'compact' | 'inspect' | 'cutaway';
+export function isView(demo: Demo, view: string): view is View {
+  return view === 'compact' || view === 'inspect' || (view === 'cutaway' && demo === 'gameboy');
+}
+
 export interface Sample {
+  /** Intermediate clock edges from one command. Never includes framebuffers. */
+  trace?: Sample[];
   pins: Record<string, number>;
   ticks: number;
   pixels?: Uint8Array;
@@ -26,7 +47,7 @@ export type Command =
   | { type: 'release' };
 
 export type Request = Command
-  | { type: 'open'; demo: Demo }
+  | { type: 'open'; demo: Demo; inspect?: boolean; preset?: string; inputs?: Record<string, number> }
   | { type: 'run'; enabled: boolean }
   | { type: 'presented' };
 

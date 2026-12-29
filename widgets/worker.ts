@@ -56,7 +56,7 @@ function schedule() {
   }, Math.max(0, due - performance.now()));
 }
 
-function initialize() {
+function initialize(inputs: Record<string, number> = {}) {
   if (!machine) return;
   const history: Sample[] = [];
   if (demo === 'counter') {
@@ -70,7 +70,11 @@ function initialize() {
       const index = demo === 'adder' ? i : i << 1;
       history.push(machine.apply({ type: 'inputs', a: index >> 2, b: (index >> 1) & 1, cin: index & 1 }));
     }
-    machine.apply({ type: 'inputs', a: 1, b: 0, cin: 1 });
+    machine.apply({ type: 'inputs', a: inputs.a ?? 1, b: inputs.b ?? 0, cin: inputs.cin ?? 1 });
+  } else if (demo === 'cpu' && Object.keys(inputs).length) {
+    machine.apply({ type: 'reset', lhs: inputs.lhs, rhs: inputs.rhs });
+  } else {
+    for (const [name, value] of Object.entries(inputs)) machine.apply({ type: 'control', name, value });
   }
   publish(machine.current(), false, history);
 }
@@ -80,10 +84,14 @@ self.onmessage = async (event: MessageEvent<Request>) => {
   try {
     if (command.type === 'open') {
       demo = command.demo;
-      period = demo === 'gameboy' ? 1000 * 70224 / 4194304 :
+      const preset = command.preset ?? '';
+      period = demo === 'gameboy' && preset === 'stop' ? 300 : demo === 'gameboy' ? 1000 * 70224 / 4194304 :
         demo === 'apple2' ? 110 : demo === 'riscv' ? 720 : 630;
-      machine = await createMachine(demo, read);
-      initialize();
+      machine = await createMachine(demo, read, command.inspect, preset);
+      if (preset && (demo === 'cpu' || demo === 'mos6502' || demo === 'apple2')) {
+        machine.apply({ type: 'control', name: 'program', value: preset === 'x' ? 2 : 1 });
+      }
+      initialize(command.inputs);
       return;
     }
     if (!machine) return;

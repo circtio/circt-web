@@ -1,0 +1,113 @@
+.gameboy .gb-lab {
+  --gb-tint: color-mix(in srgb, var(--blue) 8%, var(--paper));
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.gameboy .gb-bus, .gameboy .gb-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gameboy .gb-bus {
+  justify-content: space-between;
+  padding: 7px 0;
+  color: var(--muted);
+  border-block-end: 1px solid var(--line);
+}
+.gameboy .gb-head {
+  padding: 0;
+  color: var(--ink);
+  border: 0;
+  margin-bottom: 14px;
+}
+.gameboy .gb-bus b, .gameboy .gb-values dd, .gameboy .gb-phases, .gameboy .gb-switches b {
+  color: var(--ink);
+  font: 550 14px/1.35 var(--mono);
+}
+.gameboy .gb-head b { color: var(--blue); }
+.gameboy .gb-controls {
+  margin-top: 11px;
+  justify-content: flex-start;
+}
+.gameboy .gb-controls button, .gameboy .gb-switches button {
+  border-color: var(--line);
+  min-height: 36px;
+  font-size: 13px;
+}
+.gameboy .gb-controls button:hover, .gameboy .gb-switches button:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.gameboy .gb-values, .gameboy .gb-switches, .gameboy .gb-phases, .gameboy .gb-pixels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+.gameboy .gb-phases li {
+  text-align: center;
+  padding-block: 5px;
+  color: var(--muted);
+  border-radius: 5px;
+  background: var(--tint);
+}
+.gameboy .gb-phases li[aria-current=step] { background: var(--blue); color: white; }
+.gameboy .gb-values div {
+  background: var(--tint);
+  padding: 10px;
+  border-radius: 8px;
+}
+.gameboy .gb-values dt, .gameboy .gb-zoom { color: var(--muted); font-size: 12px; }
+.gameboy .gb-values dd { margin: 5px 0 0; }
+.gameboy .gb-switches button { justify-content: space-between; }
+.gameboy .gb-switches button[aria-pressed=true] {
+  background: var(--gb-tint);
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.gameboy .gb-switches b { color: inherit; }
+.gameboy .gb-display {
+  display: grid;
+  grid-template-columns: minmax(150px, .9fr) 1fr;
+  gap: 5%;
+  align-items: center;
+  margin-bottom: 15px;
+}
+.gameboy .gb-display canvas {
+  image-rendering: pixelated;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px #16302e;
+}
+.gameboy .gb-zoom { margin-block: 14px 6px; }
+.gameboy .gb-pixels {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+  margin: 0;
+  font: 500 13px/1.3 var(--mono);
+}
+.gameboy .gb-pixels li { text-align: center; padding-block: 6px; border-radius: 3px; }
+.gameboy .gb-pixels [data-shade="0"] { background: #ddeda7; color: #16302e; }
+.gameboy .gb-pixels [data-shade="1"] { background: #99bc70; color: #16302e; }
+.gameboy .gb-pixels [data-shade="2"] { background: #486f53; color: #fff; }
+.gameboy .gb-pixels [data-shade="3"] { background: #16302e; color: #fff; }
+@media (max-width: 510px) {
+  .gameboy .gb-values, .gameboy .gb-switches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gameboy .gb-display { grid-template-columns: 1fr; gap: 14px; }
+  .gameboy .gb-display canvas { max-width: 195px; justify-self: center; }
+  .gameboy .gb-controls button { padding-inline: 8px; }
+}
+@media (pointer: coarse) {
+  .gameboy .gb-controls button, .gameboy .gb-switches button { min-height: 44px; }
+}
+.gameboy .gb-controls span {
+  min-width: 4em;
+  color: var(--muted);
+  font-size: 13px;
+}
+.gameboy .gb-controls [aria-pressed] { font-family: var(--mono); }
+.gameboy .gb-controls button[aria-pressed=true] { background: var(--blue); color: white; }

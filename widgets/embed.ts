@@ -1,4 +1,5 @@
-import { demos, isDemo, titles } from './protocol';
+import { validOptions } from './options';
+import { demos, isDemo, titles, type View } from './protocol';
 
 // The frame, worker, Wasm and models stay on the publisher's origin even
 // when this module is imported by a third-party document.
@@ -6,7 +7,7 @@ const base = new URL('./', import.meta.url);
 const tag = 'circt-widget';
 
 class CircuitWidget extends HTMLElement {
-  static observedAttributes = ['demo'];
+  static observedAttributes = ['demo', 'view', 'preset', 'inputs'];
   private frame?: HTMLIFrameElement;
   private observer?: IntersectionObserver;
   private visible = true;
@@ -63,6 +64,10 @@ class CircuitWidget extends HTMLElement {
       const detail = { pins, ticks, running, ...(typeof gate === 'string' ? { gate } : {}) };
       this.dispatchEvent(new CustomEvent('sample', { detail }));
     }
+    if (event.data?.type === 'circt:inspect') {
+      const { signal, index, pins, ticks, unit, live } = event.data;
+      this.dispatchEvent(new CustomEvent('inspect', { detail: { signal, index, pins, ticks, unit, live } }));
+    }
     if (event.data?.type !== 'circt:height') return;
     const height = event.data.height;
     if (!Number.isInteger(height) || height < 100 || height > 1800) return;
@@ -77,6 +82,13 @@ class CircuitWidget extends HTMLElement {
       this.root.textContent = 'Unknown circuit. Choose ' + demos.join(', ') + '.';
       return;
     }
+    const view = (this.getAttribute('view') ?? 'compact') as View;
+    const preset = this.getAttribute('preset') ?? '';
+    const inputs = this.getAttribute('inputs') ?? '';
+    if (!validOptions(demo, { view, preset, inputs })) {
+      this.root.textContent = 'Invalid circuit view, preset or inputs. Check the embed settings.';
+      return;
+    }
     const style = document.createElement('style');
     style.textContent = ':host{display:block;min-width:0}iframe{display:block;border:0;width:100%;height:var(--circt-height,410px);border-radius:inherit}';
     const frame = this.frame = document.createElement('iframe');
@@ -86,6 +98,9 @@ class CircuitWidget extends HTMLElement {
     frame.setAttribute('part', 'frame');
     const url = new URL('index.html', base);
     url.searchParams.set('demo', demo);
+    if (view !== 'compact') url.searchParams.set('view', view);
+    if (preset) url.searchParams.set('preset', preset);
+    if (inputs) url.searchParams.set('inputs', inputs);
     url.searchParams.set('host', location.origin);
     frame.src = url.href;
     window.addEventListener('message', this.receive);

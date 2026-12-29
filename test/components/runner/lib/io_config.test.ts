@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import { RUNNER_PRESETS, startupRunnerId } from '../../../../app/components/runner/config/presets';
 import { resolveRunnerIoConfig } from '../../../../app/components/runner/lib/io_config';
 
-test('a direct Game Boy link loads only a known startup preset and preserves the normal default', () => {
-  assert.equal(startupRunnerId('?runner=gameboy', 'apple2'), 'gameboy');
-  for (const search of ['', '?runner=bad', '?runner=__proto__', '?runner=https://example.org/rogue.gb']) {
+test('a direct link loads only an installed board and preserves the normal default', () => {
+  for (const id of ['cpu', 'apple2', 'mos6502', 'riscv', 'riscv_linux', 'gameboy']) {
+    assert.equal(startupRunnerId('?runner=' + id, 'generic'), id);
+  }
+  for (const search of ['', '?runner=bad', '?runner=generic', '?runner=__proto__', '?runner=https://example.org/rogue.gb']) {
     assert.equal(startupRunnerId(search, 'apple2'), 'apple2');
   }
   assert.equal(RUNNER_PRESETS.gameboy.autoLoadOnBoot, true);

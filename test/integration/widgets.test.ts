@@ -1,6 +1,6 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { access } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import type { Page } from 'playwright';
@@ -10,9 +10,9 @@ import { resolveWebRoot, serverBaseUrl, startBrowserTest } from './browser_test_
 // The production embed build with Game Boy media is a separate CI target.
 const options = { skip: process.env.RHDL_TEST_WIDGETS !== '1', timeout: 90_000 };
 
-async function session(t: TestContext) {
+async function session(t: TestContext, config: Parameters<typeof startBrowserTest>[1] = {}) {
   await access(join(resolveWebRoot(import.meta.url), 'dist/embed/v1/index.html'));
-  const env = await startBrowserTest(t);
+  const env = await startBrowserTest(t, config);
   assert.ok(env, 'The widget suite requires Playwright and Chromium');
   const page = await env.browser.newPage({ viewport: { width: 780, height: 960 } });
   page.setDefaultTimeout(10_000);
@@ -27,7 +27,7 @@ async function loaded(page: Page) {
   assert.equal(await page.getByRole('alert').count(), 0, await page.locator('#widget').innerText());
 }
 
-test('all eight production widgets run real inputs and fit a narrow frame', options, async t => {
+test('the original production widgets run real inputs and fit a narrow frame', options, async t => {
   const { page, base } = await session(t);
   const action = (name: string) => page.locator(`[data-action="${name}"]`).click();
   const pin = (name: string, value: string) => page.waitForFunction(
@@ -243,15 +243,20 @@ test('a cross-origin article controls the frame, pauses it offscreen and tears i
 });
 
 test('the production embed rejects unknown demos and missing or corrupt models', options, async t => {
-  const { page, base } = await session(t);
+  // A worker can start fetching its model before Chromium has attached a
+  // network interceptor. Serve each fault from the real local HTTP server.
+  let fault = 0;
+  const { page, base } = await session(t, {
+    override: path => fault && path.endsWith('-adder.rhdp') ? { status: fault, body: 'not a model' } : undefined
+  });
   await page.goto(base + '/index.html?demo=unknown');
   assert.match(await page.getByRole('alert').innerText(), /Unknown demo/);
   for (const status of [404, 200]) {
-    await page.context().route('**/data/*-adder.rhdp', route =>
-      route.fulfill({ status, body: 'not a model' }), { times: 1 });
+    fault = status;
     await page.goto(base + '/index.html?demo=adder');
     assert.match(await page.getByRole('alert').innerText(), status === 404 ? /Cannot load/ : /digest mismatch/);
   }
+  fault = 0;
   await page.getByRole('button', { name: 'Retry' }).click();
   await loaded(page);
 });
@@ -344,4 +349,101 @@ test('the share dialog only reports the most recent tab’s copy result', option
   await page.locator('[data-action=embed]').click();
   assert.equal(await copy.innerText(), 'Copy code');
   assert.equal(await copy.locator('svg').count(), 1);
+});
+
+test('inspect and cutaway embeds expose measured state, source and keyboard-accessible controls', options, async t => {
+  const { page, base } = await session(t);
+  await article(t, page, base, `<script type="module" src="${base}/embed.js"></script>
+    <circt-widget demo="cpu" view="inspect" inputs="lhs=127,rhs=1" loading="eager"></circt-widget>
+    <script>
+      const unit = document.querySelector('circt-widget');
+      unit.addEventListener('sample', e => { document.title = String(e.detail.ticks) });
+      unit.addEventListener('inspect', e => { unit.dataset.probe = e.detail.signal + '/' + e.detail.ticks });
+    </script>`);
+  const frame = page.frameLocator('iframe');
+  await frame.locator('.inspection').waitFor();
+  await frame.locator('[data-action="step"]').click();
+  await page.waitForFunction(() => Number(document.title) > 0);
+  const ticks = await page.title();
+  await page.evaluate(() => {
+    const widget = document.querySelector('circt-widget') as any;
+    widget.control('probe', 'acc_out');
+    widget.control('cursor', 0);
+  });
+  await page.locator('[data-probe="acc_out/0"]').waitFor();
+  await frame.locator('[data-lane][data-signal=acc_out][data-probe=active]').waitFor();
+  assert.equal(await page.title(), ticks);
+  assert.match(await frame.locator('.inspect-code').innerText(), /:acc_out/);
+  await frame.getByRole('button', { name: 'Mark', exact: true }).click();
+  await frame.getByRole('slider', { name: 'Inspect sampled history' }).press('ArrowRight');
+  await frame.locator('.compare[data-cycle="0"]').waitFor({ state: 'attached' });
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    frame.getByRole('button', { name: 'Download trace as CSV' }).press('Enter')
+  ]);
+  assert.equal(file.suggestedFilename(), 'circt-cpu-trace.csv');
+  const [header, ...samples] = (await readFile(await file.path(), 'utf8')).trim().split('\r\n');
+  assert.ok(header.startsWith('clock,') && header.includes('acc_out'));
+  assert.equal(samples.length, Number(ticks) + 1);
+  assert.ok(samples.at(-1)!.startsWith(ticks + ','));
+  await frame.getByRole('button', { name: 'Live', exact: true }).click();
+  await page.locator('[data-probe="acc_out/' + ticks + '"]').waitFor();
+
+  await page.goto(base + '/index.html?demo=gameboy&view=cutaway');
+  await loaded(page);
+  await page.locator('.cutaway .pcb').waitFor();
+  await page.locator('[data-action="layers"]').press('Enter');
+  await page.locator('.cutaway[data-assembled]').waitFor();
+  const before = await page.locator('[data-pin=frame]').first().innerText();
+  await page.locator('[data-action=step]').click();
+  await page.waitForFunction(value => document.querySelector('[data-pin=frame]')?.textContent !== value, before);
+  assert.equal(Number(await page.locator('[data-pin=frame]').first().innerText()), Number(before) + 1);
+  await page.locator('canvas').focus();
+  await page.keyboard.down('ArrowDown');
+  await page.locator('canvas[data-buttons="8"]').waitFor();
+  await page.keyboard.up('ArrowDown');
+  await page.locator('canvas[data-buttons="0"]').waitFor();
+});
+
+test('every inspector and preset fits at 320 pixels and rejects unknown inputs', options, async t => {
+  const { page, base } = await session(t);
+  const { catalog } = await import('../../widgets/options');
+  await page.setViewportSize({ width: 320, height: 960 });
+  for (const { demo, presets } of catalog) {
+    for (const preset of ['', ...Object.keys(presets)]) {
+      await page.goto(base + '/index.html?demo=' + demo + '&view=inspect&preset=' + preset);
+      await loaded(page);
+      await page.locator('.inspect-code').waitFor();
+      for (const name of ['Timing','Path']) {
+        await page.locator('.inspect-mode').getByRole('button', { name }).click();
+        const { overflow, height } = await page.locator('article').evaluate(el => ({
+          overflow: el.scrollWidth - el.clientWidth, height: el.scrollHeight
+        }));
+        assert.ok(overflow < 2 && height <= 1800, demo + '/' + preset + ': ' + overflow + 'px overflow, ' + height + 'px tall');
+      }
+    }
+  }
+  await page.goto(base + '/index.html?demo=alu&inputs=a%3D256');
+  await page.getByRole('alert').getByText(/Invalid view/).waitFor();
+});
+test('inspection follows the first driven signal and preserves a marked vector across input changes', options, async t => {
+  const { page, base } = await session(t);
+  await page.goto(base + '/index.html?demo=mos6502&view=inspect');
+  await loaded(page);
+  const probe = page.getByRole('combobox', { name: 'Probe signal' });
+  await page.locator('[data-action=reset]').click();
+  await page.locator('.inspect-value').getByText('Live · read 0', { exact: true }).waitFor();
+  assert.equal(await probe.inputValue(), 'nextAddr');
+  assert.notEqual(await page.locator('.inspect-value output').innerText(), '—');
+
+  await page.goto(base + '/index.html?demo=alu&view=inspect');
+  await loaded(page);
+  await page.getByRole('button', { name: 'Mark', exact: true }).click();
+  await page.locator('[data-input=a]').fill('1');
+  await page.locator('[data-input=a]').press('Enter');
+  await page.locator('.inspect-value output').getByText('0x80 @ 0 → 0x02').waitFor();
+
+  await page.goto(base + '/index.html?demo=adder&view=inspect');
+  await loaded(page);
+  assert.match((await page.locator('.inspect-code').getAttribute('href'))!, /\/circt-web\/blob\/[a-f0-9]{40}\/widgets\/rtl\/adder.rb#L\d+/);
 });

@@ -74,11 +74,12 @@ export const DEFAULT_RUNNER_PRESET_ID = RUNNER_ORDER.includes(GENERATED_DEFAULT_
   ? GENERATED_DEFAULT_RUNNER_ID
   : (RUNNER_ORDER.includes('apple2') ? 'apple2' : (RUNNER_ORDER[0] || 'generic'));
 
-// Direct links can only name an installed runner that supports autoload.
+// Direct links can only name a built-in board present in this build.
 // Never treat arbitrary URL input as a cartridge, WASM module or IR path.
 export function startupRunnerId(search: string, fallback: string): string {
   const requested = new URLSearchParams(search).get('runner');
-  return requested && RUNNER_ORDER.includes(requested) && RUNNER_PRESETS[requested]?.autoLoadOnBoot
+  return requested && RUNNER_ORDER.includes(requested) &&
+    ['cpu', 'apple2', 'mos6502', 'riscv', 'riscv_linux', 'gameboy'].includes(requested)
     ? requested
     : fallback;
 }

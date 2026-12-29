@@ -35,7 +35,10 @@ jobs:
       - run: bun run test:short
       - run: bun run build:prod
       - name: Package the standalone widgets without cartridge media
-        run: bun run build:widgets
+        run: |
+          bun run build:widgets
+          bunx playwright install --with-deps chromium --only-shell
+          bun run test:widgets:standalone
       - name: Check the entry point, worker scripts and stamped binaries
         run: |
           bun -e '

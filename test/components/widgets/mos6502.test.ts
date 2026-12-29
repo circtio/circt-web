@@ -2,8 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createMos6502 } from '../../../widgets/mos6502/machine';
+import probes from '../../../widgets/models/probes.json';
 
 const open = () => createMos6502(async path => readFileSync(new URL('../../../' + path, import.meta.url)));
+
+test('MOS 6502 probes preserve decoder widths and distinguish pointer addresses from the jump target', async () => {
+  const cpu = await createMos6502(async path => readFileSync(new URL('../../../' + path, import.meta.url)), true);
+  try {
+    assert.equal(probes.mos6502.mode.bits, 4);
+    assert.equal(probes.mos6502.baseCycles.bits, 3);
+    const control = (name: string, value: number) => cpu.apply({ type: 'control', name, value });
+    for (const [low, highAddress, target] of [[0xfe, 0x12ff, 0x5634], [0xff, 0x1200, 0x7856]]) {
+      const { pins, trace } = control('example', low);
+      for (const name of Object.keys(probes.mos6502)) assert.ok(Object.hasOwn(pins, name), name);
+      assert.equal(trace![3].pins.ptrHi, highAddress);
+      assert.equal(trace![4].pins.nextAddr, highAddress);
+      assert.equal(trace![5].pins.effective, target);
+      assert.equal(pins.pc, target);
+    }
+    const direct = control('program', 1);
+    assert.equal(direct.trace![3].pins.effective, 0x12ff);
+    assert.equal(direct.trace![3].pins.ptrHi, 0);
+    assert.match(probes.mos6502.addr.code, /3 => acalc_ptr_addr_hi/);
+    assert.match(probes.mos6502.addr.url, /#L\d+-L\d+$/);
+  } finally { cpu.close(); }
+});
 
 test('JMP ($12FF) exposes each memory read, then presents $7856 for the next opcode fetch', async () => {
   const cpu = await open();
@@ -16,6 +39,8 @@ test('JMP ($12FF) exposes each memory read, then presents $7856 for the next opc
     assert.equal(reset.pins.pc, 0x8000);
     assert.equal(reset.pins.addr, undefined);
     assert.equal(reset.pins.data1, undefined);
+    assert.deepEqual([reset.pins.loadLo, reset.pins.loadHi], [0, 0]);
+    assert.equal(reset.trace, undefined);
     // The handwritten controller has a decode read as well as an operand
     // read at $8001. It still drives the bus during EXECUTE.
     const reads = [
@@ -94,5 +119,31 @@ test('editing and seeking regenerate only the reads reached, and reset keeps the
     assert.equal(reset.pins.data5, undefined);
     assert.equal(control('seek', 999).pins.pc, 0x00ff);
     assert.deepEqual(control('seek', -1), reset);
+  } finally { cpu.close(); }
+});
+
+test('decoder and operand strobes distinguish absolute from indirect JMP in the actual core', async () => {
+  const cpu = await createMos6502(async path => readFileSync(new URL('../../../' + path, import.meta.url)), true);
+  try {
+    const control = (name: string, value: number) => cpu.apply({ type: 'control', name, value });
+    for (const [program, opcode, mode, baseCycles, reads, pc] of [[1, 0x4c, 6, 3, 5, 0x12ff], [0, 0x6c, 9, 5, 7, 0x7856]]) {
+      assert.equal(control('program', program).pins.program, program);
+      const end = control('seek', 99);
+      assert.deepEqual([end.ticks, end.pins.opcode, end.pins.mode, end.pins.baseCycles, end.pins.pc, end.pins.halted],
+        [reads, opcode, mode, baseCycles, pc, 1]);
+      const trace = end.trace!;
+      assert.equal(trace.length, reads);
+      assert.ok(trace.every(s => !s.trace && !s.pixels && !s.text));
+      assert.deepEqual(trace.slice(0, 4).map(({ pins: p }) => [p.addr, p.loadLo, p.loadHi, p.operand]),
+        [[0x8000, 0, 0, 0], [0x8001, 0, 0, 0], [0x8001, 1, 0, 0xff], [0x8002, 0, 1, 0x12ff]]);
+      assert.deepEqual(trace.slice(4).map(s => s.pins.addr), program ? [0x8003] : [0x12ff, 0x1200, 0x8003]);
+      assert.deepEqual(trace.slice(4).map(s => s.pins.latch), program ? [0] : [0x56, 0x7856, 0x7856]);
+      assert.deepEqual(control('program', 5), end);
+      assert.deepEqual(control('seek', 2).trace, trace.slice(0, 2));
+    }
+    assert.equal(control('example', 254).pins.pc, 0x5634);
+    assert.equal(control('program', 1).pins.pc, 0x12fe);
+    assert.equal(control('m12ff', 0x9a).pins.pc, 0x12fe);
+    assert.equal(control('example', 255).pins.pc, 0x7856);
   } finally { cpu.close(); }
 });

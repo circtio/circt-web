@@ -6,12 +6,28 @@ import type { Command, Sample } from '../protocol';
 
 const start = 0x80000000;
 const lastEdge = 7;
+// The store lab boots in machine mode. Set MPP=S and mepc, return to
+// supervisor mode and enable Sv32 with a root at physical address 0x1000.
+const supervisorProgram = [
+  0x000010b7, 0x80008093, 0x30009073,             // mstatus = 0x800
+  0x800000b7, 0x01c08093, 0x34109073, 0x30200073, // mepc = 0x8000001c, mret
+  0x800000b7, 0x00108093, 0x18009073,             // satp = 0x80000001
+  0x00001137, 0x05900093, 0x00110023, 0x0000006f  // x2 = 0x1000, x1 = 'Y', sb, jal
+];
+const supervisorEdges = supervisorProgram.length - 1;
+const probes = [
+  'rs1', 'rs2', 'rd', 'rs1_data', 'rs2_data', 'reg_write_final', 'imm', 'rd_data',
+  'alu_a', 'alu_b', 'alu_result', 'branch', 'branch_taken', 'branch_target', 'pc_plus4',
+  'data_vaddr', 'data_paddr', 'data_funct3', 'satp_translate', 'data_page_fault', 'priv_mode',
+  'data_ptw_addr1', 'data_ptw_addr0', 'data_ptw_pte1', 'data_ptw_pte0',
+  'data_eff_perm_w', 'trap_taken', 'trap_cause', 'trap_tval'
+];
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, Math.trunc(n)));
 
 // ADDI sign-extends its 12-bit immediate. The two branch words differ only
 // at funct3[1]. Both use a displacement of +8 from the branch's own PC.
 function program(lhs: number, rhs: number, bit13: number) {
-  const words = [
+  return [
     (lhs << 20) | 0x513,        // addi x10, x0, lhs
     (rhs << 20) | 0x593,        // addi x11, x0, rhs
     0x05900093,                 // addi x1, x0, 'Y'
@@ -21,15 +37,18 @@ function program(lhs: number, rhs: number, bit13: number) {
     0x00110023,                 // sb x1, 0(x2)
     0x0000006f                  // jal x0, 0
   ];
+}
+
+function littleEndian(words: number[]) {
   const bytes = new Uint8Array(4 * words.length);
   const view = new DataView(bytes.buffer);
   words.forEach((word, i) => view.setUint32(i * 4, word, true));
   return bytes;
 }
 
-/** The worker replays at most seven rising edges, including when scrubbing.
+/** Replay up to seven branch-program edges or thirteen Sv32 setup/store edges.
  * The CPU chooses the next PC, and the board's UART supplies the answer. */
-export async function createRiscv(read: ReadAsset): Promise<Machine> {
+export async function createRiscv(read: ReadAsset, inspect = false, preset = ''): Promise<Machine> {
   const [wasm, plan] = await Promise.all([
     read('assets/pkg/ir_interpreter.wasm'), read('widgets/models/riscv.rhdp')
   ]);
@@ -40,9 +59,12 @@ export async function createRiscv(read: ReadAsset): Promise<Machine> {
   let lhs = -1, rhs = 1, bit13 = 0, ticks = 0;
   let branch: Sample['pins'] = {};
   let uartByte = 0;
+  let mapping = 0, faulted = 0;
+  const storeLab = preset === 'store';
+  let trace: Sample[] = [];
 
-  function current(): Sample {
-    return {
+  function snapshot(): Sample {
+    const sample: Sample = {
       ticks,
       text: uartByte ? String.fromCharCode(uartByte) : '',
       pins: {
@@ -51,16 +73,24 @@ export async function createRiscv(read: ReadAsset): Promise<Machine> {
         debug_x1: pin('debug_x1'), debug_x2: pin('debug_x2'),
         debug_pc: pin('debug_pc'), debug_inst: pin('debug_inst'), pc_next: pin('pc_next'),
         data_we: pin('data_we'), data_addr: pin('data_addr'), data_wdata: pin('data_wdata'),
-        // Stop the widget at the first byte. The hardware itself spins at JAL.
-        uartByte, halted: Number(uartByte !== 0)
+        // Stop presenting after the first byte or trap, leaving the CPU untouched.
+        uartByte, halted: Number(!!(uartByte || faulted))
       }
     };
+    if (inspect || storeLab) for (const name of probes) sample.pins[name] = pin(name);
+    if (storeLab) Object.assign(sample.pins, { mapping, faulted });
+    return sample;
+  }
+
+  function current(): Sample {
+    return inspect ? { ...trace.at(-1)!, trace: trace.slice() } : snapshot();
   }
 
   function step() {
-    if (uartByte) return;
-    if (ticks >= lastEdge || sim.runner_run_cycles(1)?.cycles_run !== 1) {
-      throw new Error('The RISC-V program did not reach its UART write');
+    if (uartByte || faulted) return;
+    if (mapping) faulted = pin('data_page_fault');
+    if (ticks >= (mapping ? supervisorEdges : lastEdge) || sim.runner_run_cycles(1)?.cycles_run !== 1) {
+      throw new Error('The RISC-V program did not reach its UART write or trap');
     }
     ticks++;
     // Capture these combinational nets only during the branch. They carry
@@ -73,17 +103,31 @@ export async function createRiscv(read: ReadAsset): Promise<Machine> {
       };
     }
     if (sim.runner_riscv_uart_tx_len()) uartByte = sim.runner_riscv_uart_tx_bytes(0, 1)[0];
+    if (inspect) trace.push(snapshot());
   }
 
   function replay(edge: number, stopAtStore = false) {
-    if (!sim.runner_load_memory(program(lhs, rhs, bit13), start)
+    if (mapping) {
+      // Root slot 512 maps the instruction superpage. Data uses slot 0 and
+      // then slot 1 in a second table. Only W (bit 2) changes in the leaf.
+      const tables = [[0x1800, 0x2000000b], [0x1000, 0x801], [0x2004, mapping === 1 ? 0x04000007 : 0x04000003]];
+      for (const [address, pte] of tables) {
+        if (!sim.runner_load_memory(littleEndian([pte]), address)) throw new Error('Cannot set up Sv32 tables');
+      }
+    }
+    const words = mapping ? supervisorProgram : program(lhs, rhs, bit13);
+    if (!sim.runner_load_memory(littleEndian(words), start)
         || !sim.runner_set_reset_vector(start) || !sim.runner_riscv_clear_uart_tx()) {
       throw new Error('Unable to load the RISC-V program');
     }
     sim.reset();
-    ticks = uartByte = 0;
+    ticks = uartByte = faulted = 0;
     branch = { branchSeen: 0 };
-    while (ticks < edge && !uartByte && !(stopAtStore && pin('data_we'))) step();
+    if (inspect) trace = [snapshot()];
+    while (ticks < edge && !uartByte && !faulted) {
+      if (stopAtStore && (pin('data_we') || pin('data_page_fault'))) break;
+      step();
+    }
   }
 
   function apply(command: Command): Sample {
@@ -91,14 +135,22 @@ export async function createRiscv(read: ReadAsset): Promise<Machine> {
     if (command.type === 'reset') replay(0);
     if (command.type === 'control' && Number.isFinite(command.value)) {
       const value = command.value;
+      if (storeLab && command.name === 'mapping') {
+        if (Number.isInteger(value) && value >= 0 && value <= 2) {
+          mapping = value;
+          replay(mapping ? supervisorEdges : lastEdge, true);
+        }
+        return current();
+      }
+      if (mapping && command.name !== 'seek') return current();
       // Changing a completed experiment recomputes the byte, even when the
       // new path needs a different number of edges.
-      let edge = uartByte ? lastEdge : Math.max(ticks, 3);
+      let edge = uartByte ? lastEdge : preset === 'registers' ? ticks : Math.max(ticks, 3);
       switch (command.name) {
         case 'lhs': lhs = clamp(value, -2048, 2047); break;
         case 'rhs': rhs = clamp(value, -2048, 2047); break;
         case 'bit13': bit13 = clamp(value, 0, 1); break;
-        case 'seek': edge = clamp(value, 0, lastEdge); break;
+        case 'seek': edge = clamp(value, 0, mapping ? supervisorEdges : lastEdge); break;
         case 'store':
         case 'example':
           lhs = -1;
@@ -115,7 +167,8 @@ export async function createRiscv(read: ReadAsset): Promise<Machine> {
 
   try {
     if (sim.runner_kind() !== 'riscv') throw new Error('Expected the RISC-V board');
-    replay(3);
+    if (preset === 'store') replay(lastEdge, true);
+    else replay(preset === 'registers' ? 0 : 3);
     return { current, apply, close: () => sim.destroy() };
   } catch (error) {
     sim.destroy();

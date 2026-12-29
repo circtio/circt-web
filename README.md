@@ -57,32 +57,42 @@ the workspace's absolute path to run them from another checkout. The
 
 ## Embeddable widgets
 
-Try a [running circuit](https://circt.io/#examples) or use the **Embed**
-button on any example. Load the module once per page and add a widget
-where you want it. Each instance has its own simulation worker.
+Try the [interactive journal](https://circt.io/blog/) or configure a live
+model in the [embed builder](https://circt.io/#embed). Load the module
+once per page. Each instance has its own simulation worker.
 
 ```html
 <script type="module" src="https://circt.io/embed/v1/embed.js"></script>
-<circt-widget demo="counter" id="counter"></circt-widget>
-<p>Take <button id="step">one step</button>. The count is <output id="count">…</output>.</p>
-<script type="module">
-  await customElements.whenDefined('circt-widget');
-  const counter = document.querySelector('#counter');
-  counter.addEventListener('sample', ({ detail }) => {
-    document.querySelector('#count').textContent = detail.pins.count;
-  });
-  document.querySelector('#step').onclick = () => counter.action('step');
-</script>
+<circt-widget demo="alu" view="inspect" inputs="a=127,b=1"></circt-widget>
+<circt-widget demo="apple2" view="inspect" preset="keyboard"></circt-widget>
 ```
 
 A host that only accepts an iframe can use a fixed height and omit the
 module. The **iframe** option in each widget provides a suggested height.
 
 ```html
-<iframe title="Full adder simulator" loading="lazy" width="100%" height="640"
+<iframe title="Full adder simulator" loading="lazy" width="100%" height="650"
   style="border:0" allow="clipboard-write"
   src="https://circt.io/embed/v1/index.html?demo=adder"></iframe>
 ```
+
+### Configure a widget
+
+`demo` selects a model. The default `compact` view preserves the original
+v1 embed. Use `view="inspect"` to explore measured signal paths, compare
+waveforms and open the corresponding Ruby implementation. The Game Boy
+also has a `cutaway` view for the complete handheld with a live LCD.
+It requires the media build and cannot be combined with a preset.
+
+`preset` selects a named program. CPU8 has `hash` and `x`, MOS 6502 has
+`absolute`, Apple II has `keyboard`, RISC-V has `registers` and `store`,
+and Game Boy has `fetch`, `stop` and `stripes`. `inputs` sets initial
+decimal pin values separated by commas. CPU8 display programs have fixed
+operands. Invalid configurations fail as a unit. Use the same fields as
+query parameters on an iframe. See the [catalog](https://circt.io/embed/v1/catalog.json)
+for presets and supported inputs with minimum, maximum and initial values.
+`options.js` exports `catalog`, `validOptions`, `parseInputs`, `frameHeight`
+and `embedCode` for tools that generate markup.
 
 ### Drive a widget from your page
 
@@ -97,11 +107,27 @@ Use `widget.action('step')`, `'run'`, `'pause'` or `'reset'` on clocked
 designs. Use `widget.control(name, value)` to drive an input. For example,
 `widget.control('lhs', 253)` changes the first byte of the CPU8 program.
 
+In Inspect view, `probe` selects a named pin and `cursor` selects a
+zero-based history row. Passing −1 returns to live state. A historical
+cursor pauses playback without changing the hardware. The `inspect` event
+reports `signal`, `pins`, `ticks`, `unit`, `index` and `live` for the selection.
+The `sample` event always describes live hardware. At most 64 observations
+are retained. Timing columns follow observed samples and can skip clock
+edges. **Mark** keeps a reference for comparison until cleared, evicted
+or reset. Check the [guide](https://circt.io/docs/tools/embedding) for
+sample units and controls. **CSV ↓** saves the retained window with the
+observation time in the first column and numeric probe values after it.
+An empty field indicates a missing observation, distinct from zero.
+
 | Demo | What to try | Example sampled pins |
 | --- | --- | --- |
 | `adder` | Set `a`, `b` and `cin` to 0 or 1. Pick a gate to probe it. | `sum`, `cout`, `propagate_bit` |
 | `gates` | Change `a`, `b` or `gate` (and, or, xor, not, nand, nor). | `and_out`, `xor_out`, `not_out` |
 | `counter` | Step one rising edge or reset to zero. | `count` |
+| `register` | Set `d`, `en` and `rst`, then clock a new byte in or hold it. | `q`, `en` |
+| `alu` | Set byte operands, `cin` and `op` (0–15). Compare carry with signed overflow. | `result`, `cout`, `overflow` |
+| `ram` | Set `addr` and `din` to bytes. Step with `we` asserted to write. | `dout`, `we` |
+| `pipeline` | Change `example` (0–4) to exercise forwarding, a load-use dependency, redirection and x0. | `forward_a`, `stall`, `flush_if_id` |
 | `cpu` | Set `lhs` and `rhs` to bytes. Step one instruction. | `pc_out`, `acc_out`, `result` |
 | `mos6502` | Set `pointer` to 254 or 255. Change any of `m12fe`, `m12ff`, `m1200` and `m1300` and `seek` to replay a bus read. | `addr`, `data`, `pc` |
 | `apple2` | Set `address` (0x400–0x7ff) or `byte` (0xa0–0xdf). Step to the next store. | `addr`, `byte`, `we` |
@@ -111,19 +137,25 @@ designs. Use `widget.control(name, value)` to drive an input. For example,
 Widgets load lazily. Use `loading="eager"` for a widget at the top of a
 page. Explicit input and step commands work offscreen, while automatic
 clocks pause there. Keyboard input belongs to the focused handheld.
-Removing a widget releases its worker. Changing `demo` starts a fresh one.
+Removing a widget releases its worker. Changing `demo`, `view`, `preset`
+or `inputs` starts a fresh one.
 
 ### Build and test the embed directory
 
 With the two sibling checkouts from the independent build above,
-`bun run build:widgets` creates `dist/embed/v1/` for the seven designs
-that need no cartridge media. Serve the entire directory over HTTPS or
+`bun run build:widgets` creates `dist/embed/v1/` for eleven designs plus
+the three self-contained Game Boy teaching programs. The default Game Boy
+checkpoint and cutaway need additional media. Serve the whole directory over HTTPS or
 localhost, preserving all relative paths. A separate origin needs CORS
 for the module and permission to load the publisher in a frame. Restrict
 frame and script sources in your page policy to publishers you trust.
 The frame checks message source and origin. The worker verifies model and
 binary digests before running. Each build uses local Wasm and compiled
 designs, so readers need neither Ruby nor compiler tools.
+
+After a media-free build, run `bunx playwright install chromium --only-shell`
+and `bun run test:widgets:standalone` to check every preset and verify that
+cartridge assets were excluded.
 
 For the complete build, start from the pinned workspace root. Use only
 media you are entitled to run and distribute. The optional `--roms`
@@ -141,6 +173,9 @@ bun run test:widgets
 ```
 
 The small designs in [widgets/rtl](widgets/rtl) compile through CIRCT.
+The register, ALU, RAM and pipeline use the Ruby component and example
+libraries. [Probe generation](tools/widget_probes.rb) resolves the pin
+labels, widths and source anchors. `--check` also verifies that directory.
 CPU8, MOS 6502, RISC-V and Game Boy use the generated models from the
 full simulator. Apple II uses the packaged Verilator runner. After changing a
 design, regenerate the full simulator fixtures and run

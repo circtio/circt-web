@@ -4,6 +4,7 @@ import { buttonForKey, buttonForName } from '../app/components/gameboy/lib/contr
 import type { GameBoyCheckpoint } from '../app/components/gameboy/lib/board';
 import type { Command, Sample } from './protocol';
 import { hex } from './clocked';
+import { dotControls, gameBoyLab } from './gameboy/view';
 
 const scenes = [['level1', 'Level 1'], ['menu', 'Menu'], ['title', 'Title']] as const;
 const arrows = { up: 0, left: -90, right: 90, down: 180 };
@@ -14,7 +15,7 @@ export class Handheld {
   private pressed = new Map<string, number>();
   private scene: GameBoyCheckpoint = 'level1';
 
-  constructor(private send: (command: Command) => void) {}
+  constructor(private send: (command: Command) => void, private inspect = false, private preset = '') {}
 
   private key(source: string, bit: number, down: boolean) {
     if (!bit || down === this.pressed.has(source)) return;
@@ -60,12 +61,14 @@ export class Handheld {
   }
 
   loadScene(name: GameBoyCheckpoint) {
+    if (this.preset) return;
     this.scene = name;
     this.pressed.clear();
     this.send({ type: 'reset', scene: name });
   }
 
-  view() {
+  view(sample: Sample, cutaway = false) {
+    if (this.preset) return gameBoyLab(sample, this.send, this.preset);
     return html`<div class="game">
       <div class="scenes choices" role="group" aria-label="Load a checkpoint">
         ${scenes.map(([name, label]) => html`
@@ -83,13 +86,15 @@ export class Handheld {
           <div class="ab">${this.button('b', 'B')}${this.button('a', 'A')}</div>
         </div>
       </div>
-      <div class="game-info"><span>PC <b data-pin="pc"></b></span><span>Frame <b data-pin="frame"></b></span></div>
+      ${cutaway ? null : html`<div class="game-info"><span>PC <b data-pin="pc"></b></span><span>Frame <b data-pin="frame"></b></span></div>`}
+      ${this.inspect ? dotControls(this.send) : null}
     </div>`;
   }
 
   paint(root: HTMLElement, sample: Sample) {
     if (!sample.pixels) return;
-    const canvas = root.querySelector('canvas')!;
+    const canvas = root.querySelector('canvas');
+    if (!canvas) return;
     if (this.context?.canvas !== canvas || !this.image) {
       const ctx = canvas.getContext('2d', { alpha: false });
       if (!ctx) throw new Error('This browser could not create the display');
@@ -98,8 +103,11 @@ export class Handheld {
     }
     paintGameBoyLcd(sample.pixels, this.image.data);
     this.context.putImageData(this.image, 0, 0);
-    root.querySelector('[data-pin=pc]')!.textContent = hex(sample.pins.pc, 4);
-    root.querySelector('[data-pin=frame]')!.textContent = String(sample.pins.frame);
+    if (this.preset) return;
+    if (root.dataset.view !== 'cutaway') {
+      root.querySelector('[data-pin=pc]')!.textContent = hex(sample.pins.pc, 4);
+      root.querySelector('[data-pin=frame]')!.textContent = String(sample.pins.frame);
+    }
     if (Number(canvas.dataset.buttons) !== sample.pins.buttons) {
       canvas.dataset.buttons = String(sample.pins.buttons);
       for (const el of root.querySelectorAll<HTMLElement>('[data-bit]')) {

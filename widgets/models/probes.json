@@ -1,0 +1,740 @@
+{
+  "gates": {
+    "xor_out": {
+      "label": "XOR",
+      "bits": 1,
+      "code": "xor_out <= a ^ b",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/gates.rb#L18"
+    },
+    "and_out": {
+      "label": "AND",
+      "bits": 1,
+      "code": "and_out <= a & b",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/gates.rb#L16"
+    },
+    "or_out": {
+      "label": "OR",
+      "bits": 1,
+      "code": "or_out <= a | b",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/gates.rb#L17"
+    },
+    "not_out": {
+      "label": "NOT",
+      "bits": 1,
+      "code": "not_out <= ~a",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/gates.rb#L19"
+    },
+    "nand_out": {
+      "label": "NAND",
+      "bits": 1,
+      "code": "nand_out <= ~(a & b)",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/gates.rb#L20"
+    },
+    "nor_out": {
+      "label": "NOR",
+      "bits": 1,
+      "code": "nor_out <= ~(a | b)",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/gates.rb#L21"
+    },
+    "a": {
+      "label": "Input A",
+      "bits": 1,
+      "code": "input :a",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/gates.rb#L6"
+    },
+    "b": {
+      "label": "Input B",
+      "bits": 1,
+      "code": "input :b",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/gates.rb#L7"
+    }
+  },
+  "adder": {
+    "sum": {
+      "label": "Sum",
+      "bits": 1,
+      "code": "sum <= propagate_bit ^ cin",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/adder.rb#L19"
+    },
+    "cout": {
+      "label": "Carry",
+      "bits": 1,
+      "code": "cout <= generate_bit | carry_in_bit",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/adder.rb#L20"
+    },
+    "propagate_bit": {
+      "label": "Propagate",
+      "bits": 1,
+      "code": "propagate_bit <= a ^ b",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/adder.rb#L16"
+    },
+    "generate_bit": {
+      "label": "Generate",
+      "bits": 1,
+      "code": "generate_bit <= a & b",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/adder.rb#L17"
+    },
+    "carry_in_bit": {
+      "label": "P & Cin",
+      "bits": 1,
+      "code": "carry_in_bit <= cin & propagate_bit",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/adder.rb#L18"
+    },
+    "a": {
+      "label": "Input A",
+      "bits": 1,
+      "code": "input :a",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/adder.rb#L6"
+    },
+    "b": {
+      "label": "Input B",
+      "bits": 1,
+      "code": "input :b",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/adder.rb#L7"
+    },
+    "cin": {
+      "label": "Carry in",
+      "bits": 1,
+      "code": "input :cin",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/adder.rb#L8"
+    }
+  },
+  "counter": {
+    "count": {
+      "label": "Count",
+      "bits": 4,
+      "code": "count <= count + 1",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/counter.rb#L14"
+    },
+    "rst": {
+      "label": "Reset",
+      "bits": 1,
+      "code": "input :rst",
+      "url": "https://github.com/circtio/circt-web/blob/main/widgets/rtl/counter.rb#L9"
+    }
+  },
+  "alu": {
+    "result": {
+      "label": "Result",
+      "bits": 8,
+      "code": "result <= selected_result",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L133"
+    },
+    "overflow": {
+      "label": "Overflow",
+      "bits": 1,
+      "code": "overflow <= select_case.call(\n  op,\n  4,\n  [\n    [OP_ADD, add_overflow],\n    [OP_SUB, sub_overflow],\n    [OP_AND, lit(0, width: 1)],\n    [OP_OR, lit(0, width: 1)],\n    [OP_XOR, lit(0, width: 1)],\n    [OP_NOT, lit(0, width: 1)],\n    [OP_SHL, lit(0, width: 1)],\n    [OP_SHR, lit(0, width: 1)],\n    [OP_SAR, lit(0, width: 1)],\n    [OP_ROL, lit(0, width: 1)],\n    [OP_ROR, lit(0, width: 1)],\n    [OP_MUL, lit(0, width: 1)],\n    [OP_DIV, lit(0, width: 1)],\n    [OP_MOD, lit(0, width: 1)],\n    [OP_INC, inc_overflow],\n    [OP_DEC, dec_overflow]\n  ],\n  add_overflow\n)",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L161-L183"
+    },
+    "cout": {
+      "label": "Carry",
+      "bits": 1,
+      "code": "cout <= select_case.call(\n  op,\n  4,\n  [\n    [OP_ADD, add_cout],\n    [OP_SUB, sub_cout],\n    [OP_AND, lit(0, width: 1)],\n    [OP_OR, lit(0, width: 1)],\n    [OP_XOR, lit(0, width: 1)],\n    [OP_NOT, lit(0, width: 1)],\n    [OP_SHL, a[msb]],\n    [OP_SHR, a[0]],\n    [OP_SAR, a[0]],\n    [OP_ROL, a[msb]],\n    [OP_ROR, a[0]],\n    [OP_MUL, mul_cout],\n    [OP_DIV, div_cout],\n    [OP_MOD, div_cout],\n    [OP_INC, inc_cout],\n    [OP_DEC, dec_cout]\n  ],\n  add_cout\n)",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L136-L158"
+    },
+    "a": {
+      "label": "Input A",
+      "bits": 8,
+      "code": "input :a, width: :width",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L48"
+    },
+    "b": {
+      "label": "Input B",
+      "bits": 8,
+      "code": "input :b, width: :width",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L49"
+    },
+    "op": {
+      "label": "Opcode",
+      "bits": 4,
+      "code": "input :op, width: 4",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L50"
+    },
+    "zero": {
+      "label": "Zero",
+      "bits": 1,
+      "code": "zero <= mux(selected_result == zero_word, lit(1, width: 1), lit(0, width: 1))",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L186"
+    },
+    "negative": {
+      "label": "Sign",
+      "bits": 1,
+      "code": "negative <= select_case.call(op, 4, signs, add_result[msb])",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L190"
+    },
+    "cin": {
+      "label": "Carry in",
+      "bits": 1,
+      "code": "input :cin, default: 0",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L51"
+    }
+  },
+  "ram": {
+    "dout": {
+      "label": "Data out",
+      "bits": 8,
+      "code": "async_read :dout, from: :mem, addr: :addr",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/memory/ram.rb#L29"
+    },
+    "addr": {
+      "label": "Address",
+      "bits": 8,
+      "code": "input :addr, width: 8",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/memory/ram.rb#L18"
+    },
+    "din": {
+      "label": "Data in",
+      "bits": 8,
+      "code": "sync_write :mem, clock: :clk, enable: :we, addr: :addr, data: :din",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/memory/ram.rb#L26"
+    },
+    "we": {
+      "label": "Write en.",
+      "bits": 1,
+      "code": "input :we       # Write enable",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/memory/ram.rb#L17"
+    }
+  },
+  "register": {
+    "q": {
+      "label": "Stored",
+      "bits": 8,
+      "code": "q <= mux(en, d, q)",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/sequential/register.rb#L24"
+    },
+    "d": {
+      "label": "Data",
+      "bits": 8,
+      "code": "input :d, width: :width",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/sequential/register.rb#L16"
+    },
+    "en": {
+      "label": "Enable",
+      "bits": 1,
+      "code": "input :en, default: 0",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/sequential/register.rb#L19"
+    },
+    "rst": {
+      "label": "Reset",
+      "bits": 1,
+      "code": "sequential clock: :clk, reset: :rst, reset_values: { q: 0 } do\n  q <= mux(en, d, q)\nend",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/sequential/register.rb#L23-L25"
+    }
+  },
+  "pipeline": {
+    "forward_a": {
+      "label": "Bypass A",
+      "bits": 2,
+      "code": "forward_a <= mux(forward_a_from_mem, lit(ForwardSel::EX_MEM, width: 2),\n              mux(forward_a_from_wb, lit(ForwardSel::MEM_WB, width: 2),\n                lit(ForwardSel::NONE, width: 2)))",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/forwarding_unit.rb#L54-L56"
+    },
+    "forward_b": {
+      "label": "Bypass B",
+      "bits": 2,
+      "code": "forward_b <= mux(forward_b_from_mem, lit(ForwardSel::EX_MEM, width: 2),\n              mux(forward_b_from_wb, lit(ForwardSel::MEM_WB, width: 2),\n                lit(ForwardSel::NONE, width: 2)))",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/forwarding_unit.rb#L68-L70"
+    },
+    "ex_rs1_addr": {
+      "label": "EX rs1",
+      "bits": 5,
+      "code": "input :ex_rs1_addr, width: 5",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/forwarding_unit.rb#L24"
+    },
+    "mem_rd_addr": {
+      "label": "MEM rd",
+      "bits": 5,
+      "code": "input :mem_rd_addr, width: 5",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/forwarding_unit.rb#L28"
+    },
+    "wb_rd_addr": {
+      "label": "WB rd",
+      "bits": 5,
+      "code": "input :wb_rd_addr, width: 5",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/forwarding_unit.rb#L32"
+    },
+    "stall": {
+      "label": "Stall",
+      "bits": 1,
+      "code": "stall <= load_use_hazard & ~redirect",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/hazard_unit.rb#L51"
+    },
+    "flush_if_id": {
+      "label": "IF flush",
+      "bits": 1,
+      "code": "flush_if_id <= redirect",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/hazard_unit.rb#L52"
+    },
+    "flush_id_ex": {
+      "label": "ID flush",
+      "bits": 1,
+      "code": "flush_id_ex <= redirect | load_use_hazard",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/hazard_unit.rb#L56"
+    },
+    "branch_taken": {
+      "label": "Branch",
+      "bits": 1,
+      "code": "redirect = branch_taken | jump",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/hazard_unit.rb#L50"
+    },
+    "ex_mem_read": {
+      "label": "Load",
+      "bits": 1,
+      "code": "load_use_hazard = ex_mem_read & (\n  (rs1_used & (ex_rd_addr == id_rs1_addr)) |\n  (rs2_used & (ex_rd_addr == id_rs2_addr))\n)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/pipeline/hazard_unit.rb#L43-L46"
+    }
+  },
+  "cpu": {
+    "pc_out": {
+      "label": "PC",
+      "bits": 16,
+      "code": "port :pc_current => :pc_out",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L282"
+    },
+    "acc_out": {
+      "label": "ACC",
+      "bits": 8,
+      "code": "port [:acc, :q] => :acc_out",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L272"
+    },
+    "state_out": {
+      "label": "State",
+      "bits": 8,
+      "code": "port :ctrl_state => :state_out",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L284"
+    },
+    "mem_addr": {
+      "label": "Address",
+      "bits": 16,
+      "code": "mem_addr <= case_select(ctrl_mem_addr_sel, {\n  ADDR_PC => pc_current,\n  ADDR_PC_1 => pc_current + lit(1, width: 16),\n  ADDR_PC_2 => pc_current + lit(2, width: 16),\n  ADDR_OPERAND => effective_operand,  # 8-bit operand address\n  ADDR_OPERAND_16 => operand_16,      # 16-bit operand address\n  ADDR_SP => sp_out,                  # Stack pointer (8-bit, zero-extended)\n  ADDR_SP_PLUS_1 => sp_out + lit(1, width: 8),  # SP+1 for RET pop\n  ADDR_PTR_HI => operand_lo,          # Read pointer high byte from addr in operand_lo\n  ADDR_PTR_LO => operand_hi,          # Read pointer low byte from addr in operand_hi\n  ADDR_INDIRECT => indirect_addr      # Write to indirect 16-bit address\n}, default: pc_current)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L324-L335"
+    },
+    "mem_write_en": {
+      "label": "Write",
+      "bits": 1,
+      "code": "port :ctrl_mem_write_en => :mem_write_en",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L286"
+    },
+    "mem_data_out": {
+      "label": "Data out",
+      "bits": 8,
+      "code": "mem_data_out <= mux(ctrl_data_out_sel == lit(0, width: 2),\n  acc_out,      # Normal write: ACC value\n  return_addr)  # CALL: return address",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L338-L340"
+    },
+    "alu__result": {
+      "label": "Result",
+      "bits": 8,
+      "code": "port [:alu, :result] => :alu_result",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L255"
+    },
+    "alu__a": {
+      "label": "Input A",
+      "bits": 8,
+      "code": "port :acc_out => [:alu, :a]",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L252"
+    },
+    "alu__b": {
+      "label": "Input B",
+      "bits": 8,
+      "code": "port :alu_b_input => [:alu, :b]",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L253"
+    },
+    "acc__en": {
+      "label": "Load ACC",
+      "bits": 1,
+      "code": "port :ctrl_acc_load_en => [:acc, :en]",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L271"
+    },
+    "mem_read_en": {
+      "label": "Read",
+      "bits": 1,
+      "code": "port :ctrl_mem_read_en => :mem_read_en",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L285"
+    },
+    "mem_data_latched": {
+      "label": "Read data",
+      "bits": 8,
+      "code": "port [:mem_data_reg, :q] => :mem_data_latched",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L217"
+    },
+    "indirect_addr": {
+      "label": "Indirect",
+      "bits": 16,
+      "code": "indirect_addr <= cat(indirect_hi, indirect_lo)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L306"
+    },
+    "decoder__instruction": {
+      "label": "IR",
+      "bits": 8,
+      "code": "port :instruction_reg => [:decoder, :instruction]",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L132"
+    },
+    "zero": {
+      "label": "Zero flag",
+      "bits": 1,
+      "code": "port :zero_flag_reg_out => :zero_flag_out",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L287"
+    },
+    "halted": {
+      "label": "Halted",
+      "bits": 1,
+      "code": "port :ctrl_halted => :halted",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L283"
+    },
+    "decoder__sta_indirect": {
+      "label": "STA ind.",
+      "bits": 1,
+      "code": "sta_indirect <= mux(instruction == 0x20, 1, 0)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/instruction_decoder.rb#L147"
+    },
+    "alu__cout": {
+      "label": "Carry",
+      "bits": 1,
+      "code": "cout <= select_case.call(\n  op,\n  4,\n  [\n    [OP_ADD, add_cout],\n    [OP_SUB, sub_cout],\n    [OP_AND, lit(0, width: 1)],\n    [OP_OR, lit(0, width: 1)],\n    [OP_XOR, lit(0, width: 1)],\n    [OP_NOT, lit(0, width: 1)],\n    [OP_SHL, a[msb]],\n    [OP_SHR, a[0]],\n    [OP_SAR, a[0]],\n    [OP_ROL, a[msb]],\n    [OP_ROR, a[0]],\n    [OP_MUL, mul_cout],\n    [OP_DIV, div_cout],\n    [OP_MOD, div_cout],\n    [OP_INC, inc_cout],\n    [OP_DEC, dec_cout]\n  ],\n  add_cout\n)",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L136-L158"
+    },
+    "alu__overflow": {
+      "label": "Overflow",
+      "bits": 1,
+      "code": "overflow <= select_case.call(\n  op,\n  4,\n  [\n    [OP_ADD, add_overflow],\n    [OP_SUB, sub_overflow],\n    [OP_AND, lit(0, width: 1)],\n    [OP_OR, lit(0, width: 1)],\n    [OP_XOR, lit(0, width: 1)],\n    [OP_NOT, lit(0, width: 1)],\n    [OP_SHL, lit(0, width: 1)],\n    [OP_SHR, lit(0, width: 1)],\n    [OP_SAR, lit(0, width: 1)],\n    [OP_ROL, lit(0, width: 1)],\n    [OP_ROR, lit(0, width: 1)],\n    [OP_MUL, lit(0, width: 1)],\n    [OP_DIV, lit(0, width: 1)],\n    [OP_MOD, lit(0, width: 1)],\n    [OP_INC, inc_overflow],\n    [OP_DEC, dec_overflow]\n  ],\n  add_overflow\n)",
+      "url": "https://github.com/circtio/circt-rb/blob/cff3f66dfde2924c94b7bdf3ea6d487092f340e6/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L161-L183"
+    }
+  },
+  "mos6502": {
+    "addr": {
+      "label": "Read addr",
+      "bits": 16,
+      "code": "addr <= case_select(ctrl_addr_sel, {\n  0 => pc_val,\n  1 => lit(0xFFFC, width: 16),\n  2 => acalc_ptr_addr_lo,\n  3 => acalc_ptr_addr_hi,\n  4 => agen_eff_addr,\n  5 => stack_addr,\n  6 => stack_addr_plus1,\n  7 => lit(0xFFFE, width: 16)\n}, default: pc_val)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/cpu.rb#L602-L611"
+    },
+    "data": {
+      "label": "Read data",
+      "bits": 8,
+      "code": "input :data_in, width: 8",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/cpu.rb#L32"
+    },
+    "opcode": {
+      "label": "Opcode",
+      "bits": 8,
+      "code": "port :ir_opcode => [:decoder, :opcode]",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/cpu.rb#L230"
+    },
+    "loadLo": {
+      "label": "Load lo",
+      "bits": 1,
+      "code": "port :ctrl_load_operand_lo => [:ir, :load_operand_lo]",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/cpu.rb#L226"
+    },
+    "loadHi": {
+      "label": "Load hi",
+      "bits": 1,
+      "code": "port :ctrl_load_operand_hi => [:ir, :load_operand_hi]",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/cpu.rb#L227"
+    },
+    "latch": {
+      "label": "Latch",
+      "bits": 16,
+      "code": "port [:addr_latch, :addr] => :alatch_addr",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/cpu.rb#L361"
+    },
+    "nextAddr": {
+      "label": "Next addr",
+      "bits": 16,
+      "code": "addr <= case_select(ctrl_addr_sel, {\n  0 => pc_val,\n  1 => lit(0xFFFC, width: 16),\n  2 => acalc_ptr_addr_lo,\n  3 => acalc_ptr_addr_hi,\n  4 => agen_eff_addr,\n  5 => stack_addr,\n  6 => stack_addr_plus1,\n  7 => lit(0xFFFE, width: 16)\n}, default: pc_val)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/cpu.rb#L602-L611"
+    },
+    "pc": {
+      "label": "PC",
+      "bits": 16,
+      "code": "reg_pc <= pc_val",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/cpu.rb#L634"
+    },
+    "state": {
+      "label": "Bus state",
+      "bits": 8,
+      "code": "state <= ctrl_state",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/cpu.rb#L637"
+    },
+    "sync": {
+      "label": "SYNC",
+      "bits": 1,
+      "code": "sync <= (ctrl_state == lit(ControlUnit::STATE_FETCH, width: 8))",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/cpu.rb#L627"
+    },
+    "rw": {
+      "label": "R/W",
+      "bits": 1,
+      "code": "rw <= ~ctrl_mem_write",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/cpu.rb#L624"
+    },
+    "mode": {
+      "label": "Mode",
+      "bits": 4,
+      "code": "addr_mode <= case_select(opcode, DECODE_CASES[:addr_mode], default: MODE_IMPLIED)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/instruction_decoder.rb#L376"
+    },
+    "baseCycles": {
+      "label": "Base cyc.",
+      "bits": 3,
+      "code": "cycles_base <= case_select(opcode, DECODE_CASES[:cycles_base], default: 2)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/instruction_decoder.rb#L382"
+    },
+    "operand": {
+      "label": "Operand",
+      "bits": 16,
+      "code": "operand <= cat(operand_hi, operand_lo)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/registers/instruction_register.rb#L37"
+    },
+    "ptrHi": {
+      "label": "High addr",
+      "bits": 16,
+      "code": "ptr_addr_hi <= case_select(mode, {\n  MODE_INDIRECT => mux(is_page_wrap, ind_hi_buggy, ind_hi_normal),\n  MODE_INDEXED_IND => cat(lit(0, width: 8), (zp_addr_x + lit(1, width: 8))[7..0]),\n  MODE_INDIRECT_IDX => cat(lit(0, width: 8), (operand_lo + lit(1, width: 8))[7..0])\n}, default: 0)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/address_gen/indirect_address_calc.rb#L47-L51"
+    },
+    "effective": {
+      "label": "Effective",
+      "bits": 16,
+      "code": "eff_addr <= case_select(mode, {\n  MODE_IMPLIED => lit(0, width: 16),\n  MODE_ACCUMULATOR => lit(0, width: 16),\n  MODE_IMMEDIATE => lit(0, width: 16),\n  MODE_ZERO_PAGE => cat(lit(0, width: 8), operand_lo),\n  MODE_ZERO_PAGE_X => cat(lit(0, width: 8), (operand_lo + x_reg)[7..0]),\n  MODE_ZERO_PAGE_Y => cat(lit(0, width: 8), (operand_lo + y_reg)[7..0]),\n  MODE_ABSOLUTE => abs_addr,\n  MODE_ABSOLUTE_X => abs_x_addr,\n  MODE_ABSOLUTE_Y => abs_y_addr,\n  MODE_INDIRECT => ind_addr,\n  MODE_INDEXED_IND => ind_addr,\n  MODE_INDIRECT_IDX => ind_y_addr,\n  MODE_RELATIVE => rel_addr,\n  MODE_STACK => stack_addr\n}, default: 0)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/address_gen/address_generator.rb#L67-L82"
+    }
+  },
+  "apple2": {
+    "addr": {
+      "label": "Address",
+      "bits": 16,
+      "code": "ram_addr <= mux(phi0, cpu_addr, video_address)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb#L308"
+    },
+    "we": {
+      "label": "Write",
+      "bits": 1,
+      "code": "ram_we <= cpu_we & ~ras_n & phi0",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb#L311"
+    },
+    "byte": {
+      "label": "Data",
+      "bits": 8,
+      "code": "d <= cpu_dout",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb#L419"
+    },
+    "pc": {
+      "label": "PC",
+      "bits": 16,
+      "code": "port [:cpu, :debug_pc] => :pc_debug",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb#L242"
+    },
+    "opcode": {
+      "label": "Opcode",
+      "bits": 8,
+      "code": "port [:cpu, :debug_opcode] => :opcode_debug",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb#L243"
+    },
+    "a": {
+      "label": "A",
+      "bits": 8,
+      "code": "port [:cpu, :debug_a] => :a_debug",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb#L244"
+    },
+    "x": {
+      "label": "X",
+      "bits": 8,
+      "code": "port [:cpu, :debug_x] => :x_debug",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb#L245"
+    }
+  },
+  "gameboy": {
+    "debug_pc": {
+      "label": "PC",
+      "bits": 16,
+      "code": "port [:gb_core, :debug_cpu_pc] => :debug_pc",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L172"
+    },
+    "debug_ir": {
+      "label": "Opcode",
+      "bits": 8,
+      "code": "port [:gb_core, :debug_ir] => :debug_ir",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L182"
+    },
+    "debug_acc": {
+      "label": "A",
+      "bits": 8,
+      "code": "port [:gb_core, :debug_cpu_acc] => :debug_acc",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L173"
+    },
+    "debug_t_state": {
+      "label": "T state",
+      "bits": 3,
+      "code": "port [:gb_core, :debug_t_state] => :debug_t_state",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L184"
+    },
+    "joystick": {
+      "label": "Joypad",
+      "bits": 8,
+      "code": "input :joystick, width: 8",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L42"
+    },
+    "debug_clken": {
+      "label": "Clock en.",
+      "bits": 1,
+      "code": "port [:gb_core, :debug_clken] => :debug_clken",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L187"
+    },
+    "boot_rom_addr": {
+      "label": "ROM addr",
+      "bits": 8,
+      "code": "port [:gb_core, :boot_rom_addr] => :boot_rom_addr",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb#L198"
+    },
+    "lcd_data_gb": {
+      "label": "Shade",
+      "bits": 2,
+      "code": "port [:video_unit, :lcd_data_gb] => :lcd_data_gb",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gb.rb#L427"
+    },
+    "lcd_on": {
+      "label": "LCD",
+      "bits": 1,
+      "code": "port [:video_unit, :lcd_on] => :lcd_on",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gb.rb#L424"
+    },
+    "lcd_vsync": {
+      "label": "VSync",
+      "bits": 1,
+      "code": "port [:video_unit, :lcd_vsync] => :lcd_vsync",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gb.rb#L429"
+    },
+    "boot_rom_do": {
+      "label": "ROM data",
+      "bits": 8,
+      "code": "boot_do <= boot_rom_do",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gb.rb#L530"
+    }
+  },
+  "riscv": {
+    "debug_pc": {
+      "label": "PC",
+      "bits": 32,
+      "code": "debug_pc <= pc",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1826"
+    },
+    "debug_inst": {
+      "label": "Word",
+      "bits": 32,
+      "code": "debug_inst <= inst_exec",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1827"
+    },
+    "pc_next": {
+      "label": "Next PC",
+      "bits": 32,
+      "code": "pc_next <= mux(trap_taken, trap_target,\n               mux(is_mret | is_sret, ret_vector,\n                   mux(jump,\n                       mux(jalr, jalr_target, jal_target),\n                       mux(branch & branch_taken, branch_target, pc_plus4))))",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1758-L1762"
+    },
+    "branch_target": {
+      "label": "Target",
+      "bits": 32,
+      "code": "branch_target <= pc + imm",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L467"
+    },
+    "branch_taken": {
+      "label": "Compare",
+      "bits": 1,
+      "code": "port [:branch_cond, :branch_taken] => :branch_taken",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L446"
+    },
+    "rs1_data": {
+      "label": "rs1",
+      "bits": 32,
+      "code": "port [:regfile, :rs1_data] => :rs1_data",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L294"
+    },
+    "alu_result": {
+      "label": "ALU",
+      "bits": 32,
+      "code": "port [:alu, :result] => :alu_result",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L439"
+    },
+    "rd_data": {
+      "label": "Writeback",
+      "bits": 32,
+      "code": "rd_data <= mux(is_amo, amo_rd_data,\n               mux(is_vsetvli | is_vmv_x_s, v_scalar_result,\n               mux(is_csr_instr, csr_read_selected,\n               mux(is_fmv_x_w, fp_rs1_data,\n               mux(is_fcmp_s, fp_cmp_result,\n               mux(is_fcmp_d, fp_cmp_d_result,\n               mux(is_fclass_s, fp_class_result,\n               mux(is_fclass_d, fp64_class_result,\n               mux(is_fcvt_w_s, fcvt_w_s_result,\n               mux(is_fcvt_wu_s, fcvt_wu_s_result,\n               mux(is_fcvt_w_d, fcvt_w_d_result,\n               mux(is_fcvt_wu_d, fcvt_wu_d_result,\n               mux(mem_to_reg, data_rdata,\n               mux(jump, pc_plus4, alu_result))\n               ))))))))))))",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1770-L1784"
+    },
+    "reg_write_final": {
+      "label": "Write rd",
+      "bits": 1,
+      "code": "reg_write_final <= (reg_write | is_amo | is_vsetvli | is_vmv_x_s | is_fp_int_write) & ~trap_taken",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1806"
+    },
+    "data_we": {
+      "label": "Store",
+      "bits": 1,
+      "code": "data_we <= mux(is_amo, amo_mem_write & ~trap_taken & ~data_page_fault,\n               mem_write_final & ~data_page_fault)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1821-L1822"
+    },
+    "data_addr": {
+      "label": "Address",
+      "bits": 32,
+      "code": "data_addr <= mux(satp_translate & data_access_req, data_paddr, data_vaddr)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1817"
+    },
+    "data_wdata": {
+      "label": "Data",
+      "bits": 32,
+      "code": "data_wdata <= mux(is_amo_rmw, amo_new_data, mux(is_fp_store, fp_rs2_data, rs2_data))",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1820"
+    },
+    "data_ptw_addr1": {
+      "label": "L1 addr",
+      "bits": 32,
+      "code": "data_ptw_addr1 <= data_ptw_addr1_calc",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1818"
+    },
+    "data_ptw_addr0": {
+      "label": "L0 addr",
+      "bits": 32,
+      "code": "data_ptw_addr0 <= data_ptw_addr0_calc",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1819"
+    },
+    "data_eff_perm_w": {
+      "label": "Permit W",
+      "bits": 1,
+      "code": "data_eff_perm_w = local(:data_eff_perm_w, mux(data_tlb_hit, data_tlb_perm_w, data_walk_perm_w), width: 1)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1417"
+    },
+    "data_ptw_pte1": {
+      "label": "L1 PTE",
+      "bits": 32,
+      "code": "input :data_ptw_pte1, width: 32    # Sv32 level-1 PTE value",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L58"
+    },
+    "data_ptw_pte0": {
+      "label": "L0 PTE",
+      "bits": 32,
+      "code": "input :data_ptw_pte0, width: 32    # Sv32 level-0 PTE value",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L59"
+    },
+    "data_page_fault": {
+      "label": "Page fault",
+      "bits": 1,
+      "code": "data_page_fault = local(:data_page_fault,\n                        satp_translate & data_access_req & ~data_perm_ok,\n                        width: 1)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1433-L1435"
+    },
+    "trap_taken": {
+      "label": "Trap",
+      "bits": 1,
+      "code": "trap_taken = local(:trap_taken, sync_trap_taken | interrupt_pending, width: 1)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1562"
+    },
+    "trap_cause": {
+      "label": "Cause",
+      "bits": 32,
+      "code": "trap_cause = local(:trap_cause,\n                   mux(interrupt_pending,\n                       interrupt_cause,\n                       mux(inst_page_fault,\n                           lit(12, width: 32),\n                           mux(data_page_fault,\n                               data_page_fault_cause,\n                               mux(is_illegal_system,\n                                   lit(2, width: 32),\n                                   mux(is_ebreak, lit(3, width: 32), ecall_cause))))),\n                   width: 32)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1578-L1588"
+    },
+    "trap_tval": {
+      "label": "Value",
+      "bits": 32,
+      "code": "trap_tval = local(:trap_tval,\n                  mux(inst_page_fault, inst_vaddr,\n                      mux(data_page_fault, data_vaddr,\n                          mux(is_illegal_system, inst_exec, lit(0, width: 32)))),\n                  width: 32)",
+      "url": "https://github.com/circtio/circt-rb-examples/blob/40b69b061c324149ae19b7e5586f2ea33fea9085/gems/circt-riscv/lib/circt/examples/riscv/hdl/cpu.rb#L1589-L1593"
+    }
+  }
+}

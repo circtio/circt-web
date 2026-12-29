@@ -204,7 +204,8 @@ export function createStartupInitializationService({
 
   async function initializePreset() {
     const fallback = resolvedDom.runnerSelect?.value || resolvedState.runnerPreset || DEFAULT_RUNNER_PRESET_ID;
-    const initialRunnerId = startupRunnerId(globalThis.location?.search || '', fallback);
+    const requested = startupRunnerId(globalThis.location?.search || '', '');
+    const initialRunnerId = requested || fallback;
     setRunnerPresetState(setSelectOptions(resolvedDom.runnerSelect, RUNNER_SELECT_OPTIONS, initialRunnerId));
 
     const preferredBackend = getBackendDef(resolvedDom.backendSelect?.value || resolvedState.backend).id;
@@ -231,7 +232,7 @@ export function createStartupInitializationService({
     resolvedSim.setupP5();
 
     const startPreset = resolvedRunner.currentPreset();
-    if (startPreset?.autoLoadOnBoot) {
+    if (startPreset && (requested || startPreset.autoLoadOnBoot)) {
       await resolvedRunner.loadPreset({
         presetOverride: startPreset,
         logLoad: false

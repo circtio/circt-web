@@ -1,13 +1,18 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 import { buttonForName } from '../app/components/gameboy/lib/controls';
-import { cpuView, counterView } from './clocked';
+import { counterView } from './clocked';
+import { cpuView } from './cpu/view';
+import { componentView } from './component_view';
+import { Inspection } from './inspection';
+import { cutaway } from './cutaway';
+import { parseInputs, validOptions } from './options';
 import { apple2View } from './apple2/view';
 import { mos6502View } from './mos6502/view';
 import { riscvView } from './riscv/view';
 import { Handheld } from './handheld';
 import { icon } from './icons';
 import { isGate, logicView, type Gate } from './logic';
-import { isDemo, titles, type Command, type Demo, type Reply, type Request, type Sample } from './protocol';
+import { isDemo, titles, type View, type Command, type Demo, type Reply, type Request, type Sample } from './protocol';
 import { showShare } from './share';
 
 declare const WIDGET_WORKER_URL: string;
@@ -16,6 +21,11 @@ declare const HAS_GAMEBOY: boolean;
 const root = document.getElementById('widget')!;
 const query = new URL(location.href).searchParams;
 const host = query.get('host');
+const preset = query.get('preset') ?? '';
+const view = (query.get('view') ?? 'compact') as View;
+const inputs = query.get('inputs') ?? '';
+const inspect = view === 'inspect';
+const exploded = view === 'cutaway';
 const controlled = window.parent !== window && host && /^https?:\/\/[^/]+$/.test(host) &&
   URL.canParse(host) && new URL(host).origin === host;
 
@@ -34,8 +44,10 @@ function errorPanel(message: string) {
 
 function start(demo: Demo) {
   root.className = demo;
+  root.dataset.view = view;
   document.title = titles[demo] + ' · CIRCT';
-  const combinational = demo === 'adder' || demo === 'gates';
+  const logic = demo === 'adder' || demo === 'gates';
+  const combinational = logic || demo === 'alu' || demo === 'pipeline';
   const narrow = matchMedia('(max-width: 470px)');
   let worker: Worker | undefined;
   let stopped = false;
@@ -52,7 +64,15 @@ function start(demo: Demo) {
   let sharing = false;
   let lastHeight = 0;
   let lastRunning = false;
-  const game = demo === 'gameboy' ? new Handheld(send) : null;
+  const game = demo === 'gameboy' ? new Handheld(send, inspect, preset) : null;
+  const inspector: Inspection | null = inspect ? new Inspection(demo, preset, (signal, historical) => {
+    if (historical) pause();
+    if (demo === 'counter') cursor = historical ? inspector!.detail().ticks : -1;
+    if (demo === 'adder') probe = signal;
+    if (demo === 'gates' && isGate(signal.split('_')[0])) gate = signal.split('_')[0] as Gate;
+    paint();
+    notify({ type: 'circt:inspect', ...inspector!.detail() });
+  }) : null;
   const active = () => onScreen && hostVisible && !document.hidden && !sharing;
 
   function post(request: Request) { worker?.postMessage(request); }
@@ -67,6 +87,7 @@ function start(demo: Demo) {
   }
 
   function send(command: Command) {
+    if (command.type !== 'release') inspector?.live(command.type === 'reset' || (command.type === 'control' && !combinational));
     if (command.type === 'reset' || command.type === 'step' || command.type === 'control') {
       pause();
       cursor = -1;
@@ -82,6 +103,7 @@ function start(demo: Demo) {
   function play() {
     if (combinational || !sample) return;
     if (sample.pins.halted) send({ type: 'reset' });
+    inspector?.live(true);
     playing = true;
     cursor = -1;
     sync();
@@ -109,7 +131,7 @@ function start(demo: Demo) {
         worker = new Worker(new URL(WIDGET_WORKER_URL, import.meta.url), { type: 'module', name: 'CIRCT ' + demo });
         worker.onmessage = receive;
         worker.onerror = event => fail(event.message || 'The simulation worker did not load.');
-        post({ type: 'open', demo });
+        post({ type: 'open', demo, inspect: inspect || exploded, preset, inputs: parseInputs(demo, inputs)! });
       } catch (error) { fail(String(error)); }
     }
     if (!sample) return;
@@ -128,10 +150,11 @@ function start(demo: Demo) {
     const first = !sample;
     const changed = sample?.ticks !== data.sample.ticks;
     sample = data.sample;
+    inspector?.record(sample, data.history);
     if (data.history) history = data.history;
     else if (demo === 'counter' && changed) {
       // Keep the previous trace drawable until a queued reset reaches Wasm.
-      history = sample.ticks === 0 ? [sample] : [...history.slice(-13), sample];
+      history = sample.ticks === 0 ? [sample] : [...history.slice(inspect ? -63 : -13), sample];
     }
     if (sample.pins.halted) {
       playing = false;
@@ -143,10 +166,11 @@ function start(demo: Demo) {
       notify({ type: 'circt:ready' });
     }
     try {
-      if (game && !first && data.timed) game.paint(root, sample);
+      if (game && !inspect && !exploded && !first && data.timed) game.paint(root, sample);
       else paint();
       if (first) reportHeight();
       report(data.running);
+      if (inspector) notify({ type: 'circt:inspect', ...inspector.detail() });
       if (data.timed) post({ type: 'presented' });
     } catch (error) { fail(String(error)); }
   }
@@ -157,7 +181,7 @@ function start(demo: Demo) {
         if (playing) { pause(); paint(); } else { play(); root.querySelector('canvas')?.focus({ preventScroll: true }); }
       }}>${icon(playing ? 'pause' : 'play')} ${playing ? 'Pause' : sample?.pins.halted ? 'Replay' : game ? 'Play' : 'Run'}</button>
       <button data-action="step" ?disabled=${!!sample?.pins.halted}
-        @click=${() => send({ type: 'step' })}>${icon('step')} ${game ? 'Frame' : 'Step'}</button>
+        @click=${() => send({ type: 'step' })}>${icon('step')} ${game ? (preset === 'stop' ? '+8 dots' : 'Frame') : 'Step'}</button>
       <button data-action="reset" @click=${() => send({ type: 'reset' })}>${icon('reset')} Reset</button>
     </footer>`;
   }
@@ -176,6 +200,7 @@ function start(demo: Demo) {
 
   function setGate(value: Gate) {
     gate = value;
+    inspector?.pick(value + '_out');
     probe = undefined;
     paint();
     report(false);
@@ -185,24 +210,33 @@ function start(demo: Demo) {
     switch (demo) {
       case 'adder': case 'gates':
         return logicView({ compact: narrow.matches, isAdder: demo === 'adder', pins: current.pins, rows: history, gate, table,
-          setInputs, setGate, probe, setProbe: value => { probe = value; paint(); } });
+          setInputs, setGate, probe, setProbe: value => { probe = value; if (value) inspector?.pick(value); paint(); } });
       case 'cpu':
-        return cpuView(current, (lhs, rhs) => send({ type: 'reset', lhs, rhs }));
+        return cpuView(current, send, inspect);
+      case 'register': case 'ram': case 'alu': case 'pipeline':
+        return componentView(demo, current, send);
       case 'counter':
-        return counterView(history, cursor, narrow.matches, edge => { pause(); cursor = edge; paint(); });
+        return counterView(history, cursor, narrow.matches, edge => { pause(); cursor = edge; inspector?.atTick(edge); paint(); });
       case 'mos6502':
-        return mos6502View(current, send);
+        return mos6502View(current, send, inspect);
       case 'apple2':
-        return apple2View(current, send);
+        return apple2View(current, send, inspect);
       case 'riscv':
-        return riscvView(current, send);
+        return riscvView(current, send, inspect);
       case 'gameboy':
-        return game!.view();
+        return game!.view(current);
     }
   }
 
   function paint() {
     if (!sample || stopped) return;
+    if (exploded) {
+      render(cutaway(sample, game!.view(sample, true), playing, () => {
+        if (playing) { pause(); paint(); } else play();
+      }, send, paint), root);
+      game!.paint(root, sample);
+      return;
+    }
     render(html`<article aria-label=${titles[demo]}>
       <header>
         <h1 class="title"><i aria-hidden="true" class=${combinational || playing ? 'live' : ''}></i>${titles[demo]}</h1>
@@ -213,12 +247,13 @@ function start(demo: Demo) {
           <button class="share" data-action="embed" aria-label="Embed and source code" title="Embed and source code"
             @click=${() => {
               sharing = true; sync();
-              showShare(demo, () => { sharing = false; sync(); });
+              showShare(demo, () => { sharing = false; sync(); }, { view, preset, inputs });
             }}>${icon('code')} <span>Embed</span></button>
         </div>
       </header>
       ${content(sample)}
       ${combinational ? nothing : controls()}
+      ${inspector?.view(narrow.matches) ?? nothing}
     </article>`, root);
     game?.paint(root, sample);
   }
@@ -227,12 +262,14 @@ function start(demo: Demo) {
     if (!sample || stopped || sharing) return;
     if (value === undefined) {
       if (name === 'step' && !combinational) send({ type: 'step' });
-      if (name === 'reset' && !combinational) send({ type: 'reset' });
+      if (name === 'reset' && !logic) send({ type: 'reset' });
       if (name === 'run') play();
       if (name === 'pause') { pause(); paint(); }
       return;
     }
-    if (game) {
+    if (name === 'probe' && typeof value === 'string') { inspector?.pick(value); return; }
+    if (name === 'cursor' && typeof value === 'number') { inspector?.cursor(value); return; }
+    if (game && typeof value === 'string') {
       if (name === 'scene' && (value === 'level1' || value === 'menu' || value === 'title')) {
         game.loadScene(value);
       }
@@ -250,7 +287,7 @@ function start(demo: Demo) {
     if (typeof value !== 'number' || !Number.isFinite(value)) return;
     if (demo === 'cpu' && (name === 'lhs' || name === 'rhs')) {
       send({ type: 'reset', [name]: value });
-    } else if (combinational && ['a', 'b', 'cin'].includes(name)) {
+    } else if (logic && ['a', 'b', 'cin'].includes(name)) {
       const pins = { ...(requestedInputs ?? sample.pins), [name]: value ? 1 : 0 };
       setInputs(pins.a, pins.b, pins.cin);
     } else if (/^[a-zA-Z0-9_-]{1,40}$/.test(name)) {
@@ -297,5 +334,6 @@ function start(demo: Demo) {
 
 const demo = query.get('demo') ?? 'adder';
 if (!isDemo(demo)) errorPanel('Unknown demo. Check the name in the embed code.');
-else if (demo === 'gameboy' && !HAS_GAMEBOY) errorPanel('This build does not include Game Boy media.');
+else if (!validOptions(demo, { preset, view, inputs })) errorPanel('Invalid view, preset or inputs for this circuit.');
+else if (demo === 'gameboy' && !HAS_GAMEBOY && !preset) errorPanel('This build does not include Game Boy media.');
 else start(demo);

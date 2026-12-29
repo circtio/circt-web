@@ -1,0 +1,34 @@
+.cpu .cpu-screen { background: #101932; border-radius: 10px; margin: 12px 0 }
+.cpu .cpu-screen svg { display: block; width: 100%; font-family: var(--mono) }
+.cpu .cpu-cell { display: flex; gap: 12px; justify-content: center; margin: 0 auto 12px }
+.cpu .cpu-cell label { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px }
+.cpu .cpu-cell input {
+  width: 57px;
+  color: var(--blue);
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: 550 16px var(--mono);
+  padding: 6px;
+}
+.cpu .cpu-clocks { padding: 0 clamp(14px, 4cqi, 23px) 12px }
+.cpu .cpu-probes {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+  padding: 10px clamp(7px, 2cqi, 16px);
+  background: var(--tint);
+  border-radius: 10px;
+}
+.cpu .cpu-probes dt { color: var(--muted); font-size: 13px }
+.cpu .cpu-probes dd { color: var(--blue); margin: 3px 0 0; font: 600 15px var(--mono) }
+.cpu .cpu-clock-controls { display: flex; align-items: center; gap: 12px; margin-top: 12px }
+.cpu .cpu-clock-controls:first-child { margin-top: 0 }
+.cpu .cpu-clock-controls button { border-color: var(--line); padding: 8px 12px; font-size: 13px }
+.cpu .cpu-clock-controls .range { flex: 1; font-variant-numeric: tabular-nums }
+.cpu .cpu-clock-controls input { min-height: 32px }
+@container (max-width: 380px) {
+  .cpu .cpu-probes dt { font-size: 12px }
+  .cpu .cpu-probes dd { font-size: 13px }
+}

@@ -6,7 +6,10 @@ import type { Sample } from './protocol';
 export const hex = (value: number, length = 2) => '$' + value.toString(16).toUpperCase().padStart(length, '0');
 
 export function counterView(samples: Sample[], cursor: number, narrow: boolean, inspect: (index: number) => void) {
-  const visible = samples.slice(narrow ? -8 : -14);
+  const size = narrow ? 8 : 14;
+  const selected = samples.findIndex(s => s.ticks === cursor);
+  const end = selected < 0 ? samples.length : Math.min(samples.length, Math.max(size, selected + size));
+  const visible = samples.slice(Math.max(0, end - size), end);
   const index = Math.max(0, cursor < 0 ? visible.length - 1 : visible.findIndex(s => s.ticks === cursor));
   const current = visible[index];
   const count = current.pins.count;
@@ -64,7 +67,7 @@ export function cpuView({ pins, ticks }: Sample, load: (a: number, b: number) =>
     }}>`;
   return html`<div class="cpu-body">
     <div class="program-inputs">
-      <div>${input(true)} + ${input(false)} = <output data-pin="result">${halted || pc === 39 ? result : '—'}</output></div>
+      <div>${input(true)} + ${input(false)} = <output data-pin="result">${halted || (pc === 39 && !pins.mem_write_en) ? result : '—'}</output></div>
       <div class="cycle">${ticks} cycle${ticks === 1 ? '' : 's'}</div>
     </div>
     <div class="processor">

@@ -3,6 +3,7 @@ import { ref } from 'lit-html/directives/ref.js';
 import { apple2TextLineAddress } from '../../app/components/sim/services/machine_io';
 import { hex } from '../clocked';
 import type { Command, Sample } from '../protocol';
+import { frame, keys } from './keyboard';
 
 // The display decodes the sampled text page. Its grid, cursor and font
 // are annotations, independent of the simulated machine's video output.
@@ -29,7 +30,36 @@ function display(canvas: HTMLCanvasElement, text: string, row: number, col: numb
   });
 }
 
-export function apple2View({ text, pins }: Sample, send: (command: Command) => void): TemplateResult {
+function keyboardView(pins: Sample['pins'], send: (command: Command) => void) {
+  const { key, event, first, second } = pins;
+  const labels = ['Start', 'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'P', 'Stop'];
+  return html`<div class="a2-keyboard">
+    <div class="a2-key-head">
+      <strong>PS/2 · <span data-pin="key">${hex(key)}</span></strong>
+      <div class="choices" role="group" aria-label="Send a key">
+        ${keys.map(({ label, scan }) => html`<button type="button" aria-pressed=${String(key === scan)}
+          @click=${() => send({ type: 'control', name: 'key', value: scan })}>${label}</button>`)}
+      </div>
+    </div>
+    <dl class="a2-frame" aria-label="PS/2 frame, first bit to last">
+      ${frame(key).map((bit, i) => html`<div>
+        <dt>${labels[i]}</dt><dd data-bit=${bit}>${bit}</dd>
+      </div>`)}
+    </dl>
+    <div class="a2-stores" aria-label="Text RAM snapshots">
+      ${[first, second].map((value, i) => html`<button type="button" aria-pressed=${String(event === i + 1)}
+        @click=${() => send({ type: 'control', name: 'seek', value: i + 1 })}>
+        <span>${i ? 'After' : 'Before'} BIT $C010</span>
+        <strong>${hex(0x400 + i, 4)} → <output data-pin=${i ? 'second' : 'first'}>${i < event ? hex(value) : '···'}</output></strong>
+        <span>${i < event ? value.toString(2).padStart(8, '0') : 'Awaiting store'}</span>
+      </button>`)}
+    </div>
+    <div class="a2-bus" aria-live="polite">Store ${event} · PC ${hex(pins.pc, 4)} · A ${hex(pins.a)}</div>
+  </div>`;
+}
+
+export function apple2View({ text, pins }: Sample, send: (command: Command) => void, inspect = false): TemplateResult {
+  if (pins.program) return keyboardView(pins, send);
   const { addr, byte, x, pc, a, line, column, baseLow, baseHigh } = pins;
   const address = (value: number) => send({ type: 'control', name: 'address', value });
   const mark = (value: number) => send({ type: 'control', name: 'byte', value });
@@ -68,6 +98,7 @@ export function apple2View({ text, pins }: Sample, send: (command: Command) => v
           <strong data-pin="byte">${hex(byte)}</strong> → <strong data-pin="addr">${hex(addr, 4)}</strong>
         </div>
         <div class="a2-instruction">STA ${hex((baseHigh << 8) | baseLow, 4)},X</div>
+        ${inspect ? html`<div class="a2-instruction">Store ${pins.event} · WE ${pins.we}</div>` : ''}
       </div>
       <dl class="a2-registers" aria-label="6502 registers">
         ${[['A', hex(a)], ['X', hex(x)], ['PC', hex(pc, 4)]].map(([name, value]) =>
