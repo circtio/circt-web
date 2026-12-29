@@ -1,3 +1,5 @@
+import { demoImage } from '../../overview/lib/programs';
+import { lcdProgram } from '../../overview/lib/lcd';
 import { GameBoySession, loadGameBoyAssets } from '../../gameboy/lib/session';
 import { resolveRunnerIoConfig } from '../../runner/lib/io_config';
 import { isSnapshotFileName, parseApple2SnapshotText } from '../../apple2/lib/snapshot';
@@ -239,11 +241,13 @@ function resolveDefaultBinConfig(preset: Unsafe = {}) {
     return null;
   }
 
+  const demo = demoImage(preset.demo);
   return {
-    path,
+    path: demo ? `built-in ${preset.demo} demo` : path,
+    bytes: demo?.bytes,
     offset: parseNonNegativeInt(raw.offset, 0),
     space: normalizeDefaultBinSpace(raw.space),
-    startPc: parseOptionalPc(raw.startPc),
+    startPc: demo?.startPc ?? parseOptionalPc(raw.startPc),
     resetAfterLoad: raw.resetAfterLoad !== false,
     fastBootMode: normalizeRiscvFastBootMode(raw.fastBoot)
   };
@@ -393,18 +397,18 @@ async function loadDefaultBinAsset({
   }
 
   try {
-    const binResp = await fetchImpl(defaultBin.path);
-    if (!binResp.ok) {
+    const binResp = defaultBin.bytes ? null : await fetchImpl(defaultBin.path);
+    if (binResp && !binResp.ok) {
       log(`Default bin load skipped (${binResp.status}): ${defaultBin.path}`);
       return false;
     }
 
-    let bytes = null;
+    let bytes = defaultBin.bytes;
     let loadOffset = defaultBin.offset;
     let startPc = defaultBin.startPc;
     const runnerKind = runtime.sim.runner_kind?.();
 
-    if (isSnapshotFileName(defaultBin.path)) {
+    if (binResp && isSnapshotFileName(defaultBin.path)) {
       const snapshot = parseApple2SnapshotText(await binResp.text());
       if (!snapshot) {
         log(`Default snapshot parse failed: ${defaultBin.path}`);
@@ -420,7 +424,7 @@ async function loadDefaultBinAsset({
           ? (parsedStart & U16_MASK)
           : parsedStart;
       }
-    } else {
+    } else if (binResp) {
       bytes = new Uint8Array(await binResp.arrayBuffer());
     }
 
@@ -938,7 +942,7 @@ export async function initializeApple2Mode({
     try {
       if (!supportsRunnerApi) throw new Error('Game Boy runner API unavailable');
       if (!defaultBin?.path || !ioConfig.rom.path) throw new Error('Missing Game Boy boot or cartridge path');
-      const assets = await loadGameBoyAssets(
+      const assets = preset.demo === 'lcd' ? lcdProgram(simJson) : await loadGameBoyAssets(
         defaultBin.path, ioConfig.rom.path, preset.checkpointPaths?.[state.backend],
         simJson, fetchImpl, log
       );

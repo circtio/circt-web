@@ -1,3 +1,4 @@
+import { views } from '../../overview/lib/catalog';
 import {
   GENERATED_RUNNER_PRESETS,
   GENERATED_RUNNER_ORDER,
@@ -41,7 +42,7 @@ const GENERIC_PRESET = Object.freeze({
   label: 'Generic IR Runner',
   sampleLabel: 'CPU (examples/8bit/hdl/cpu)',
   samplePath: './assets/fixtures/cpu/ir/cpu_lib_hdl.json',
-  preferredTab: 'vcdTab',
+  preferredTab: 'ioTab',
   enableApple2Ui: false,
   usesManualIr: true
 });
@@ -77,7 +78,9 @@ export const DEFAULT_RUNNER_PRESET_ID = RUNNER_ORDER.includes(GENERATED_DEFAULT_
 // Direct links can only name a built-in board present in this build.
 // Never treat arbitrary URL input as a cartridge, WASM module or IR path.
 export function startupRunnerId(search: string, fallback: string): string {
-  const requested = new URLSearchParams(search).get('runner');
+  const params = new URLSearchParams(search);
+  const requested = params.get('runner');
+  if (requested === 'generic' && Object.hasOwn(views, params.get('view') ?? '')) return 'generic';
   return requested && RUNNER_ORDER.includes(requested) &&
     ['cpu', 'apple2', 'mos6502', 'riscv', 'riscv_linux', 'gameboy'].includes(requested)
     ? requested

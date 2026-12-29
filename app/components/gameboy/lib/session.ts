@@ -12,6 +12,7 @@ import { GameBoyPad, gameBoySlice } from './controls';
 export type GameBoyStart = GameBoyCheckpoint | 'boot';
 
 interface Assets {
+  demo?: boolean;
   boot: Uint8Array;
   cartridge: Uint8Array;
   checkpoints: Uint8Array | null;
@@ -206,7 +207,9 @@ export class GameBoySession {
     this.scheduled = enabled;
   }
 
-  get name() { return this.custom?.name ?? 'Prince of Persia'; }
+  get demo() { return !!this.assets.demo; }
+  get defaultName() { return this.demo ? 'Moonlit skyline' : 'Prince of Persia'; }
+  get name() { return this.custom?.name ?? this.defaultName; }
   get isDefault() { return this.custom === null; }
   get canResume() { return this.isDefault && this.assets.checkpoints !== null; }
   get size() { return this.custom?.bytes.length ?? this.assets.cartridge.length; }

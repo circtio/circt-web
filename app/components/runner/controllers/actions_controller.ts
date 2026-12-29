@@ -1,4 +1,5 @@
 import { fetchTextAsset } from '../../../core/lib/fetch_asset';
+import { demoPreset } from '../../overview/lib/programs';
 import { DEFAULT_SAMPLE_PATH } from '../config/presets';
 
 function requireFn(name: Unsafe, fn: Unsafe) {
@@ -139,7 +140,7 @@ export function createRunnerActionsController({
     run();
   }
 
-  async function loadSample(samplePathOverride = null) {
+  async function loadSample(samplePathOverride: string | null = null) {
     const samplePath = samplePathOverride || dom.sampleSelect?.value || DEFAULT_SAMPLE_PATH;
     const sampleLabel = dom.sampleSelect?.selectedOptions?.[0]?.textContent?.trim() || samplePath;
     try {
@@ -163,7 +164,7 @@ export function createRunnerActionsController({
       showLoadingUi = false,
       applyPresetPreferredBackend = true
     } = options;
-    const preset = presetOverride || getRunnerPreset(dom.runnerSelect?.value);
+    const preset = demoPreset(presetOverride || getRunnerPreset(dom.runnerSelect?.value), globalThis.location?.search || '');
     const loadingText = 'Loading...';
     const loadingRunnerStatus = loadingText;
     const previousDisplayText = String(dom.apple2TextScreen?.textContent || '');

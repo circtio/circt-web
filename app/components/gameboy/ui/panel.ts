@@ -167,6 +167,7 @@ export class GameBoyPanel extends LitElement {
   };
 
   private keyDown = (event: KeyboardEvent) => {
+    if (document.querySelector('dialog[open]') || (this.hasAttribute('inset') && this.shadowRoot?.activeElement?.tagName !== 'CANVAS')) return;
     if (!this.active || !this.board || event.defaultPrevented || event.ctrlKey ||
         event.metaKey || event.altKey || event.isComposing) return;
     const target = event.composedPath()[0];
@@ -231,7 +232,7 @@ export class GameBoyPanel extends LitElement {
             <h2>${board.name}</h2>
             <small>Game Boy · ${Math.ceil(board.size / 1024)} KiB</small>
           </div>
-          ${board.isDefault ? nothing : html`<button @click=${() => this.send({ kind: 'default' })}>Prince of Persia</button>`}
+          ${board.isDefault ? nothing : html`<button @click=${() => this.send({ kind: 'default' })}>${board.defaultName}</button>`}
           <button @click=${() => this.renderRoot.querySelector<HTMLInputElement>('input[type=file]')?.click()}>Open .gb</button>
           <input type="file" accept=".gb,application/octet-stream" hidden @change=${this.openFile} />
         </header>
@@ -253,7 +254,7 @@ export class GameBoyPanel extends LitElement {
               <select id="start" ?disabled=${!board.canResume}
                 @change=${(e: Event) => this.send({ kind: 'start', start: (e.target as HTMLSelectElement).value as GameBoyStart })}>
                 ${(Object.keys(STARTS) as GameBoyStart[]).map(id => html`
-                  <option value=${id} ?selected=${id === board.start} ?disabled=${id !== 'boot' && !board.canResume}>${STARTS[id]}</option>`)}
+                  <option value=${id} ?selected=${id === board.start} ?disabled=${id !== 'boot' && !board.canResume}>${board.demo && id === 'boot' ? 'Demo firmware' : STARTS[id]}</option>`)}
               </select>
               <div class="row">
                 <button class="toggle" @click=${() => this.send({ kind: 'toggle' })}>
@@ -261,7 +262,9 @@ export class GameBoyPanel extends LitElement {
                 </button>
                 <button @click=${() => this.send({ kind: 'restart' })}>Restart</button>
               </div>
-              <small>${HINTS[board.start]}</small>
+              <small>${!board.demo ? HINTS[board.start] : board.isDefault
+                ? 'Hold Right to invert the LCD palette.'
+                : 'Using minimal demo firmware. Some cartridges require a full DMG boot.'}</small>
               ${board.canSchedule ? html`
                 <label class="clock" title="Use the optimized DMG clock schedule. Uncheck to run the ordinary Verilator model.">
                   <input type="checkbox" .checked=${board.usesSchedule} @change=${(e: Event) => {
