@@ -315,7 +315,10 @@ export class SystemOverview {
     // Embedded viewers may block native fullscreen. The in-page layout and
     // Escape shortcut remain available in that case.
     if (active) await this.shell.requestFullscreen?.().catch(() => {});
-    else if (document.fullscreenElement === this.shell) await document.exitFullscreen().catch(() => {});
+    // Escape or a second click can arrive while fullscreen is still opening.
+    if (!this.shell.classList.contains('presenting') && document.fullscreenElement === this.shell) {
+      await document.exitFullscreen().catch(() => {});
+    }
     window.dispatchEvent(new Event('resize'));
   }
 

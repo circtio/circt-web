@@ -201,6 +201,41 @@ test('shared links preserve a dismissed inset, a cleared demo selection and Comp
     await page.close();
   });
 
+test('presentation respects Escape during entry and still works when native fullscreen is denied',
+  { timeout: 60000 }, async t => {
+    const session = await startBrowserTest(t);
+    if (!session) return;
+    const page = await session.browser.newPage();
+    const errors = watchErrors(page);
+    await page.goto(session.baseUrl + '/?runner=generic');
+    await page.waitForSelector('#presentView:enabled');
+    // Deliver Escape before the browser grants the pending fullscreen request.
+    await page.evaluate(() => {
+      const shell = document.getElementById('appShell')!;
+      const request = shell.requestFullscreen.bind(shell);
+      shell.requestFullscreen = async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await request();
+        shell.dataset.entered = 'true';
+      };
+    });
+    await page.click('#presentView');
+    await page.waitForSelector('#appShell[data-entered=true]:not(.presenting)');
+    await page.waitForFunction(() => !document.fullscreenElement);
+    assert.equal(await page.getAttribute('#presentView', 'aria-pressed'), 'false');
+
+    await page.evaluate(() => {
+      document.getElementById('appShell')!.requestFullscreen = async () => { throw new TypeError('Blocked'); };
+    });
+    await page.click('#presentView');
+    await page.waitForSelector('#appShell.presenting');
+    assert.equal(await page.evaluate(() => !!document.fullscreenElement), false);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#appShell:not(.presenting)');
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
 test('view links preserve board, focus and speed, omit private state, and respect reduced motion',
   { timeout: 120000 }, async t => {
     const session = await startBrowserTest(t);
@@ -233,11 +268,6 @@ test('view links preserve board, focus and speed, omit private state, and respec
     assert.equal(link, session.baseUrl + '/?runner=generic&view=system&focus=display&speed=slow');
     await page.goto(link);
     await page.waitForSelector('.map-node[data-block="display"][aria-pressed="true"]');
-    await page.click('#presentView');
-    await page.waitForSelector('#appShell.presenting');
-    assert.equal(await page.isVisible('#runBtn'), true);
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('#appShell:not(.presenting)');
     for (const width of [320, 390, 760, 915, 1024, 1270]) {
       await page.setViewportSize({ width, height: 800 });
       const overflow = await page.evaluate(() => {
@@ -249,6 +279,16 @@ test('view links preserve board, focus and speed, omit private state, and respec
       });
       assert.deepEqual(overflow, [], `${width} px overflow in ${overflow}`);
     }
+
+    // Chromium cannot resize its window while the native fullscreen change
+    // is pending. Exercise that transition after checking the mobile layouts.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('#presentView');
+    await page.waitForFunction(() => document.fullscreenElement === document.getElementById('appShell'));
+    await page.waitForSelector('#appShell.presenting');
+    assert.equal(await page.isVisible('#runBtn'), true);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.fullscreenElement && !document.querySelector('#appShell.presenting'));
     assert.deepEqual(errors, []);
     await page.close();
   });
