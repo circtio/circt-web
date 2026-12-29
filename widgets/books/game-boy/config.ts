@@ -67,7 +67,7 @@ const config: Book = {
       expect: { joystick: 0xef, debug_acc: 0xef } },
     { name: 'Push the return address', tick: 66_127, inputs: { program: 1 },
       expect: { debug_pc: 0x40, debug_sp: 0xfffc } },
-    { name: 'Map shade zero to itself', tick: 136_331, inputs: { palette: 0xe6 },
+    { name: 'Keep the original palette', tick: 136_331, inputs: { palette: 0xe6 },
       expect: { frame: 2, changed: 0 } },
     { name: 'Restore the first frame', tick: 206_555, inputs: { program: 1 },
       expect: { frame: 3, changed: 11_520, from_first: 0 } }
