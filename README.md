@@ -82,8 +82,9 @@ the workspace's absolute path to run them from another checkout. The
 
 ## Embeddable widgets
 
-The [embed builder](https://circt.io/#embed) generates markup for a compiled
-model, preset and initial inputs. Load the module once per page. Each
+The [embed builder](https://circt.io/docs/tools/embedding#configure-an-embed)
+generates markup for a compiled model, preset and initial inputs.
+Load the module once per page. Each
 `circt-widget` runs in its own worker. The [blog](https://circt.io/blog/)
 pairs these models with local Ruby tests.
 
