@@ -205,7 +205,7 @@ function start(demo: Demo) {
     if (!sample || stopped) return;
     render(html`<article aria-label=${titles[demo]}>
       <header>
-        <div class="title"><i aria-hidden="true" class=${combinational || playing ? 'live' : ''}></i>${titles[demo]}</div>
+        <h1 class="title"><i aria-hidden="true" class=${combinational || playing ? 'live' : ''}></i>${titles[demo]}</h1>
         <div class="options">
           ${demo === 'adder' ? html`<button class="view" data-action="truth"
             @click=${() => { table = !table; paint(); }}>

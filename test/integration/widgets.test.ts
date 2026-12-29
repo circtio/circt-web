@@ -36,6 +36,8 @@ test('all eight production widgets run real inputs and fit a narrow frame', opti
     await page.goto(base + '/index.html?demo=' + demo);
     await loaded(page);
     assert.equal(page.workers().length, 1, demo);
+    const name = await page.getByRole('heading', { level: 1 }).innerText();
+    assert.equal(await page.title(), name + ' · CIRCT');
     for (const width of [300, 780]) {
       await page.setViewportSize({ width, height: 960 });
       const overflow = await page.locator('article').evaluate(article =>

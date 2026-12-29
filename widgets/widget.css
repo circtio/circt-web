@@ -56,7 +56,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, canvas:focus-visible
 header, footer, .options, .title, .dialog-title, .dialog-footer { display: flex; align-items: center }
 header, footer, .dialog-title, .dialog-footer { justify-content: space-between }
 header { padding: 14px 20px 14px 24px; gap: 8px; border-bottom: 1px solid var(--line) }
-.title { font-size: 17px; letter-spacing: -.035em; font-weight: 630; gap: 12px }
+.title { margin: 0; font-size: 17px; letter-spacing: -.035em; font-weight: 630; gap: 12px }
 .title i { width: 8px; height: 8px; background: #94a2bc; border-radius: 100%; box-shadow: 0 0 0 4px #9dacbc22 }
 .title .live { background: #0b9466; box-shadow: 0 0 0 4px #0b946615 }
 .options { gap: 8px }
