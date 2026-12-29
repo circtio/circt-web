@@ -11,6 +11,12 @@ export class TestPanel {
 
   get ready() { return this.results.length > 0; }
 
+  clear() {
+    this.running = false;
+    this.results = [];
+    this.error = '';
+  }
+
   open() {
     if (!this.running && !this.ready && !this.error) this.run();
   }

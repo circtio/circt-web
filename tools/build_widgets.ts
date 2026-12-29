@@ -30,7 +30,7 @@ async function bundle(entry: string, define: Record<string,string> = {}) {
   });
   if (!build.success || build.outputs.length !== 1) throw new Error(build.logs.join('\n') || 'Unexpected bundle layout');
   const output = build.outputs[0];
-  const name = (entry === 'embed' || entry === 'options') ? entry + '.js' : entry + '.' + output.hash + '.js';
+  const name = (entry === 'embed' || entry === 'options' || entry === 'diagrams') ? entry + '.js' : entry + '.' + output.hash + '.js';
   await Bun.write(join(staging, name), output);
   return './' + name;
 }
@@ -61,9 +61,10 @@ const ui = await bundle('widget', {
 });
 await bundle('embed');
 await bundle('options');
+await bundle('diagrams');
 await Bun.write(join(staging, 'catalog.json'), JSON.stringify(catalog, null, 2) + '\n');
 await cp(join(root, 'fonts'), join(staging, 'fonts'), { recursive: true });
-const css = await Promise.all(['widget.css', 'inspection.css', 'schematic.css', 'cutaway.css', 'cpu/style.css', 'gameboy/style.css', 'apple2/style.css', 'mos6502/style.css', 'riscv/style.css'].map(name => Bun.file(join(root, name)).text()));
+const css = await Promise.all(['widget.css', 'inspection.css', 'schematic.css', 'cutaway.css', 'cpu/style.css', 'gameboy/style.css', 'apple2/style.css', 'mos6502/style.css', 'riscv/style.css', 'books/style.css'].map(name => Bun.file(join(root, name)).text()));
 await Bun.write(join(staging, 'widget.css'), css.join('\n'));
 const html = await Bun.file(join(root, 'index.html')).text();
 await Bun.write(join(staging, 'index.html'), html.replace('./widget.js', ui));

@@ -134,6 +134,45 @@ for presets and supported inputs with minimum, maximum and initial values.
 `options.js` exports `catalog`, `validOptions`, `parseInputs`, `frameHeight`
 and `embedCode` for tools that generate markup.
 
+### Embed a program at a named checkpoint
+
+Each [book](widgets/books) supplies a complete program image, initial
+inputs, named execution points, probe lists and expected observations.
+Choose a `demo` and `preset` together. Each `programs` entry in the catalog
+describes one experiment, its `inputs`, `unit`, time limits and
+`checkpoints`. Controls with `choices` accept the numeric IDs in that list.
+
+| Demo | Preset | Checkpoint | Measurement |
+| --- | --- | --- | --- |
+| cpu | wrap | sum | Clock 3, address addition into the 16-bit PC |
+| cpu | checksum | store | Clock 32, write a check byte to RAM |
+| mos6502 | checksum | indexed | Clock 23, indexed read across a page boundary |
+| apple2 | echo | write | Master tick 564, indexed store to text memory |
+| gameboy | palette | joypad | Dot 66115, CPU reads the direction row |
+| riscv | echo | transmit | Clock 14, byte store to the UART |
+
+```html
+<circt-widget demo="riscv" preset="echo" view="inspect"
+  checkpoint="transmit" inputs="byte=0"></circt-widget>
+```
+
+The worker boots the program and runs the compiled model to the requested
+time. Here, the UART receives a zero byte. **Step** to clock 15 and
+verify that the TX count increases to one. **Back** replays to the
+preceding clock. Editing an input also replays the program, preserving
+the time up to the selected workload's limit. **Reset** starts the default
+program at zero. **Restore** returns to the opening checkpoint, input
+overrides and probes. Select **Embed** inside a running program to include
+the current input values, checkpoint, time override (`tick`) and probes.
+The last 64 samples can be inspected without replay. A captured frame or
+trace is never used to create simulation state.
+
+From a host, use `control('checkpoint', 'transmit')` to switch the selected
+point, `control('seek', 15)` to change the live clock and `action('back')`
+to step back. Use `action('restore')` to return to the opening experiment.
+The independent test suite includes the selected checkpoint with its
+reference inputs, plus the program's other test cases.
+
 ### Inspect a schematic at a specific clock
 
 Click a wire or tab to its **Inspect** button and press Enter. The
@@ -206,7 +245,7 @@ keeping the most recent. `ready` signals that the first sample is available.
 | `runTests()` | Run the preset's regression suite. `testresult` reports `passed`, `total` and `results`. Each row includes `label`, `signal`, `ticks`, `expected` and `actual`. A worker error emits `testerror` with a `message`. |
 | `compareFrames()` | On the default Game Boy model with media, replay frames 801–831 from the same checkpoint with and without Right held. Each `frames` event reports `offset`, `frame`, `ticks` and two 160 × 144 pixel arrays, `neutral` and `right`. Listen for `frameerror` on failure. |
 
-For a reproducible [CPU8 store](https://circt.io/blog/cpu8/), use
+For a reproducible [CPU8 store](https://circt.io/docs/showcase/8bit-cpu), use
 `demo="cpu" view="inspect"`. Subscribe to `trace` and `sample`, call
 `requestTrace()` and then `runUntil('mem_addr', 15)`. The default program
 asserts `mem_write_en` at clock 18 with `mem_data_out = 8`. At clock 19
@@ -246,14 +285,14 @@ includes a Ruby trace check.
 Widgets load lazily. Use `loading="eager"` for a widget at the top of a
 page. Explicit input and step commands work offscreen, while automatic
 clocks pause there. Keyboard input belongs to the focused handheld.
-Removing a widget releases its worker. Changing `demo`, `view`, `preset`
-or `inputs` starts a fresh one.
+Removing a widget releases its worker. Changing `demo`, `view`, `preset`,
+`checkpoint`, `tick`, `probes`, `probe` or `inputs` starts a fresh one.
 
 ### Build and test the embed directory
 
 With the two sibling checkouts from the independent build above,
 `bun run build:widgets` creates `dist/embed/v1/` for eleven designs plus
-the three self-contained Game Boy programs. The default Game Boy
+the self-contained Game Boy programs. The default Game Boy
 checkpoint and cutaway need additional media. Serve the whole directory over HTTPS or
 localhost, preserving all relative paths. A separate origin needs CORS
 for the module and permission to load the publisher in a frame. Restrict
@@ -268,6 +307,13 @@ checkpoint test is skipped when the optional Game Boy media are missing.
 After a media-free build, run `bunx playwright install chromium --only-shell`
 and `bun run test:widgets:standalone` to check every preset and verify that
 cartridge assets were excluded.
+
+`bun test test/components/widgets/programs.test.ts` boots all 56
+checkpoints and exercises each board's alternate inputs and replay checks.
+For the complete 80 × 24 CPU8 render, run
+`bun widgets/books/cpu8/test.ts --frame`. Each `program.rb --image` writes
+the input image for its adapter. The workspace's `compile_widgets.rb --check`
+compares all six generated images and the model and probe files.
 
 For the complete build, start from the pinned workspace root. Use only
 media you are entitled to run and distribute. The optional `--roms`

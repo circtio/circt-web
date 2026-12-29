@@ -10,6 +10,7 @@ const dotsPerFrame = 456 * 154;
 const tileOperand = 6, paletteOperand = 12;
 const media = 'assets/fixtures/gameboy/roms/';
 const probes = [
+  'audio_l', 'audio_r', 'debug_sp',
   'joystick', 'debug_pc', 'debug_ir', 'debug_acc', 'debug_f', 'debug_b', 'debug_h', 'debug_l',
   'debug_t_state', 'debug_m_cycle', 'debug_clken', 'debug_halt_n', 'debug_bus_a', 'debug_bus_b',
   'debug_alu_op', 'debug_alu_result', 'boot_rom_addr', 'boot_rom_do', 'ext_bus_addr', 'ext_bus_a15',

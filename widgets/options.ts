@@ -1,3 +1,4 @@
+import { accepts, bookFor, books, checkpointFor, timeLimit } from './books/catalog';
 import { demos, isDemo, isPreset, isView, presets, titles, type Demo, type View } from './protocol';
 import names from './models/probe_names.json';
 
@@ -6,6 +7,8 @@ export const MAX_PROBES = 8;
 export interface EmbedOptions {
   view?: View;
   preset?: string;
+  checkpoint?: string;
+  tick?: string;
   inputs?: string;
   probes?: string;
   probe?: string;
@@ -46,22 +49,31 @@ const ranges: Partial<Record<Demo, Record<string, Range>>> = {
 
 export const catalog = demos.map(demo => ({
   demo, title: titles[demo], height: frameHeight(demo), presets: presets[demo] ?? {},
-  inputs: ranges[demo] ?? {}, probes: names[demo]
+  inputs: ranges[demo] ?? {}, probes: names[demo],
+  programs: books.filter(book => book.demo === demo).map(({ id, title, preset, unit, limit, limits, inputs, readings, checkpoints }) =>
+    ({ id, title, preset, unit, limit, limits, inputs, readings, checkpoints }))
 }));
 
 /** Optional, comma-separated decimal pin settings. Unknown or repeated pins
  * reject the entire list so a partially configured experiment cannot run. */
-export function parseInputs(demo: Demo, raw = ''): Record<string, number> | null {
+export function parseInputs(demo: Demo, raw = '', preset = ''): Record<string, number> | null {
   const result: Record<string, number> = {};
   if (!raw) return result;
+  const program = bookFor(demo, preset);
   const allowed = ranges[demo];
-  if (!allowed || raw.length > 128) return null;
+  if (raw.length > 128) return null;
   for (const pair of raw.split(',')) {
     const match = /^([a-z][a-z0-9_]*)=(-?\d+)$/.exec(pair);
-    if (!match || !Object.hasOwn(allowed, match[1]) || Object.hasOwn(result, match[1])) return null;
+    if (!match || Object.hasOwn(result, match[1])) return null;
     const [, pin, n] = match;
-    const [min,max] = allowed[pin];
-    if (+n < min || +n > max) return null;
+    if (program) {
+      const input = program.inputs.find(item => item.name === pin);
+      if (!input || !accepts(input, +n)) return null;
+    } else {
+      if (!allowed || !Object.hasOwn(allowed, pin)) return null;
+      const [min,max] = allowed[pin];
+      if (+n < min || +n > max) return null;
+    }
     result[pin] = +n;
   }
   return result;
@@ -81,14 +93,27 @@ function validProbes(demo: Demo, view: View, probes: string, probe: string) {
   return demo !== 'adder' && demo !== 'counter';
 }
 
-export function validOptions(demo: Demo, { view = 'compact', preset = '', inputs = '', probes = '', probe = '' }: EmbedOptions) {
+export function validOptions(demo: Demo, {
+  view = 'compact', preset = '', checkpoint = '', tick = '', inputs = '', probes = '', probe = ''
+}: EmbedOptions) {
+  const book = bookFor(demo, preset);
+  const point = book && checkpointFor(book, checkpoint);
+  if (checkpoint && !point) return false;
+  const parsed = parseInputs(demo, inputs, preset);
+  if (!parsed) return false;
+  if (tick) {
+    if (!book || !/^\d{1,8}$/.test(tick)) return false;
+    const defaults = Object.fromEntries(book.inputs.map(({ name, value }) => [name, value]));
+    if (+tick > timeLimit(book, { ...defaults, ...point?.inputs, ...parsed })) return false;
+  }
   return isDemo(demo) && isView(demo, view) && isPreset(demo, preset) &&
-    !(view === 'cutaway' && preset) && !(demo === 'cpu' && preset && inputs) &&
-    parseInputs(demo, inputs) !== null && validProbes(demo, view, probes, probe);
+    !(view === 'cutaway' && preset) && !(!book && demo === 'cpu' && preset && inputs) &&
+    validProbes(demo, view, probes, probe);
 }
 
 export function frameHeight(demo: Demo, view: View = 'compact', preset = '') {
   if (view === 'cutaway') return 650;
+  if (bookFor(demo, preset)) return view === 'inspect' ? MAX_FRAME_HEIGHT : 1120;
   const heights = presetHeights[demo]?.[preset] ?? frameHeights[demo];
   // Leave room for a marked comparison, a failed assertion and the longest
   // Ruby excerpt. The custom element instead tracks its exact content height.
@@ -101,10 +126,12 @@ export function frameHeight(demo: Demo, view: View = 'compact', preset = '') {
 /** The dashboard and in-frame share dialog use the same versioned markup. */
 export function embedCode(base: string, demo: Demo, options: EmbedOptions = {}, mode = 'element'): string {
   if (!validOptions(demo, options) || /["<>]/.test(base)) throw new RangeError('Invalid embed options');
-  const { view = 'compact', preset, inputs, probes, probe } = options;
+  const { view = 'compact', preset, checkpoint, tick, inputs, probes, probe } = options;
   const attrs: Record<string, string> = { demo };
   if (view !== 'compact') attrs.view = view;
   if (preset) attrs.preset = preset;
+  if (checkpoint) attrs.checkpoint = checkpoint;
+  if (tick) attrs.tick = tick;
   if (inputs) attrs.inputs = inputs;
   if (probes) attrs.probes = probes;
   if (probe) attrs.probe = probe;

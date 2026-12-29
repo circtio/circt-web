@@ -1,3 +1,4 @@
+import { bookFor } from '../../../widgets/books/catalog';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -58,7 +59,7 @@ for (const demo of demos) for (const preset of ['', ...Object.keys(presets[demo]
   test('live inspector probes for ' + demo + '/' + (preset || 'default'), { skip }, async () => {
     const machine = await createMachine(demo, async path => read(path), true, preset);
     try {
-      if (preset && ['cpu', 'mos6502', 'apple2'].includes(demo)) {
+      if (preset && !bookFor(demo, preset) && ['cpu', 'mos6502', 'apple2'].includes(demo)) {
         machine.apply({ type: 'control', name: 'program', value: preset === 'x' ? 2 : 1 });
       }
       const initial = machine.current();
@@ -68,10 +69,12 @@ for (const demo of demos) for (const preset of ['', ...Object.keys(presets[demo]
       // These runners also report host settings and summaries. Every sampled
       // hardware pin should be selectable in the inspector.
       const hostFields = {
-        gameboy: ['pc','buttons','frame','ly','firstShades','tileByte','bgpByte','changed'],
+        gameboy: ['pc','buttons','frame','ly','firstShades','tileByte','bgpByte','changed','from_first',
+          'program','button','row','tile','palette','route','timer'],
         pipeline: ['example'],
         riscv: ['lhs','rhs','bit13','branchSeen','branchWord','funct3','taken','target',
-          'signedLt','fallthrough','afterBranch','uartByte','halted','mapping','faulted']
+          'signedLt','fallthrough','afterBranch','uartByte','halted','mapping','faulted',
+          'program','arrival','count','byte','second','tx_count','tx_byte']
       };
       if (demo === 'gameboy' || demo === 'pipeline' || demo === 'riscv') {
         const missing = Object.keys(initial.pins).filter(k =>

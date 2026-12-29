@@ -830,6 +830,126 @@
         "port": "zero_flag_out"
       }
     },
+    "pc_next": {
+      "net": "pc_next",
+      "bits": 16,
+      "from": {
+        "block": "= pc_next",
+        "port": "out"
+      },
+      "to": {
+        "block": "pc_reg",
+        "port": "d"
+      }
+    },
+    "pc_update_en": {
+      "net": "pc_update_en",
+      "bits": 1,
+      "from": {
+        "block": "= pc_update_en",
+        "port": "out"
+      },
+      "to": {
+        "block": "pc_reg",
+        "port": "load"
+      }
+    },
+    "dec_instr_length": {
+      "net": "dec_instr_length",
+      "bits": 2,
+      "from": {
+        "block": "decoder",
+        "port": "instr_length"
+      },
+      "to": {
+        "block": "ctrl",
+        "port": "instr_length"
+      }
+    },
+    "ctrl_pc_inc_en": {
+      "net": "ctrl_pc_inc_en",
+      "bits": 1,
+      "from": {
+        "block": "ctrl",
+        "port": "pc_inc_en"
+      },
+      "to": {
+        "block": "= pc_update_en",
+        "port": "in1"
+      }
+    },
+    "operand_lo": {
+      "net": "operand_lo",
+      "bits": 8,
+      "from": {
+        "block": "op_lo_reg",
+        "port": "q"
+      },
+      "to": {
+        "block": "= mem_addr",
+        "port": "in9"
+      }
+    },
+    "mem_data_in": {
+      "net": "mem_data_in",
+      "bits": 8,
+      "from": {
+        "block": "Input",
+        "port": "mem_data_in"
+      },
+      "to": {
+        "block": "CPU8",
+        "port": "mem_data_in"
+      }
+    },
+    "ctrl_instr_latch_en": {
+      "net": "ctrl_instr_latch_en",
+      "bits": 1,
+      "from": {
+        "block": "ctrl",
+        "port": "instr_latch_en"
+      },
+      "to": {
+        "block": "instr_reg",
+        "port": "en"
+      }
+    },
+    "ctrl_pc_load_en": {
+      "net": "ctrl_pc_load_en",
+      "bits": 1,
+      "from": {
+        "block": "ctrl",
+        "port": "pc_load_en"
+      },
+      "to": {
+        "block": "= pc_update_en",
+        "port": "in2"
+      }
+    },
+    "dec_ret": {
+      "net": "dec_ret",
+      "bits": 1,
+      "from": {
+        "block": "decoder",
+        "port": "ret"
+      },
+      "to": {
+        "block": "ctrl",
+        "port": "is_ret"
+      }
+    },
+    "decoder__pc_src": {
+      "net": "decoder__pc_src",
+      "bits": 2,
+      "from": {
+        "block": "decoder",
+        "port": "pc_src"
+      },
+      "to": {
+        "block": "ctrl",
+        "port": "pc_src"
+      }
+    },
     "halted": {
       "net": "halted",
       "bits": 1,
@@ -1012,6 +1132,66 @@
         "port": "rw"
       }
     },
+    "data_out": {
+      "net": "data_out",
+      "bits": 8,
+      "from": {
+        "block": "= data_out",
+        "port": "out"
+      },
+      "to": {
+        "block": "MOS 6502",
+        "port": "data_out"
+      }
+    },
+    "reg_a": {
+      "net": "reg_a",
+      "bits": 8,
+      "from": {
+        "block": "registers",
+        "port": "a"
+      },
+      "to": {
+        "block": "MOS 6502",
+        "port": "reg_a"
+      }
+    },
+    "reg_x": {
+      "net": "reg_x",
+      "bits": 8,
+      "from": {
+        "block": "registers",
+        "port": "x"
+      },
+      "to": {
+        "block": "MOS 6502",
+        "port": "reg_x"
+      }
+    },
+    "reg_sp": {
+      "net": "reg_sp",
+      "bits": 8,
+      "from": {
+        "block": "sp",
+        "port": "sp"
+      },
+      "to": {
+        "block": "MOS 6502",
+        "port": "reg_sp"
+      }
+    },
+    "reg_p": {
+      "net": "reg_p",
+      "bits": 8,
+      "from": {
+        "block": "status_reg",
+        "port": "p"
+      },
+      "to": {
+        "block": "MOS 6502",
+        "port": "reg_p"
+      }
+    },
     "mode": {
       "net": "decoder__addr_mode",
       "bits": 4,
@@ -1157,6 +1337,90 @@
         "block": "Apple II",
         "port": "x_debug"
       }
+    },
+    "y": {
+      "net": "y_debug",
+      "bits": 8,
+      "from": {
+        "block": "cpu",
+        "port": "debug_y"
+      },
+      "to": {
+        "block": "Apple II",
+        "port": "y_debug"
+      }
+    },
+    "p": {
+      "net": "p_debug",
+      "bits": 8,
+      "from": {
+        "block": "cpu",
+        "port": "debug_p"
+      },
+      "to": {
+        "block": "Apple II",
+        "port": "p_debug"
+      }
+    },
+    "reset": {
+      "net": "reset",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "reset"
+      },
+      "to": {
+        "block": "Apple II",
+        "port": "reset"
+      }
+    },
+    "speaker": {
+      "net": "speaker",
+      "bits": 1,
+      "from": {
+        "block": "speaker_toggle",
+        "port": "speaker"
+      },
+      "to": {
+        "block": "Apple II",
+        "port": "speaker"
+      }
+    },
+    "ps2_clk": {
+      "net": "ps2_clk",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "ps2_clk"
+      },
+      "to": {
+        "block": "Apple II",
+        "port": "ps2_clk"
+      }
+    },
+    "ps2_data": {
+      "net": "ps2_data",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "ps2_data"
+      },
+      "to": {
+        "block": "Apple II",
+        "port": "ps2_data"
+      }
+    },
+    "ram_do": {
+      "net": "ram_do",
+      "bits": 8,
+      "from": {
+        "block": "Input",
+        "port": "ram_do"
+      },
+      "to": {
+        "block": "Apple II",
+        "port": "ram_do"
+      }
     }
   },
   "gameboy": {
@@ -1182,6 +1446,42 @@
       "to": {
         "block": "Game Boy",
         "port": "debug_ir"
+      }
+    },
+    "audio_l": {
+      "net": "audio_l",
+      "bits": 16,
+      "from": {
+        "block": "gb_core",
+        "port": "audio_l"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "audio_l"
+      }
+    },
+    "audio_r": {
+      "net": "audio_r",
+      "bits": 16,
+      "from": {
+        "block": "gb_core",
+        "port": "audio_r"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "audio_r"
+      }
+    },
+    "debug_sp": {
+      "net": "debug_sp",
+      "bits": 16,
+      "from": {
+        "block": "gb_core",
+        "port": "debug_sp"
+      },
+      "to": {
+        "block": "Game Boy",
+        "port": "debug_sp"
       }
     },
     "debug_acc": {
@@ -1544,6 +1844,66 @@
       "to": {
         "block": "RISC-V",
         "port": "debug_inst"
+      }
+    },
+    "inst_addr": {
+      "net": "inst_addr",
+      "bits": 32,
+      "from": {
+        "block": "= inst_addr",
+        "port": "out"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "inst_addr"
+      }
+    },
+    "inst_data": {
+      "net": "inst_data",
+      "bits": 32,
+      "from": {
+        "block": "Input",
+        "port": "inst_data"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "inst_data"
+      }
+    },
+    "data_re": {
+      "net": "data_re",
+      "bits": 1,
+      "from": {
+        "block": "= data_re",
+        "port": "out"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "data_re"
+      }
+    },
+    "data_rdata": {
+      "net": "data_rdata",
+      "bits": 32,
+      "from": {
+        "block": "Input",
+        "port": "data_rdata"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "data_rdata"
+      }
+    },
+    "irq_external": {
+      "net": "irq_external",
+      "bits": 1,
+      "from": {
+        "block": "Input",
+        "port": "irq_external"
+      },
+      "to": {
+        "block": "RISC-V",
+        "port": "irq_external"
       }
     },
     "pc_next": {

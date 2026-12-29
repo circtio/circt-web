@@ -5,10 +5,10 @@ export class Samples {
   readonly unit: string;
   private readonly vectors: boolean;
 
-  constructor(demo: Demo) {
+  constructor(demo: Demo, unit?: string) {
     this.vectors = demo === 'adder' || demo === 'gates';
-    this.unit = this.vectors || demo === 'pipeline' || demo === 'alu' ? 'vector' :
-      demo === 'gameboy' ? 'dot' : demo === 'mos6502' ? 'read' : 'clock';
+    this.unit = unit ?? (this.vectors || demo === 'pipeline' || demo === 'alu' ? 'vector' :
+      demo === 'gameboy' ? 'dot' : demo === 'mos6502' ? 'read' : 'clock');
   }
 
   /** Registered pin names and numeric samples only. An empty field means

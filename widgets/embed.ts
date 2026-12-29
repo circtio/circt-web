@@ -7,7 +7,7 @@ const base = new URL('./', import.meta.url);
 const tag = 'circt-widget';
 
 class CircuitWidget extends HTMLElement {
-  static observedAttributes = ['demo', 'view', 'preset', 'inputs', 'probes', 'probe'];
+  static observedAttributes = ['demo', 'view', 'preset', 'checkpoint', 'tick', 'inputs', 'probes', 'probe'];
   private frame?: HTMLIFrameElement;
   private observer?: IntersectionObserver;
   private visible = true;
@@ -17,7 +17,7 @@ class CircuitWidget extends HTMLElement {
   private pending: Array<{ name: string; value?: string | number }> = [];
 
   /** Fixed commands and scalar controls only. No markup, paths or code. */
-  action(name: 'step' | 'reset' | 'run' | 'pause') {
+  action(name: 'step' | 'reset' | 'run' | 'pause' | 'restore' | 'back') {
     this.send({ name });
   }
 
@@ -96,11 +96,13 @@ class CircuitWidget extends HTMLElement {
     }
     const view = (this.getAttribute('view') ?? 'compact') as View;
     const preset = this.getAttribute('preset') ?? '';
+    const checkpoint = this.getAttribute('checkpoint') ?? '';
+    const tick = this.getAttribute('tick') ?? '';
     const inputs = this.getAttribute('inputs') ?? '';
     const probes = this.getAttribute('probes') ?? '';
     const probe = this.getAttribute('probe') ?? '';
-    if (!validOptions(demo, { view, preset, inputs, probes, probe })) {
-      this.root.textContent = 'Invalid circuit view, preset, inputs or probes. Check the embed settings.';
+    if (!validOptions(demo, { view, preset, checkpoint, tick, inputs, probes, probe })) {
+      this.root.textContent = 'Invalid circuit view, preset, checkpoint, inputs or probes. Check the embed settings.';
       return;
     }
     const style = document.createElement('style');
@@ -114,6 +116,8 @@ class CircuitWidget extends HTMLElement {
     url.searchParams.set('demo', demo);
     if (view !== 'compact') url.searchParams.set('view', view);
     if (preset) url.searchParams.set('preset', preset);
+    if (checkpoint) url.searchParams.set('checkpoint', checkpoint);
+    if (tick) url.searchParams.set('tick', tick);
     if (inputs) url.searchParams.set('inputs', inputs);
     if (probes) url.searchParams.set('probes', probes);
     if (probe) url.searchParams.set('probe', probe);

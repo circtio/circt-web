@@ -34,7 +34,8 @@ module WidgetSchematics
     },
     'apple2' => {
       'addr' => 'ram_addr', 'we' => 'ram_we', 'byte' => 'd', 'pc' => 'pc_debug',
-      'opcode' => 'opcode_debug', 'a' => 'a_debug', 'x' => 'x_debug'
+      'opcode' => 'opcode_debug', 'a' => 'a_debug', 'x' => 'x_debug',
+      'y' => 'y_debug', 'p' => 'p_debug'
     }
   }.freeze
 

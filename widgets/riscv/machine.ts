@@ -16,6 +16,7 @@ const supervisorProgram = [
 ];
 const supervisorEdges = supervisorProgram.length - 1;
 const probes = [
+  'inst_addr', 'inst_data', 'data_re', 'data_rdata', 'irq_external',
   'rs1', 'rs2', 'rd', 'rs1_data', 'rs2_data', 'reg_write_final', 'imm', 'rd_data',
   'alu_a', 'alu_b', 'alu_result', 'branch', 'branch_taken', 'branch_target', 'pc_plus4',
   'data_vaddr', 'data_paddr', 'data_funct3', 'satp_translate', 'data_page_fault', 'priv_mode',

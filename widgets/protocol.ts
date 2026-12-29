@@ -1,3 +1,4 @@
+import { books } from './books/catalog';
 import type { CheckResult } from './checks';
 import type { GameBoyCheckpoint } from '../app/components/gameboy/lib/board';
 
@@ -21,6 +22,12 @@ export const presets: Partial<Record<Demo, Record<string, string>>> = {
   riscv: { registers: 'Register writes', store: 'UART store' }
 };
 
+for (const { demo, preset, title } of books) {
+  const choices = presets[demo] ??= {};
+  if (Object.hasOwn(choices, preset)) throw new Error('Duplicate program ' + demo + '/' + preset);
+  choices[preset] = title;
+}
+
 export function isPreset(demo: Demo, preset: string): boolean {
   return preset === '' || Object.hasOwn(presets[demo] ?? {}, preset);
 }
@@ -35,8 +42,14 @@ export interface Sample {
   trace?: Sample[];
   pins: Record<string, number>;
   ticks: number;
+  /** A finite observation window may end while the processor is running. */
+  ended?: boolean;
   pixels?: Uint8Array;
   text?: string;
+}
+
+export function finished(sample: Sample) {
+  return sample.ended || !!sample.pins.halted;
 }
 
 export type Command =
@@ -48,11 +61,13 @@ export type Command =
   | { type: 'release' };
 
 export type Condition = { signal: string; expected: number };
-export type Stop = Condition & { reason: 'matched' | 'halted' | 'limit' };
+export type Stop = Condition & { reason: 'matched' | 'halted' | 'limit' | 'ended' };
 
 export type Request = Command
   | ({ type: 'until' } & Condition)
-  | { type: 'open'; demo: Demo; inspect?: boolean; preset?: string; inputs?: Record<string, number> }
+  | { type: 'open'; demo: Demo; inspect?: boolean; preset?: string; checkpoint?: string; tick?: number; inputs?: Record<string, number> }
+  | { type: 'restore' }
+  | { type: 'checkpoint'; id: string }
   | { type: 'run'; enabled: boolean }
   | { type: 'presented' };
 
@@ -61,7 +76,7 @@ export type Reply =
   | { type: 'error'; message: string };
 
 /** Runs outside the interactive session. The host supplies no URLs or code. */
-export type BenchRequest = { type: 'frames' } | { type: 'tests'; demo: Demo; preset: string };
+export type BenchRequest = { type: 'frames' } | { type: 'tests'; demo: Demo; preset: string; checkpoint?: string };
 export type BenchReply =
   | { type: 'tests'; results: CheckResult[] }
   | { type: 'frames'; offset: number; frame: number; ticks: number; neutral: Uint8Array; right: Uint8Array }

@@ -4,6 +4,8 @@
 # the complete simulator's models. The small components are compiled with
 # the very same backend and target. No hardware tooling runs in the browser.
 require 'fileutils'
+require 'json'
+require 'open3'
 require_relative '../widgets/rtl/adder'
 require_relative '../widgets/rtl/gates'
 require_relative '../widgets/rtl/counter'
@@ -63,4 +65,19 @@ probes = WidgetProbes.generate
     abort "Stale widget manifest #{name}. Run bundle exec ruby web/tools/compile_widgets.rb."
   end
   puts "#{name} (#{contents.bytesize} bytes)"
+end
+
+# Run each Ruby fixture in a separate process. The scripts also form the
+# first half of the downloadable labs, so constants must stay isolated.
+Dir.glob(File.expand_path('../widgets/books/*/program.rb', __dir__)).sort.each do |fixture|
+  output = File.join(File.dirname(fixture), 'image.json')
+  image, status = Open3.capture2(RbConfig.ruby, fixture, '--image')
+  abort "Could not generate #{fixture}" unless status.success?
+  JSON.parse(image)
+  if ARGV.empty?
+    File.write(output, image)
+  elsif !File.file?(output) || File.read(output) != image
+    abort "Stale #{output}. Run bundle exec ruby web/tools/compile_widgets.rb."
+  end
+  puts "#{File.basename(File.dirname(fixture))}/image.json (#{image.bytesize} bytes)"
 end

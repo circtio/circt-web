@@ -1,3 +1,4 @@
+import { bookFor, checkpointFor } from './books/catalog';
 import { html, nothing } from 'lit-html';
 import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
 import { renderTiming } from '@circt/visualizer';
@@ -59,23 +60,29 @@ export class Inspection {
   private failure = false;
   private decimal = false;
   private pending = false;
+  private ended = false;
+  private program = false;
   private scrollToSelection = false;
 
   constructor(private demo: Demo, preset: string, private update: (signal: string, historical: boolean) => void,
-              private actions: Actions, { probes: list, probe }: EmbedOptions = {}) {
+              private actions: Actions, { probes: list, probe, checkpoint }: EmbedOptions = {}) {
     this.definitions = probes[demo];
-    this.history = new Samples(demo);
-    this.defaults = presetGroups[preset] ?? groups[demo];
+    const book = bookFor(demo, preset);
+    this.program = !!book;
+    const point = book && checkpointFor(book, checkpoint);
+    this.history = new Samples(demo, book?.unit);
+    this.defaults = point?.probes ?? presetGroups[preset] ?? groups[demo];
     this.group = list ? list.split(',') : this.defaults;
-    this.configured = !!(list || probe);
+    this.configured = !!(list || probe || point);
     this.suite = new TestPanel(actions.paint, actions.test);
     const initial: Record<string,string> = { keyboard: 'byte', hash: 'mem_addr', x: 'mem_addr', absolute: 'mode',
       stripes: 'lcd_data_gb', stop: 'joystick', store: 'data_we', registers: 'rd_data' };
-    this.signal = probe || (list ? this.group[0] : initial[preset] ?? Object.keys(this.definitions)[0]);
+    this.signal = probe || (list || point ? this.group[0] : initial[preset] ?? Object.keys(this.definitions)[0]);
     if (demo === 'gates') this.gateOut = this.signal.endsWith('_out') ? this.signal : this.group.at(-1)!;
   }
 
   record(sample: Sample, initial?: Sample[], stop?: Stop) {
+    this.ended = !!sample.ended;
     const marked = this.history.rows[this.compare]?.ticks;
     const selected = this.history.rows[this.index]?.ticks;
     const before = this.history.rows.at(-1)?.ticks;
@@ -91,7 +98,8 @@ export class Inspection {
     if (stop) {
       this.pending = false;
       this.failure = stop.reason !== 'matched';
-      const title = stop.reason === 'matched' ? 'Matched' : stop.reason === 'halted' ? 'Halted' : 'Limit of 64 samples';
+      const title = stop.reason === 'matched' ? 'Matched' :
+        stop.reason === 'ended' ? 'End of program window' : stop.reason === 'halted' ? 'Halted' : 'Limit of 64 samples';
       this.result = this.message(title, stop.signal, stop.expected, sample);
     }
   }
@@ -109,6 +117,16 @@ export class Inspection {
       this.signal = signal;
       if (this.demo === 'gates' && signal.endsWith('_out')) this.gateOut = signal;
     }
+  }
+
+  setCheckpoint(defaults: string[], list?: string, probe?: string) {
+    this.live(true);
+    this.defaults = defaults;
+    this.group = list ? list.split(',') : defaults;
+    this.configured = true;
+    this.collapsed = false;
+    this.mode = 'Waveforms';
+    this.select(probe || this.group[0]);
   }
 
   pick(signal: string) {
@@ -410,8 +428,8 @@ export class Inspection {
         </div>
         ${this.mode === 'Trace' ? this.table(names) : this.waveform(names,narrow,split)}
         <div class="sample-note">
-          <span>${this.demo === 'apple2' ? 'Sampled at each text RAM write' : unit === 'vector' ? 'Input vectors' :
-            this.demo === 'gameboy' ? 'LCD dot timestamps' : this.demo === 'mos6502' ? 'Bus reads' : 'Clock edges'}</span>
+          <span>${!this.program && this.demo === 'apple2' ? 'Sampled at each text RAM write' : unit === 'vector' ? 'Input vectors' :
+            this.demo === 'gameboy' ? 'LCD dot timestamps' : unit === 'read' ? 'Bus reads' : unit === 'tick' ? 'Master ticks' : 'Clock edges'}</span>
           <span>${rows.length} ${rows.length === 1 ? 'sample' : 'samples'}</span>
         </div>
         <div class="inspect-slider">
@@ -437,7 +455,7 @@ export class Inspection {
                 if (this.result) { this.result = ''; this.actions.paint(); } }}>
           </label>
           <button ?disabled=${this.pending} type="submit" title="Compare at the selected sample">Check</button>
-          ${unit === 'vector' ? nothing : html`<button ?disabled=${this.pending || !!rows.at(-1)?.pins.halted}
+          ${unit === 'vector' ? nothing : html`<button ?disabled=${this.pending || this.ended || !!rows.at(-1)?.pins.halted}
             type="button" @click=${() => this.check(true)}
             title="Advance the live simulation up to 64 samples, stopping on a match">Run until</button>`}
         </form>

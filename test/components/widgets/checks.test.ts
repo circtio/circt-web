@@ -20,11 +20,12 @@ const observations: Record<Demo, Record<string, [string, number]>> = {
   alu: { '': ['overflow', 1] },
   ram: { '': ['dout', 65] },
   pipeline: { '': ['flush_if_id', 1] },
-  cpu: { '': ['result', 8], hash: ['display', 0x23], x: ['display', 0x58] },
-  mos6502: { '': ['pc', 0x7856], absolute: ['pc', 0x12ff] },
-  apple2: { '': ['addr', 0x428], keyboard: ['byte', 0xc1] },
-  riscv: { '': ['data_wdata', 78], registers: ['rd_data', 0xffffffff], store: ['trap_cause', 15] },
-  gameboy: { '': ['changed', 426], fetch: ['cart_do', 0x18], stop: ['debug_acc', 0x5a], stripes: ['lcd_data_gb', 3] }
+  cpu: { '': ['result', 8], hash: ['display', 0x23], x: ['display', 0x58], wrap: ['ram14', 255], checksum: ['display', 35] },
+  mos6502: { '': ['pc', 0x7856], absolute: ['pc', 0x12ff], checksum: ['result', 0x83] },
+  apple2: { '': ['addr', 0x428], keyboard: ['byte', 0xc1], echo: ['left', 0xc2] },
+  riscv: { '': ['data_wdata', 78], registers: ['rd_data', 0xffffffff], store: ['trap_cause', 15], echo: ['tx_count', 2] },
+  gameboy: { '': ['changed', 426], fetch: ['cart_do', 0x18], stop: ['debug_acc', 0x5a], stripes: ['lcd_data_gb', 3],
+    palette: ['changed', 11520] }
 };
 
 for (const demo of demos) {

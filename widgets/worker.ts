@@ -1,3 +1,7 @@
+import { finished } from './protocol';
+import { bookFor, checkpointFor } from './books/catalog';
+import { restore } from './books/replay';
+import type { Book } from './books/types';
 import { runChecks } from './checks';
 import { verifyDigest } from '../app/components/sim/runtime/execution_plan';
 import { createMachine, type Machine } from './machine';
@@ -17,6 +21,8 @@ async function read(path: string) {
 
 let machine: Machine | undefined;
 let demo: Demo;
+let program: Book | undefined;
+let opening: Extract<Request, { type: 'open' }>;
 let running = false;
 let awaitingPaint = false;
 let due = 0;
@@ -37,7 +43,7 @@ function fail(error: unknown) {
 }
 
 function publish(sample: Sample, timed = false, history?: Sample[], stop?: Stop) {
-  if (sample.pins.halted) cancel();
+  if (finished(sample)) cancel();
   if (timed) awaitingPaint = true;
   const reply: Reply = { type: 'sample', sample, history, stop, timed, running };
   postMessage(reply, { transfer: sample.pixels ? [sample.pixels.buffer as ArrayBuffer] : [] });
@@ -85,12 +91,12 @@ function initialize(inputs: Record<string, number> = {}) {
 // Apple II reports text stores at their actual master clock timestamps.
 function runUntil(current: Machine, { signal, expected }: Condition) {
   cancel();
-  const step = demo === 'cpu' ? { type: 'control', name: 'cycle', value: 1 } as const :
-    demo === 'gameboy' ? { type: 'control', name: 'dots', value: 1 } as const : { type: 'step' } as const;
+  const step = !program && demo === 'cpu' ? { type: 'control', name: 'cycle', value: 1 } as const :
+    !program && demo === 'gameboy' ? { type: 'control', name: 'dots', value: 1 } as const : { type: 'step' } as const;
   let sample = current.current();
   const history: Sample[] = [];
   let reason: Stop['reason'] = 'limit';
-  for (let i = 0; i < 64 && !sample.pins.halted; i++) {
+  for (let i = 0; i < 64 && !finished(sample); i++) {
     sample = current.apply(step);
     if (!sample.trace) history.push({ ticks: sample.ticks, pins: sample.pins });
     if (sample.pins[signal] === expected) {
@@ -98,7 +104,7 @@ function runUntil(current: Machine, { signal, expected }: Condition) {
       break;
     }
   }
-  if (sample.pins.halted && reason !== 'matched') reason = 'halted';
+  if (finished(sample) && reason !== 'matched') reason = sample.pins.halted ? 'halted' : 'ended';
   publish(sample, false, history.length ? history : undefined, { reason, signal, expected });
 }
 
@@ -132,7 +138,7 @@ self.onmessage = async (event: MessageEvent<Request | BenchRequest>) => {
   const command = event.data;
   try {
     if (command.type === 'tests') {
-      const results = await runChecks(command.demo, command.preset, read);
+      const results = await runChecks(command.demo, command.preset, read, command.checkpoint);
       postMessage({ type: 'tests', results } satisfies BenchReply);
       return;
     }
@@ -141,11 +147,17 @@ self.onmessage = async (event: MessageEvent<Request | BenchRequest>) => {
       return;
     }
     if (command.type === 'open') {
+      opening = command;
       demo = command.demo;
       const preset = command.preset ?? '';
-      period = demo === 'gameboy' && preset === 'stop' ? 300 : demo === 'gameboy' ? 1000 * 70224 / 4194304 :
+      program = bookFor(demo, preset);
+      period = program ? 320 : demo === 'gameboy' && preset === 'stop' ? 300 : demo === 'gameboy' ? 1000 * 70224 / 4194304 :
         demo === 'apple2' ? 110 : demo === 'riscv' ? 720 : 630;
       machine = await createMachine(demo, read, command.inspect, preset);
+      if (program) {
+        publish(restore(machine, program, command.checkpoint, command.inputs, command.tick));
+        return;
+      }
       if (preset && (demo === 'cpu' || demo === 'mos6502' || demo === 'apple2')) {
         machine.apply({ type: 'control', name: 'program', value: preset === 'x' ? 2 : 1 });
       }
@@ -153,7 +165,20 @@ self.onmessage = async (event: MessageEvent<Request | BenchRequest>) => {
       return;
     }
     if (!machine) return;
-    if (command.type === 'until') {
+    if (command.type === 'restore') {
+      if (!program) return;
+      cancel();
+      publish(restore(machine, program, opening.checkpoint, opening.inputs, opening.tick));
+    } else if (command.type === 'checkpoint') {
+      const point = program && checkpointFor(program, command.id);
+      if (!program || !point) return;
+      cancel();
+      const { pins } = machine.current();
+      // Carry user inputs forward unless a chapter switches workloads.
+      const keep = program.inputs.filter(({ name }) =>
+        !program!.checkpoints.some(p => Object.hasOwn(p.inputs ?? {}, name)));
+      publish(restore(machine, program, point.id, Object.fromEntries(keep.map(({ name }) => [name, pins[name]]))));
+    } else if (command.type === 'until') {
       runUntil(machine, command);
     } else if (command.type === 'presented') {
       awaitingPaint = false;

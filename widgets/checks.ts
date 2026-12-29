@@ -1,3 +1,5 @@
+import { bookFor, checkpointFor } from './books/catalog';
+import { replay } from './books/replay';
 import { operations } from './components';
 import { createMachine, type Machine, type ReadAsset } from './machine';
 import { isPreset, type Demo, type Sample } from './protocol';
@@ -195,14 +197,26 @@ const suites: Record<Demo, Suite> = {
 
 /** Run a bounded, independent regression with the same compiled assets and
  * program selection as the embed. Never rewind or reconfigure the live board. */
-export async function runChecks(demo: Demo, preset: string, read: ReadAsset): Promise<CheckResult[]> {
+export async function runChecks(demo: Demo, preset: string, read: ReadAsset, checkpoint?: string): Promise<CheckResult[]> {
   if (!isPreset(demo, preset)) throw new Error('Unknown preset for ' + demo);
   const machine = await createMachine(demo, read, true, preset);
   try {
+    const results: CheckResult[] = [];
+    const book = bookFor(demo, preset);
+    if (book) {
+      const point = checkpointFor(book, checkpoint);
+      if (!point) throw new Error('Unknown checkpoint');
+      const { check } = bench(machine, results);
+      for (const spec of [{ ...point, name: point.label }, ...book.tests]) {
+        const sample = replay(machine, book, spec.tick, spec.inputs);
+        if (sample.ticks !== spec.tick) throw new Error(spec.name + ' stopped at ' + sample.ticks);
+        check(spec.name, sample, spec.expect);
+      }
+      return results;
+    }
     if (preset && (demo === 'cpu' || demo === 'mos6502' || demo === 'apple2')) {
       machine.apply({ type: 'control', name: 'program', value: preset === 'x' ? 2 : 1 });
     }
-    const results: CheckResult[] = [];
     suites[demo](bench(machine, results), preset);
     return results;
   } finally {

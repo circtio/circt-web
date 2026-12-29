@@ -156,6 +156,11 @@ export async function createApple2(read: ReadAsset, inspect = false): Promise<Ma
       addr, we: sim.peek('ram_we'), byte: sim.peek('d'), ram: page[addr - 0x400],
       pc: sim.peek('pc_debug'), opcode: sim.peek('opcode_debug'),
       a: sim.peek('a_debug'), x: sim.peek('x_debug'),
+      ...(inspect ? {
+        p: sim.peek('p_debug'), y: sim.peek('y_debug'), reset: sim.peek('reset'),
+        speaker: sim.peek('speaker'), ps2_clk: sim.peek('ps2_clk'), ps2_data: sim.peek('ps2_data'),
+        ram_do: sim.peek('ram_do')
+      } : {}),
       line: visible ? 1 + ((addr >> 7) & 7) + 8 * Math.floor(within / 40) : 0,
       column: visible ? 1 + (within % 40) : 0
     };

@@ -1,0 +1,87 @@
+/* The program and the inspector share a timebase. Keep the transport
+   beside the chapter controls even when the two instruments stack. */
+.program-widget { container-name:embed; max-width:650px }
+.program-widget .simulation-view { container-type:inline-size }
+.program-widget .simulation-view > header { margin-bottom:0; padding:13px 16px }
+.program-widget .title { font-size:16px; line-height:1.25; letter-spacing:-.03em }
+.program-widget .title i { flex:none }
+.program-widget .simulation-view > .controls {
+  border-top:0; border-bottom:1px solid var(--line); padding:9px 13px; gap:6px
+}
+.program-widget .controls button {
+  min-width:0; padding-inline:4px; gap:5px; flex:1 1 0; min-height:36px; font-size:13px
+}
+.program-widget .controls .primary { flex-grow:1.14 }
+.program-widget .simulation-view > .schematic { margin-bottom:0 }
+@container embed (min-width:790px) {
+  .program-widget[data-view=inspect] .simulation-view > header { gap:6px; padding-inline:14px 10px }
+  .program-widget[data-view=inspect] .title { font-size:14px; white-space:nowrap }
+  .program-widget[data-view=inspect] .controls { flex:1; justify-content:end }
+  .program-widget[data-view=inspect] header .controls button { flex:none; padding-inline:8px }
+  .program-widget[data-view=inspect] .controls button:last-child { margin-left:0 }
+}
+@container embed (min-width:790px) and (max-width:1000px) {
+  .program-widget[data-view=inspect] .controls button svg { display:none }
+  .program-widget[data-view=inspect] .title i { display:none }
+  .program-widget[data-view=inspect] header .controls button { padding-inline:6px }
+}
+.program { padding:14px; display:flex; flex-direction:column; gap:12px; color:var(--muted); font-size:13px }
+.program input, .program select {
+  display:block; margin:0; padding:6px 8px; border:1px solid #c2cde1; border-radius:6px;
+  font:500 14px/1.3 var(--mono); width:100%; color:var(--ink); background:var(--paper); height:35px
+}
+.program input:invalid { border-color:#b53d14 }
+.program select { cursor:pointer; font:530 14px Geist,sans-serif; text-overflow:ellipsis }
+.program select:focus-visible { outline:2px solid var(--blue) }
+.program .locations, .seek-time { display:flex; gap:9px; align-items:center }
+.program .locations select { min-width:0; width:auto; flex:1 1 0; color:#1044c9; background-color:#f3f6ff }
+.program .locations button { border:1px solid var(--line); font-size:13px; height:35px; color:var(--ink) }
+.seek-time span:first-child { color:var(--ink); font-weight:580 }
+.seek-time span:last-child { font:480 12px var(--mono) }
+.seek-time input[type=range] { flex:1 1 0; height:24px; min-width:40px; padding:0; border:0; accent-color:var(--blue); cursor:pointer }
+.seek-time input[data-input] { width:10ch; text-align:center }
+.program .readings {
+  display:flex; flex-wrap:wrap; gap:1px;
+  background:var(--line); border:1px solid var(--line); border-radius:7px; overflow:clip
+}
+.program .readings > :is(button,div) {
+  display:flex; flex-direction:column; align-items:start; gap:1px; min-width:0; flex:1 1 30%;
+  padding:7px 9px; background:#f7f9fd; font:500 12px/1.5 Geist,sans-serif;
+  border:0; border-radius:0; overflow-wrap:anywhere; text-align:left; color:var(--muted)
+}
+.program .readings > button[data-watch] { margin:0; text-decoration:none }
+.program .readings > button:hover { background:#ebf1ff }
+.program .readings > button:focus-visible { outline-offset:-2px }
+.program .readings output { font:580 clamp(12px,3.3cqw,15px)/1.5 var(--mono); color:var(--ink) }
+.program .readings button output { color:#133ea2 }
+.program .stimuli { display:flex; flex-wrap:wrap; gap:9px }
+.stimulus { flex:1 1 96px; min-width:0; display:flex; flex-direction:column; justify-content:end; gap:4px }
+.stimulus span { font-size:12px; line-height:1.3; font-weight:515 }
+.stimulus:has(select) { flex-basis:max-content; max-width:100% }
+.stimulus select { min-width:min(100%,118px); padding-right:4px }
+.program-widget.riscv .program .readings > :is(button,div) { min-width:92px }
+.program-lcd { width:160px; height:144px; image-rendering:pixelated; align-self:center; outline:1px solid var(--line) }
+.program-text {
+  font:520 13px/1.5 var(--mono); background:#101c34; color:#bde9d6; margin:0; padding:10px 12px;
+  max-width:100%; max-height:200px; border-radius:7px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere
+}
+@container embed (min-width:790px) {
+  .program-widget[data-view=inspect] .simulation-view > .schematic { flex:0 0 auto; order:0 }
+  .program-widget[data-view=inspect] .simulation-view > .program { margin:auto 0 }
+}
+@container (max-width:380px) {
+  .program { padding:10px; gap:10px }
+  .program-widget .simulation-view > .controls { padding:9px; gap:4px }
+  .program-widget .simulation-view > .controls button { font-size:13px; padding:6px 2px; gap:4px }
+  .program-widget .controls button:not(.primary) svg { display:none }
+  .program-widget .title { font-size:15px }
+  .program .locations button { padding-inline:8px }
+  .program .locations button svg { display:none }
+  .program .readings > :is(button,div) { padding:6px }
+}
+@media (pointer:coarse) {
+  .program input, .program select { font-size:16px; min-height:39px }
+}
+@container embed (min-width:790px) and (max-width:975px) {
+  .program-widget .simulation-view .net-drawing { margin-top:30px }
+}

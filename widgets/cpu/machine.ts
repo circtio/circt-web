@@ -1,14 +1,9 @@
 import type { WasmIrSimulator } from '../../app/components/sim/runtime/wasm_ir_simulator';
 import type { Command, Sample } from '../protocol';
+import { cpuPins } from './pins';
 import { base, cell, columns, displayProgram, displays, rows } from './display';
 
 const blankDisplay = new Uint8Array(rows * columns);
-const probes = [
-  'state_out', 'mem_addr', 'mem_read_en', 'mem_data_out', 'mem_data_latched',
-  'alu__a', 'alu__b', 'alu__result', 'alu__cout', 'alu__overflow', 'acc__en',
-  'decoder__instruction', 'decoder__sta_indirect', 'indirect_addr'
-];
-
 export function createCpu(sim: WasmIrSimulator, inspect = false) {
   let lhs = 5, rhs = 3, ticks = 0, program = 0, target = base;
   let trace: Sample[] = [];
@@ -16,10 +11,11 @@ export function createCpu(sim: WasmIrSimulator, inspect = false) {
   function sample(): Sample {
     const [temp, result] = sim.runner_read_memory(0x0e, 2);
     const pins: Sample['pins'] = {
-      lhs, rhs, temp, result, program, pc_out: sim.peek('pc_out'), acc_out: sim.peek('acc_out'),
-      mem_write_en: sim.peek('mem_write_en'), zero: sim.peek('zero_flag_out'), halted: sim.peek('halted')
+      lhs, rhs, temp, result, program, ...(inspect ? cpuPins(sim) : {
+        pc_out: sim.peek('pc_out'), acc_out: sim.peek('acc_out'),
+        mem_write_en: sim.peek('mem_write_en'), zero: sim.peek('zero_flag_out'), halted: sim.peek('halted')
+      })
     };
-    if (inspect) for (const probe of probes) pins[probe] = sim.peek(probe);
     if (program) {
       pins.target = target;
       pins.display = sim.runner_read_memory(target, 1)[0];

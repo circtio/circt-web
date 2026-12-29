@@ -122,7 +122,7 @@ async function checkSample(frame: FrameLocator, demo: Demo, rows: Sample[], inde
     const bit = /^Count\[(\d)\]$/.exec(label);
     for (const { tick, tip } of samples) {
       const value = rows.find(row => row.ticks === tick)!.pins[id];
-      const text = bit ? String(value >> Number(bit[1]) & 1) : formatted(value, routes[demo][id].bits);
+      const text = value === undefined ? 'unknown' : bit ? String(value >> Number(bit[1]) & 1) : formatted(value, routes[demo][id].bits);
       assert.ok(tip.endsWith('= ' + text), note + ' · ' + tip);
     }
   }

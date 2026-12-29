@@ -9,6 +9,7 @@ const paths = {
   reset: 'M4 11a8 8 0 1 1 2 7M4 5v6h6',
   play: 'm7 4 13 8-13 8z',
   pause: 'M7 5v14M17 5v14',
+  back: 'm19 5-10 7 10 7zM5 5v14',
   step: 'm5 5 10 7-10 7zM19 5v14',
   close: 'M6 6l12 12M18 6 6 18',
   copy: 'M8 8h12v13H8zM4 16V3h12',

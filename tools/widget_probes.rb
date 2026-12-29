@@ -106,6 +106,14 @@ module WidgetProbes
         indirect_addr: ['Indirect', 16, 'indirect_addr <='],
         decoder__instruction: ['IR', 8, 'port :instruction_reg => [:decoder, :instruction]'],
         zero: ['Zero flag', 1, 'port :zero_flag_reg_out => :zero_flag_out'],
+        pc_next: ['Next PC', 16, 'pc_next <='], pc_update_en: ['Load PC', 1, 'pc_update_en <='],
+        dec_instr_length: ['Length', 2, 'port [:decoder, :instr_length]'],
+        ctrl_pc_inc_en: ['Advance PC', 1, 'port [:ctrl, :pc_inc_en]'],
+        operand_lo: ['Operand', 8, 'port [:op_lo_reg, :q]'],
+        mem_data_in: ['Data in', 8, 'port :mem_data_in => [:instr_reg, :d]'],
+        ctrl_instr_latch_en: ['Load IR', 1, 'port :ctrl_instr_latch_en => [:instr_reg, :en]'],
+        ctrl_pc_load_en: ['Redirect', 1, 'port [:ctrl, :pc_load_en]'], dec_ret: ['Return', 1, 'port [:decoder, :ret]'],
+        decoder__pc_src: ['PC source', 2, 'port [:decoder, :pc_src]'],
         halted: ['Halted', 1, 'port :ctrl_halted => :halted']
       }).merge(example('cpu8', 'cpu/instruction_decoder', {
         decoder__sta_indirect: ['STA ind.', 1, 'sta_indirect <=']
@@ -113,12 +121,14 @@ module WidgetProbes
         alu__cout: ['Carry', 1, 'cout <='], alu__overflow: ['Overflow', 1, 'overflow <=']
       })),
       mos6502: example('mos6502', 'cpu', {
-        addr: ['Read addr', 16, 'addr <='], data: ['Read data', 8, 'input :data_in'],
+        addr: ['Address', 16, 'addr <='], data: ['Read data', 8, 'input :data_in'],
         opcode: ['Opcode', 8, 'port :ir_opcode => [:decoder, :opcode]'],
         loadLo: ['Load lo', 1, 'port :ctrl_load_operand_lo =>'], loadHi: ['Load hi', 1, 'port :ctrl_load_operand_hi =>'],
         latch: ['Latch', 16, 'port [:addr_latch, :addr]'], nextAddr: ['Next addr', 16, 'addr <='],
         pc: ['PC', 16, 'reg_pc <='], state: ['Bus state', 8, 'state <='],
-        sync: ['SYNC', 1, 'sync <='], rw: ['R/W', 1, 'rw <=']
+        sync: ['SYNC', 1, 'sync <='], rw: ['R/W', 1, 'rw <='],
+        data_out: ['Write data', 8, 'data_out <='], reg_a: ['A', 8, 'reg_a <='], reg_x: ['X', 8, 'reg_x <='],
+        reg_sp: ['SP', 8, 'reg_sp <='], reg_p: ['Status', 8, 'reg_p <=']
       }).merge(example('mos6502', 'instruction_decoder', {
         mode: ['Mode', 4, 'addr_mode <='], baseCycles: ['Base cyc.', 3, 'cycles_base <=']
       })).merge(example('mos6502', 'registers/instruction_register', {
@@ -131,10 +141,16 @@ module WidgetProbes
       apple2: example('apple2', 'apple2', {
         addr: ['Address', 16, 'ram_addr <='], we: ['Write', 1, 'ram_we <='], byte: ['Data', 8, 'd <='],
         pc: ['PC', 16, 'port [:cpu, :debug_pc]'], opcode: ['Opcode', 8, 'port [:cpu, :debug_opcode]'],
-        a: ['A', 8, 'port [:cpu, :debug_a]'], x: ['X', 8, 'port [:cpu, :debug_x]']
+        a: ['A', 8, 'port [:cpu, :debug_a]'], x: ['X', 8, 'port [:cpu, :debug_x]'],
+        y: ['Y', 8, 'port [:cpu, :debug_y]'], p: ['Status', 8, 'port [:cpu, :debug_p]'],
+        reset: ['Reset', 1, 'port :reset => [:cpu, :reset]'], speaker: ['Speaker', 1, 'port [:speaker_toggle, :speaker]'],
+        ps2_clk: ['PS/2 clock', 1, 'port :ps2_clk =>'], ps2_data: ['PS/2 data', 1, 'port :ps2_data =>'],
+        ram_do: ['RAM read', 8, 'input :ram_do']
       }),
       gameboy: example('gameboy', 'gameboy', {
         debug_pc: ['PC', 16, 'port [:gb_core, :debug_cpu_pc]'], debug_ir: ['Opcode', 8, 'port [:gb_core, :debug_ir]'],
+        audio_l: ['Audio L', 16, 'port [:gb_core, :audio_l]'], audio_r: ['Audio R', 16, 'port [:gb_core, :audio_r]'],
+        debug_sp: ['SP', 16, 'port [:gb_core, :debug_sp]'],
         debug_acc: ['A', 8, 'port [:gb_core, :debug_cpu_acc]'], debug_t_state: ['T state', 3, 'port [:gb_core, :debug_t_state]'],
         joystick: ['Joypad', 8, 'input :joystick'], debug_clken: ['Clock en.', 1, 'port [:gb_core, :debug_clken]'],
         boot_rom_addr: ['ROM addr', 8, 'port [:gb_core, :boot_rom_addr]'],
@@ -157,6 +173,9 @@ module WidgetProbes
       })),
       riscv: example('riscv', 'cpu', {
         debug_pc: ['PC', 32, 'debug_pc <='], debug_inst: ['Word', 32, 'debug_inst <='],
+        inst_addr: ['Fetch addr', 32, 'inst_addr <='], inst_data: ['Fetch word', 32, 'input :inst_data'],
+        data_re: ['Load', 1, 'data_re <='], data_rdata: ['Read data', 32, 'input :data_rdata'],
+        irq_external: ['Ext. IRQ', 1, 'input :irq_external'],
         pc_next: ['Next PC', 32, 'pc_next <='], branch_target: ['Target', 32, 'branch_target <='],
         branch_taken: ['Compare', 1, 'port [:branch_cond, :branch_taken]'],
         rs1_data: ['rs1', 32, 'port [:regfile, :rs1_data]'], alu_result: ['ALU', 32, 'port [:alu, :result]'],

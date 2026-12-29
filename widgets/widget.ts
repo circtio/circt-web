@@ -1,3 +1,5 @@
+import { accepts, bookFor, checkpointFor } from './books/catalog';
+import { programView } from './books/view';
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 import { buttonForName } from '../app/components/gameboy/lib/controls';
 import { counterView } from './clocked';
@@ -12,7 +14,7 @@ import { riscvView } from './riscv/view';
 import { Handheld } from './handheld';
 import { icon } from './icons';
 import { isGate, logicView, type Gate } from './logic';
-import { isDemo, titles, type BenchReply, type BenchRequest, type View, type Command, type Demo, type Reply, type Request, type Sample } from './protocol';
+import { finished, isDemo, titles, type BenchReply, type BenchRequest, type View, type Command, type Demo, type Reply, type Request, type Sample } from './protocol';
 import { showShare } from './share';
 
 declare const WIDGET_WORKER_URL: string;
@@ -23,10 +25,12 @@ const query = new URL(location.href).searchParams;
 const host = query.get('host');
 const preset = query.get('preset') ?? '';
 const view = (query.get('view') ?? 'compact') as View;
+const checkpoint = query.get('checkpoint') ?? '';
+const tick = query.get('tick') ?? '';
 const inputs = query.get('inputs') ?? '';
 const probes = query.get('probes') ?? '';
 const focusProbe = query.get('probe') ?? '';
-const options = { view, preset, inputs, probes, probe: focusProbe };
+const options = { view, preset, checkpoint, tick, inputs, probes, probe: focusProbe };
 const inspect = view === 'inspect';
 const exploded = view === 'cutaway';
 const controlled = window.parent !== window && host && /^https?:\/\/[^/]+$/.test(host) &&
@@ -46,9 +50,13 @@ function errorPanel(message: string) {
 }
 
 function start(demo: Demo) {
-  root.className = demo;
+  const book = bookFor(demo, preset);
+  const opening = book && checkpointFor(book, checkpoint);
+  let point = opening;
+  const title = book?.title ?? titles[demo];
+  root.className = demo + (book ? ' program-widget' : '');
   root.dataset.view = view;
-  document.title = titles[demo] + ' · CIRCT';
+  document.title = title + ' · CIRCT';
   const logic = demo === 'adder' || demo === 'gates';
   const combinational = logic || demo === 'alu' || demo === 'pipeline';
   const narrow = matchMedia('(max-width: 470px)');
@@ -72,7 +80,8 @@ function start(demo: Demo) {
   let sharing = false;
   let lastHeight = 0;
   let lastRunning = false;
-  const game = demo === 'gameboy' ? new Handheld(send, inspect, preset) : null;
+  const lcd = demo === 'gameboy' ? new Handheld(send, inspect, preset) : null;
+  const game = book ? null : lcd;
   const inspector: Inspection | null = inspect ? new Inspection(demo, preset, (signal, historical) => {
     if (historical) pause();
     if (demo === 'counter') cursor = historical ? inspector!.detail().ticks : -1;
@@ -81,7 +90,7 @@ function start(demo: Demo) {
     paint();
     reportInspection();
   }, {
-    pause, paint, test: () => runBench({ type: 'tests', demo, preset }),
+    pause, paint, test: () => runBench({ type: 'tests', demo, preset, checkpoint: point?.id }),
     until: condition => {
       pause();
       cursor = -1;
@@ -123,7 +132,7 @@ function start(demo: Demo) {
 
   function play() {
     if (combinational || !sample) return;
-    if (sample.pins.halted) send({ type: 'reset' });
+    if (finished(sample)) send(book ? { type: 'control', name: 'seek', value: 0 } : { type: 'reset' });
     inspector?.live();
     playing = true;
     cursor = -1;
@@ -154,7 +163,8 @@ function start(demo: Demo) {
         worker = new Worker(new URL(WIDGET_WORKER_URL, import.meta.url), { type: 'module', name: 'CIRCT ' + demo });
         worker.onmessage = receive;
         worker.onerror = event => fail(event.message || 'The simulation worker did not load.');
-        post({ type: 'open', demo, inspect: inspect || exploded, preset, inputs: parseInputs(demo, inputs)! });
+        post({ type: 'open', demo, inspect: inspect || exploded, preset, checkpoint,
+          tick: tick ? Number(tick) : undefined, inputs: parseInputs(demo, inputs, preset)! });
       } catch (error) { fail(String(error)); }
     }
     if (!sample) return;
@@ -181,7 +191,7 @@ function start(demo: Demo) {
       // Keep the previous trace drawable until a queued reset reaches Wasm.
       history = sample.ticks === 0 ? [sample] : [...history.slice(inspect ? -63 : -13), sample];
     }
-    if (sample.pins.halted) {
+    if (finished(sample)) {
       playing = false;
       lastRunning = false;
     }
@@ -204,8 +214,11 @@ function start(demo: Demo) {
     return html`<div class="controls" role="group" aria-label="Simulation controls">
       <button class="primary" data-action="run" @click=${() => {
         if (playing) { pause(); paint(); } else { play(); root.querySelector('canvas')?.focus({ preventScroll: true }); }
-      }}>${icon(playing ? 'pause' : 'play')} ${playing ? 'Pause' : sample?.pins.halted ? 'Replay' : game ? 'Play' : 'Run'}</button>
-      <button data-action="step" ?disabled=${!!sample?.pins.halted}
+      }}>${icon(playing ? 'pause' : 'play')} ${playing ? 'Pause' : sample && finished(sample) ? 'Replay' : game ? 'Play' : 'Run'}</button>
+      ${book ? html`<button data-action="back" ?disabled=${!sample?.ticks}
+        @click=${() => send({ type: 'control', name: 'seek', value: sample!.ticks - 1 })}>
+          ${icon('back')} Back</button>` : nothing}
+      <button data-action="step" ?disabled=${sample && finished(sample)}
         @click=${() => send({ type: 'step' })}>${icon('step')} ${game ? (preset === 'stop' ? '+8 dots' : 'Frame') : 'Step'}</button>
       <button data-action="reset" @click=${() => send({ type: 'reset' })}>${icon('reset')} Reset</button>
     </div>`;
@@ -231,7 +244,49 @@ function start(demo: Demo) {
     report(false);
   }
 
+  // A suite includes the named checkpoint that is currently selected. A
+  // previous worker must never publish its results into the new selection.
+  function changePoint(next: NonNullable<typeof point>) {
+    if (point === next) return;
+    benches.get('tests')?.terminate();
+    benches.delete('tests');
+    inspector?.suite.clear();
+    point = next;
+  }
+
+  function restore() {
+    if (!opening) return;
+    pause();
+    changePoint(opening);
+    inspector?.setCheckpoint(opening.probes, probes, focusProbe);
+    post({ type: 'restore' });
+  }
+
+  function jump(id: string) {
+    if (!book || !id) return;
+    const selected = checkpointFor(book, id);
+    if (!selected) return;
+    pause();
+    changePoint(selected);
+    inspector?.setCheckpoint(selected.probes);
+    post({ type: 'checkpoint', id });
+  }
+
+  function shareOptions() {
+    const selection = inspector?.selection();
+    if (!book || !point || !sample) return { view, preset, inputs, ...selection };
+    const { pins, ticks } = sample;
+    const edited = book.inputs.filter(({ name, value }) => pins[name] !== (point!.inputs?.[name] ?? value));
+    return { view, preset, checkpoint: point.id, ...selection,
+      tick: ticks === point.tick ? undefined : String(ticks),
+      inputs: edited.map(({ name }) => name + '=' + pins[name]).join(',') };
+  }
+
   function content(current: Sample): TemplateResult {
+    if (book && point) return programView(book, point, current, {
+      pause, restore, jump,
+      change: (name, value) => send({ type: 'control', name, value })
+    }, inspect);
     switch (demo) {
       case 'adder': case 'gates':
         return logicView({ compact: narrow.matches || (inspect && splitNarrow.matches), isAdder: demo === 'adder',
@@ -269,7 +324,7 @@ function start(demo: Demo) {
     }
     const drawing = inspector && !logic ? inspector.schematic(narrow.matches || splitNarrow.matches) : nothing;
     const headerControls = inspector && split.matches && !combinational;
-    render(html`<article aria-label=${titles[demo]}>
+    render(html`<article aria-label=${title}>
       <div class="simulation-view" @click=${(event: Event) => {
         const target = event.target as Element;
         const selected = target.closest('.diagram [data-signal]')?.getAttribute('data-signal');
@@ -281,7 +336,7 @@ function start(demo: Demo) {
         }
       }}>
       <header>
-        <h1 class="title"><i aria-hidden="true" class=${combinational || playing ? 'live' : ''}></i>${titles[demo]}</h1>
+        <h1 class="title"><i aria-hidden="true" class=${combinational || playing ? 'live' : ''}></i>${book && headerControls ? html`<span title=${title}>${demo === 'cpu' ? 'CPU8' : demo === 'mos6502' ? '6502' : titles[demo]}</span>` : title}</h1>
         ${headerControls ? controls() : nothing}
         <div class="options">
           ${demo === 'adder' ? html`<button class="view" data-action="truth"
@@ -290,19 +345,20 @@ function start(demo: Demo) {
           <button class="share" data-action="embed" aria-label="Embed and source code" title="Embed and source code"
             @click=${() => {
               sharing = true; sync();
-              showShare(demo, () => { sharing = false; sync(); }, { view, preset, inputs, ...inspector?.selection() });
+              showShare(demo, () => { sharing = false; sync(); }, shareOptions());
             }}>${icon('code')} <span>Embed</span></button>
         </div>
       </header>
+      ${book && !headerControls ? controls() : nothing}
       ${split.matches ? drawing : nothing}
       ${content(sample)}
-      ${combinational || headerControls ? nothing : controls()}
+      ${book || combinational || headerControls ? nothing : controls()}
       ${split.matches ? nothing : drawing}
       </div>
       ${inspector?.view(narrow.matches || splitNarrow.matches, split.matches) ?? nothing}
     </article>`, root);
     inspector?.revealSelection(root);
-    game?.paint(root, sample);
+    lcd?.paint(root, sample);
   }
 
   function runBench(request: BenchRequest) {
@@ -344,8 +400,10 @@ function start(demo: Demo) {
   function external(name: string, value: unknown) {
     if (!sample || stopped || sharing) return;
     if (value === undefined) {
+      if (name === 'restore') restore();
       if (name === 'frames') runBench({ type: 'frames' });
-      if (name === 'tests') runBench({ type: 'tests', demo, preset });
+      if (name === 'tests') runBench({ type: 'tests', demo, preset, checkpoint: point?.id });
+      if (name === 'back' && book && sample.ticks > 0) send({ type: 'control', name: 'seek', value: sample.ticks - 1 });
       if (name === 'trace' && inspector) {
         tracing = true;
         notify({ type: 'circt:trace', ...inspector.trace() });
@@ -362,6 +420,15 @@ function start(demo: Demo) {
     }
     if (name === 'probe' && typeof value === 'string') { inspector?.pick(value); return; }
     if (name === 'cursor' && typeof value === 'number') { inspector?.cursor(value); return; }
+    if (book) {
+      if (name === 'checkpoint' && typeof value === 'string') jump(value);
+      if (typeof value !== 'number' || !Number.isSafeInteger(value)) return;
+      const field = book.inputs.find(input => input.name === name);
+      if (field ? accepts(field, value) : name === 'seek' && value >= 0 && value <= book.limit) {
+        send({ type: 'control', name, value });
+      }
+      return;
+    }
     if (game && typeof value === 'string') {
       if (name === 'scene' && (value === 'level1' || value === 'menu' || value === 'title')) {
         game.loadScene(value);
