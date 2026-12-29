@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ActivitySampler } from '../../../../app/components/overview/lib/activity';
 import { blocksFor, boards, demos, knownRunner, linkedDemo, viewLink, views } from '../../../../app/components/overview/lib/catalog';
-import { formatValue, HISTORY_SIZE, History, MemoryActivity } from '../../../../app/components/overview/lib/history';
+import { ActivityTime, formatValue, HISTORY_SIZE, History, MemoryActivity } from '../../../../app/components/overview/lib/history';
 import { demoImage, demoPreset } from '../../../../app/components/overview/lib/programs';
 import { lcdProgram } from '../../../../app/components/overview/lib/lcd';
 import { RUNNER_ORDER, RUNNER_PRESETS, startupRunnerId } from '../../../../app/components/runner/config/presets';
@@ -65,15 +65,30 @@ test('history counts observed changes only and keeps a six-second window across 
     history.observe(r, i);
   }
   assert.equal(history.path().split('M').length - 1, HISTORY_SIZE);
-  const before = history.path();
-  history.resume();
-  history.observe(r, 999999);
-  assert.equal(history.path(), before);
-  history.observe(r, 1005999);
+  history.observe(r, 106000);
   assert.equal(history.path(), '');
   assert.equal(formatValue({ ...r, value: null }), '—');
   assert.equal(formatValue({ ...r, value: 1, bits: 1 }), '1');
   assert.equal(formatValue({ ...r, value: 0x3f }), '$003F');
+});
+
+test('idle bus gaps retain the previous byte, while pauses and hidden tabs freeze activity', () => {
+  const time = new ActivityTime();
+  const history = new History('bus');
+  const sample = (value: number | null, at: number, running = true) =>
+    history.observe({ value, label: 'Data', level: 0, bits: 8 }, time.at(at, running));
+  sample(0x2d, 10);
+  sample(null, 135);
+  sample(0, 260);
+  assert.equal(history.path(), 'M190 28v-10');
+  sample(null, 270, false);
+  sample(0, 7300, false);
+  sample(0, 20000);
+  time.pause();
+  sample(0, 30000);
+  assert.equal(history.path(), 'M190 28v-10');
+  sample(0, 36000);
+  assert.equal(history.path(), '');
 });
 
 test('screen activity compares retained pixels by page without marking its initial contents', () => {

@@ -8,7 +8,7 @@ import { focusSystemComponent } from '../explorer/lib/system_focus';
 import { getRunSpeed, setRunSpeed, type RunSpeed } from '../sim/services/speed';
 import { ActivitySampler, type ActivityBatch, type ActivitySnapshot } from './lib/activity';
 import { blocksFor, boards, demos, isSerial, knownRunner, linkedDemo, viewLink, views, type Block, type Demo, type Runner } from './lib/catalog';
-import { History, MemoryActivity, hex } from './lib/history';
+import { ActivityTime, History, MemoryActivity, hex } from './lib/history';
 import { activityPanel, gallery, systemMap } from './ui/templates';
 
 type Pins = ConstructorParameters<typeof ActivitySampler>[1];
@@ -48,7 +48,7 @@ export class SystemOverview {
   private lastPaint = -Infinity;
   private paintTimer = 0;
   private toastTimer = 0;
-  private wasRunning = false;
+  private activityTime = new ActivityTime();
   inset = false;
 
   constructor(private runtime: RuntimeContext, private state: AppState, private app: ControllerRegistry) {}
@@ -93,6 +93,7 @@ export class SystemOverview {
       }
     }, { signal });
     document.addEventListener('visibilitychange', () => {
+      this.activityTime.pause();
       if (!document.hidden) this.sync();
     }, { signal });
 
@@ -154,10 +155,11 @@ export class SystemOverview {
       add(this.pins.input_names?.(), 'In');
       add(this.pins.output_names?.(), 'Out');
     }
-    this.reset();
+    this.resetActivity();
   }
 
-  private reset() {
+  resetActivity() {
+    this.activityTime = new ActivityTime();
     this.snapshot = undefined;
     this.sampler = this.pins && this.enabled ? new ActivitySampler(this.runner, this.pins, this.runtime.irMeta) : undefined;
     const sources: Block[] = this.runner === 'generic' ? ['input', 'cpu', 'display']
@@ -178,14 +180,15 @@ export class SystemOverview {
   sample(cycle: number, batch?: ActivityBatch) {
     if (!this.sampler || !this.visible || !this.pins || this.pins !== this.runtime.sim) return;
     if (cycle < this.lastCycle) {
-      this.reset();
+      this.resetActivity();
       return;
     }
     const now = performance.now();
     this.lastCycle = cycle;
-    const snapshot = this.snapshot = this.sampler.sample(cycle, batch, now);
-    this.memory.observe(snapshot, now);
-    for (const history of this.histories) history.observe(snapshot[history.source], now);
+    const elapsed = this.activityTime.at(now, this.state.running);
+    const snapshot = this.snapshot = this.sampler.sample(cycle, batch, elapsed);
+    this.memory.observe(snapshot, elapsed);
+    for (const history of this.histories) history.observe(snapshot[history.source], elapsed);
     this.schedulePaint(now);
   }
 
@@ -200,10 +203,8 @@ export class SystemOverview {
 
   onTab(tab: string) {
     if (tab !== 'componentGraphTab' && tab !== 'componentTab') this.setInset(false);
-    if (tab === 'ioTab' && this.ready) {
-      for (const history of this.histories) history.resume();
-      queueMicrotask(() => this.sync());
-    }
+    this.activityTime.pause();
+    if (tab === 'ioTab' && this.ready) queueMicrotask(() => this.sync());
   }
 
   sync() {
@@ -214,8 +215,6 @@ export class SystemOverview {
       this.unavailable();
       return;
     }
-    if (!this.wasRunning && this.state.running) for (const history of this.histories) history.resume();
-    this.wasRunning = this.state.running;
     if (this.runner === 'generic' && (this.visible || this.inset)) {
       if (this.state.running) this.schedulePaint(performance.now());
       else this.renderPorts();
@@ -274,7 +273,7 @@ export class SystemOverview {
 
   private toggle = () => {
     this.enabled = !this.enabled;
-    this.reset();
+    this.resetActivity();
     if (this.enabled) this.app.apple2.refreshScreen();
     this.paint();
   };

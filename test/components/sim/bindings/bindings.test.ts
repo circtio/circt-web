@@ -99,7 +99,7 @@ test('bindSimBindings starts run loop and supports teardown', () => {
   assert.deepEqual(calls, []);
 });
 
-test('bindSimBindings preserves current trace enabled state across reset', () => {
+test('reset clears recent activity and preserves current trace enabled state', () => {
   const calls: Array<[string, ...unknown[]]> = [];
   const dom = {
     initBtn: makeTarget(),
@@ -125,6 +125,7 @@ test('bindSimBindings preserves current trace enabled state across reset', () =>
       trace_enabled: () => true,
       reset: () => calls.push(['sim.reset'])
     },
+    overview: { resetActivity: () => calls.push(['resetActivity']) },
     parser: { reset: () => {} }
   };
 
@@ -173,6 +174,7 @@ test('bindSimBindings preserves current trace enabled state across reset', () =>
 
   assert.deepEqual(calls, [
     ['sim.reset'],
+    ['resetActivity'],
     ['initializeTrace', { enabled: true }]
   ]);
 });

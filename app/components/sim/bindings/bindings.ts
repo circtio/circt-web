@@ -25,6 +25,8 @@ export function bindSimBindings({
   });
 
   function finishReset(traceEnabled: boolean) {
+    // Restoring a different Game Boy checkpoint can also move time forward.
+    runtime.overview?.resetActivity();
     sim.initializeTrace({ enabled: traceEnabled });
     watch.refreshTable();
     apple2.refreshScreen();

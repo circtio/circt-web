@@ -4,6 +4,21 @@ import type { Block, Runner } from './catalog';
 export const HISTORY_SIZE = 48;
 const REGIONS = 32;
 
+// The map, plots and region highlights share a clock. Settings, tab changes
+// and status repaints while paused must not erase the last visible activity.
+export class ActivityTime {
+  private last?: number;
+  private elapsed = 0;
+
+  at(now: number, running: boolean) {
+    if (running && this.last != null) this.elapsed += Math.max(0, now - this.last);
+    this.last = running ? now : undefined;
+    return this.elapsed;
+  }
+
+  pause() { this.last = undefined; }
+}
+
 // Each column counts observed changes over 125 ms of running time. Retain
 // aggregate counts only, even if the worker is delivering thousands of batches.
 export class History {
@@ -24,13 +39,14 @@ export class History {
         this.counts[this.cursor] = 0;
       }
     }
-    if (reading.value !== this.previous && this.previous !== null && reading.value !== null) {
+    // An idle bus has no driven data. Compare the next transfer against the
+    // previous known byte even when there were idle cycles in between.
+    if (reading.value === null) return;
+    if (reading.value !== this.previous && this.previous !== null) {
       if (this.counts[this.cursor] < 255) this.counts[this.cursor]++;
     }
     this.previous = reading.value;
   }
-
-  resume() { this.time = -1; }
 
   // A single SVG path per history avoids updating dozens of nodes per paint.
   path() {
