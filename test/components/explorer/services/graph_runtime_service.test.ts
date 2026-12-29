@@ -573,6 +573,11 @@ test('schematic shows sampled signal levels and transitions independently of tra
   sample();
   assert.equal(wire.toggled, false, 'reset establishes a new baseline');
   assert.equal(wire.active, false);
+  const drawn = renders;
+  state.components.graphLayoutEngine = 'loading';
+  liveValue = 1;
+  sample();
+  assert.equal(renders, drawn, 'do not queue unrouted placeholder geometry on the drawing worker');
 });
 
 test('renderComponentVisual animates schematic activity when trace is enabled', (t) => {

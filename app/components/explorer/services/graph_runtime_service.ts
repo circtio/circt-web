@@ -281,9 +281,15 @@ export function createExplorerGraphRuntimeService({
       return false;
     }
     syncGraphCanvasSize(graph);
+    const palette = getThemePalette(state.theme === 'original' ? 'light' : 'dark');
+    // ELK positions every provisional element at the origin. Posting those
+    // frames can leave a slow worker drawing a pile of blocks after routing.
+    if (state.components.graphLayoutEngine === 'loading') {
+      graph.controls?.render(palette);
+      return false;
+    }
     graph.controls?.centerOnOpen();
     const renderList = renderListRef || graph.renderList;
-    const palette = getThemePalette(state.theme === 'original' ? 'light' : 'dark');
     graph.renderer.render(renderList, viewport, palette);
     if (typeof graph.renderLegendOverlay === 'function') {
       graph.renderLegendOverlay(palette);
