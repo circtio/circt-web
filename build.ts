@@ -9,6 +9,7 @@
 import { existsSync, mkdirSync, cpSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
+import { mediaFallbacks } from "./tools/bundled_simulators";
 
 const isProduction = process.env.NODE_ENV === "production";
 const webRoot = import.meta.dir;
@@ -75,6 +76,7 @@ const result = await Bun.build({
   external: [],
   define: {
     "process.env.NODE_ENV": JSON.stringify(isProduction ? "production" : "development"),
+    "__CIRCT_MEDIA_FALLBACKS__": JSON.stringify(mediaFallbacks(webRoot)),
   },
 });
 

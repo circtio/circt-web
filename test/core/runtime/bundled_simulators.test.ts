@@ -3,9 +3,34 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { hasBundledTerminal, hasBundledEntry, hasBundledSimulators, hasBundledCheckpoints, hasBundledDefaults, hasBundledPlan } from '../../../tools/bundled_simulators';
+import { dirname, join } from 'node:path';
+import { hasBundledTerminal, hasBundledEntry, hasBundledSimulators, hasBundledCheckpoints, hasBundledDefaults, hasBundledPlan, mediaFallbacks } from '../../../tools/bundled_simulators';
 import { packCheckpoints } from '../../../app/components/gameboy/lib/checkpoints';
+import { GENERATED_RUNNER_PRESETS } from '../../../app/components/runner/config/generated_presets';
+
+test('only boards missing their own startup files select a media-free example', t => {
+  const web = mkdtempSync(join(tmpdir(), 'circt-examples-'));
+  t.after(() => rmSync(web, { recursive: true, force: true }));
+  const { apple2, mos6502, gameboy } = GENERATED_RUNNER_PRESETS;
+  function add(path: string, content = 'example') {
+    mkdirSync(dirname(join(web, path)), { recursive: true });
+    writeFileSync(join(web, path), content);
+  }
+  add(join('dist', mos6502.defaultBin.path));
+  assert.deepEqual(mediaFallbacks(web), ['mos6502', 'apple2', 'gameboy']);
+  add(mos6502.defaultBin.path);
+  add(apple2.defaultBin.path);
+  add(gameboy.defaultBin.path);
+  assert.deepEqual(mediaFallbacks(web), ['apple2', 'gameboy']);
+  add(apple2.romPath);
+  add(gameboy.io.rom.path, '');
+  assert.deepEqual(mediaFallbacks(web), ['gameboy']);
+  add(gameboy.io.rom.path);
+  assert.deepEqual(mediaFallbacks(web), []);
+  unlinkSync(join(web, gameboy.defaultBin.path));
+  unlinkSync(join(web, apple2.defaultBin.path));
+  assert.deepEqual(mediaFallbacks(web), ['apple2', 'gameboy']);
+});
 
 test('a web build can omit the terminal, but desktop requires a complete matching terminal', t => {
   const web = mkdtempSync(join(tmpdir(), 'rhdl-terminal-'));

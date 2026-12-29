@@ -3,10 +3,25 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { selectCheckpoint } from "../app/components/gameboy/lib/checkpoints";
 import { validatePlan, type SimulatorBinding } from "../app/components/sim/runtime/execution_plan";
+import { GENERATED_RUNNER_PRESETS } from "../app/components/runner/config/generated_presets";
 
 function nonEmptyFile(path: string): boolean {
   const stat = statSync(path, { throwIfNoEntry: false });
   return stat !== undefined && stat.isFile() && stat.size > 0;
+}
+
+// Select built-in examples only where a board lacks default media. Always
+// inspect the source tree so an old copy in dist cannot change the decision.
+export function mediaFallbacks(web: string): string[] {
+  const { apple2, mos6502, gameboy } = GENERATED_RUNNER_PRESETS;
+  const required = {
+    mos6502: [mos6502.defaultBin.path],
+    apple2: [apple2.defaultBin.path, apple2.romPath],
+    gameboy: [gameboy.defaultBin.path, gameboy.io.rom.path]
+  };
+  return Object.entries(required)
+    .filter(([, files]) => files.some(file => !nonEmptyFile(resolve(web, file))))
+    .map(([id]) => id);
 }
 
 // The web-only build can omit the optional Ruby terminal entirely. Desktop
