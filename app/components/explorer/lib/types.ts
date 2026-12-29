@@ -1,4 +1,5 @@
 import type { GraphViewport, HighlightedSignal, RenderList, SpatialIndex, ThemePalette } from '@circt/visualizer';
+import type { SnapshotSource } from '../../sim/runtime/backend_defs';
 
 export type UnknownRecord = Record<string, unknown>;
 
@@ -118,8 +119,7 @@ export interface ExplorerStateLike extends UnknownRecord {
   theme?: string;
 }
 
-export interface RuntimeSimLike {
-  features?: { sampledPins?: boolean };
+export interface RuntimeSimLike extends SnapshotSource {
   has_signal?: (name: string) => boolean;
   peek: (name: string) => unknown;
   trace_enabled?: () => boolean;

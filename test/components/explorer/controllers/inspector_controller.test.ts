@@ -134,6 +134,21 @@ test('schematic probes distinguish an unexposed IR net from a measured zero', ()
   assert.deepEqual(reads, ['pc']);
 });
 
+test('RTL RV32 read inputs released before sampling are distinct from an observed zero', () => {
+  const inspector = createExplorerInspectorController({
+    dom: {},
+    state: { components: {} } as unknown as Parameters<typeof createExplorerInspectorController>[0]['state'],
+    runtime: {
+      sim: { features: { sampledPins: true }, runner_kind: () => 'riscv', has_signal: () => true, peek: () => 0 }
+    },
+    ...createNoopRenderers()
+  });
+  assert.equal(inspector.signalLiveValueByName('inst_data'), null);
+  assert.equal(inspector.signalLiveValueByName('data_rdata'), null);
+  assert.equal(inspector.signalLiveValueByName('data_wdata'), 0);
+  assert.equal(inspector.signalLiveValueByName('data_re'), 0);
+});
+
 test('live signal rows share the exact schematic snapshot, including unexposed pins', () => {
   const reads: string[] = [];
   let rows: unknown[] = [];

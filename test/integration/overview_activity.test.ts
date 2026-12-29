@@ -29,22 +29,42 @@ for (const id of Object.keys(pins) as (keyof typeof pins)[]) {
       const instance = new WebAssembly.Instance(module, createWasmImportObject());
       const sim = new WasmIrSimulator(instance, ir, backend, 14, plan);
       try {
-        // Zero-filled memory traps at address zero on the RTL RISC-V cores.
-        // A short sequence of NOPs gives all four backends a moving PC.
-        if (id === 'riscv' || id === 'riscv_linux') {
-          const nops = Uint8Array.from({ length: 128 }, (_, i) => i % 4 === 0 ? 0x13 : 0);
-          assert.ok(sim.runner_load_memory(nops, 0));
-          assert.ok(sim.runner_set_reset_vector(0));
+        const riscv = id === 'riscv' || id === 'riscv_linux';
+        const base = 0x80000000;
+        if (riscv) {
+          // Load a known word from RAM and store it at the following address.
+          // Leave enough NOPs for the final activity sample.
+          const program = new DataView(new ArrayBuffer(264));
+          program.setUint32(0, 0x800000b7, true);  // lui x1, 0x80000
+          program.setUint32(4, 0x1000a103, true);  // lw x2, 256(x1)
+          program.setUint32(8, 0x1020a223, true);  // sw x2, 260(x1)
+          for (let offset = 12; offset < 256; offset += 4) program.setUint32(offset, 0x13, true);
+          program.setUint32(256, 0x127abcf0, true);
+          assert.ok(sim.runner_load_memory(new Uint8Array(program.buffer), base));
+          assert.ok(sim.runner_set_reset_vector(base));
           sim.reset();
         }
         const initial = sim.revision;
         const sampler = new ActivitySampler(id, sim);
         sampler.sample(0);
         assert.equal(sim.revision, initial);
-        const batch = sim.runner_run_cycles(20);
+        if (riscv) {
+          sim.runner_run_cycles(1);
+          const read = sampler.sample(1);
+          assert.equal(read.operation, 'read');
+          assert.equal(read.address, base + 256);
+          assert.equal(read.data, backend === 'arcilator' || backend === 'verilator' ? null : 0x127abcf0);
+          sim.runner_run_cycles(1);
+          const write = sampler.sample(2);
+          assert.equal(write.operation, 'write');
+          assert.equal(write.address, base + 260);
+          assert.equal(write.data, 0x127abcf0);
+        }
+        const batch = sim.runner_run_cycles(riscv ? 18 : 20);
         assert.ok(batch && batch.cycles_run > 0);
         const revision = sim.revision;
-        const view = sampler.sample(batch.cycles_run, batch);
+        const view = sampler.sample(batch.cycles_run + (riscv ? 2 : 0), batch);
+        if (riscv) assert.deepEqual([...sim.runner_read_memory(base + 260, 4)], [0xf0, 0xbc, 0x7a, 0x12]);
         const high = id === 'gameboy' ? sim.peek('ext_bus_a15') << 15 : 0;
         assert.equal(view.cpu.value, sim.peek(pc) >>> 0);
         assert.equal(view.address, (high | sim.peek(address)) >>> 0);

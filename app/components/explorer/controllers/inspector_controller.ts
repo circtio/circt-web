@@ -1,4 +1,5 @@
 import { formatSignalValue } from '@circt/visualizer';
+import { canSamplePin } from '../../sim/runtime/backend_defs';
 import { toBigInt, formatValue } from '../../../core/lib/numeric_utils';
 import { createSchematicElementBuilder } from '../lib/schematic_element_builder';
 import { directPinAliases, nodeDisplayPath, ellipsizeText } from '../lib/model_utils';
@@ -155,10 +156,10 @@ export function createExplorerInspectorController({
           pinAliases.set(model, aliases);
         }
         const pin = aliases.get(liveName);
-        return pin && sim.has_signal(pin) ? sim.peek(pin) : null;
+        return pin && sim.has_signal(pin) && canSamplePin(sim, pin) ? sim.peek(pin) : null;
       }
       if (!sim.has_signal && runtime.irMeta?.widths && !runtime.irMeta.widths.has(liveName)) return null;
-      return sim.peek(liveName);
+      return canSamplePin(sim, liveName) ? sim.peek(liveName) : null;
     } catch {
       return null;
     }

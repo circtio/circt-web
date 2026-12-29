@@ -10,8 +10,9 @@ Choose a runner and select **Load**, or open **Demos** to start an example.
 The **System** view puts the running display next to a map of the hardware.
 Click the display to type. On a serial console, you can also compose a
 command and choose **Send line**. On the Game Boy, use the on-screen
-buttons or keyboard shortcuts. For generic IR, the display lists input
-and output ports.
+buttons or keyboard shortcuts. For generic IR, the display lists up to
+32 inputs and 32 outputs. The map prefers wider data ports and an
+internal register when the model exposes one.
 
 - **Run**, **Pause**, **Step** and **Reset** stay available across views.
   **Slow** targets eight cycles per second, or one eighth of the Game Boy
@@ -30,9 +31,10 @@ and output ports.
   Turn off **Activity** to stop sampling the map. Reduced motion disables
   the transitions.
 - **Share** copies a link to a fresh simulation with the runner, view,
-  speed, selected demo or block and the display inset state. The link excludes files, inputs,
-  memory and recorded traces. **Presentation mode** hides side panels
-  and requests fullscreen where available. Press **Escape** to exit.
+  speed, selected demo or block and the display inset state. The link
+  excludes files, inputs, memory and recorded traces. **Presentation mode**
+  hides side panels and requests fullscreen where available. Press
+  **Escape** to exit.
 - Open **Settings** to choose a backend, clock, step size and theme.
   Settings start collapsed and the browser remembers the layout and theme.
   **Runner signals and event log** expands below the system map.
@@ -56,6 +58,16 @@ local build. Choosing a demo starts a new run in the same tab.
 For example, `?runner=apple2&demo=video&view=schematic&focus=display`
 opens the video module. Use `?runner=generic&view=system` for the bundled
 IR sample. A local IR file remains on the original machine.
+
+Two board-specific details can affect what you see.
+
+- The RISC-V Arcilator and Verilator models drive instruction and memory
+  read data during the tick. Those values are unavailable at the end of
+  the batch, so the live view shows a dash. The address and read signal
+  remain visible.
+- On Apple II, Verilator can hide the keyboard acknowledgment while video
+  uses the bus. The simulator then waits a scanline before the next key.
+  If a custom program polls the keyboard slowly, type one key at a time.
 
 ### Other views
 

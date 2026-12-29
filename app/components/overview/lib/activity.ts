@@ -1,3 +1,5 @@
+import { canSamplePin, type SnapshotSource } from '../../sim/runtime/backend_defs';
+
 /** A sample is a view of the latest accepted machine state, never an instruction trace. */
 export interface Reading {
   /** Strength of recent changes, independent of whether a pin is high. */
@@ -31,7 +33,7 @@ export interface ActivityBatch {
   inputSent?: boolean;
 }
 
-interface Pins {
+interface Pins extends SnapshotSource {
   has_signal(name: string): boolean;
   peek(name: string): number;
   get_signal_idx?(name: string): number;
@@ -55,7 +57,7 @@ const unavailable = () => null;
 // Resolve aliases and slots once. WorkerSimulator reads only its local snapshot,
 // and native Game Boy pins can be read by index without encoding names each time.
 function pin(sim: Pins, name: string): Sample {
-  if (!sim.has_signal(name)) return unavailable;
+  if (!sim.has_signal(name) || !canSamplePin(sim, name)) return unavailable;
   const slot = sim.get_signal_idx?.(name) ?? -1;
   return slot >= 0 && sim.peek_by_idx
     ? () => sim.peek_by_idx!(slot) >>> 0

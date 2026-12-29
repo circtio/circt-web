@@ -53,6 +53,19 @@ export const BACKEND_DEFS = {
   }
 };
 
+export interface SnapshotSource {
+  features?: { sampledPins?: boolean };
+  runner_kind?(): string | null;
+}
+
+// The RTL RV32 runners drive these inputs inside the clock tick, then
+// release them. A zero in the resulting slot is not a measured RAM word.
+// This affects live readouts only. Keep native tracing and stepping intact.
+export function canSamplePin(sim: SnapshotSource, name: string) {
+  return (name !== 'inst_data' && name !== 'data_rdata') ||
+    !sim.features?.sampledPins || sim.runner_kind?.() !== 'riscv';
+}
+
 export function getBackendDef(id: Unsafe) {
   if (id && (BACKEND_DEFS as Record<string, Unsafe>)[id]) {
     return (BACKEND_DEFS as Record<string, Unsafe>)[id];
