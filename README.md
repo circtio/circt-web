@@ -326,11 +326,12 @@ Game Boy runners use the built-in video, counter and LCD programs respectively.
 The LCD demo uses minimal boot firmware. Some local cartridges need the full
 DMG boot ROM. Complete builds keep the normal programs and checkpoints.
 
-The standalone CI workflow runs the AO486 disk and BIOS checks, the SPARC64
-dual-core guest and the five-stage RISC-V demo in Chromium on pull requests
-and import branches. On `main` and manual runs it also types commands at the
-DOS prompt. The workspace workflow recompiles the Ruby designs and checks
-the shipped model IDs against the pinned compiler and example revisions.
+The standalone CI workflow opens the assembly editor without Ruby and
+runs the AO486 disk and BIOS checks, the SPARC64 dual-core guest and the
+five-stage RISC-V demo in Chromium on pull requests and import branches.
+On `main` and manual runs it also types commands at the DOS prompt. The
+workspace workflow recompiles the Ruby designs and checks the shipped
+model IDs against the pinned compiler and example revisions.
 
 ## Build and run the complete simulator
 
@@ -355,11 +356,19 @@ bundle exec rake web:start
 The `web:check` task checks the committed binaries against newly compiled
 designs, generates fixtures and builds `packages/circt-web/dist/`. The
 bundle verifier checks the entry point, workers, default inputs, execution
-plans, checkpoints and WASM. To package the Ruby terminal for the
+plans, checkpoints and WASM.
+
+To include `mirb` in Terminal for a local browser build or the
 [desktop app](https://github.com/circtio/circt-desktop), activate Emscripten
-and run `bundle exec rake web:mruby web:check` before `bun run verify:bundle --desktop`
-in the web directory. Rebuild with `web:mruby` after changing the Ruby
-runtime or the Ruby sources embedded in the terminal build.
+and run these commands from the workspace root.
+
+```sh
+bundle exec rake web:mruby web:check
+(cd packages/circt-web && bun run verify:bundle --desktop)
+```
+
+Repeat the build after changing the Ruby runtime or the Ruby sources
+embedded in Terminal.
 
 ### Refresh models after changing the compiler
 
