@@ -132,6 +132,8 @@ test('hidden panels stop rendering during live simulation and resume on demand',
       await page.waitForSelector('#componentVisual canvas', { timeout: 90000 });
       await page.waitForFunction(() => document.querySelector('#componentGraphMeta')?.textContent?.includes('layout=elk'));
       await page.click('#componentGraphZoomInBtn');
+      assert.ok(await page.evaluate(() => window.rendererCounts['componentGraphTab:legend'] > 0),
+        'initial schematic must draw the legend');
       const live = await samplePanel(page, tab);
       assert.ok(live['componentGraphTab:activity'] > 0, 'live activity reaches the worker without VCD recording');
       assert.equal(live['componentGraphTab:geometry'] || 0, 0, 'untraced updates reuse the layout');

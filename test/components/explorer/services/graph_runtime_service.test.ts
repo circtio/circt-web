@@ -195,15 +195,23 @@ test('renderComponentVisual builds schematic graph asynchronously and reports lo
       ['cpu', focusNode]
     ])
   });
+  let mountedLayers = 0;
+  let loadingText = '';
   const componentVisual = {
-    innerHTML: '',
-    textContent: '',
+    set innerHTML(value: string) { this.textContent = value; },
+    get textContent() { return loadingText; },
+    set textContent(value: string) {
+      // Like the DOM, assigning text detaches every child canvas.
+      mountedLayers = 0;
+      loadingText = value;
+    },
     style: {},
     clientWidth: 900,
     clientHeight: 700,
     appendChild() {
       // Like a real DOM container that just received an empty canvas.
-      this.textContent = '';
+      loadingText = '';
+      mountedLayers++;
       if (pollWhileMounting) {
         queueMicrotask(pollWhileMounting);
         pollWhileMounting = undefined;
@@ -265,6 +273,7 @@ test('renderComponentVisual builds schematic graph asynchronously and reports lo
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 
+  assert.equal(mountedLayers, 3, 'the worker canvas, labels and legend stay mounted');
   assert.equal(pendingText, '', 'a signal poll must not replace the new canvases with a loading message');
   assert.ok(state.components.graph, 'graph handle should be installed after async build');
   assert.ok(createCalls > 0, 'schematic elements should be built asynchronously');
