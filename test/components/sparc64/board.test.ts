@@ -50,6 +50,8 @@ test('W1 executes both reductions, stops at the status store and cold boots agai
   const wasm = load(sparcModel.path);
   verifyDigest(wasm, sparcModel.sha256, 'SPARC64 model');
   verifyDigest(new TextEncoder().encode(JSON.stringify(pins.ir)), sparcModel.pins, 'SPARC64 pins');
+  verifyDigest(load(sparcPreset.explorerIrPath), sparcModel.hierarchy, 'SPARC64 hierarchy');
+  verifyDigest(load('assets/sparc64/provenance.json'), sparcModel.provenance, 'SPARC64 provenance');
   const instance = new WebAssembly.Instance(new WebAssembly.Module(wasm), createWasmImportObject());
   const sim = new WasmIrSimulator(instance, ir, 'verilator');
   t.after(() => sim.destroy());

@@ -20,7 +20,7 @@ interface Cpu {
 const bus = [
   'avm_address', 'avm_writedata', 'avm_byteenable', 'avm_burstcount',
   'io_read_address', 'io_read_length', 'io_write_address', 'io_write_length', 'io_write_data',
-  'trace_wr_eip', 'pipeline_inst__decode_inst__eip'
+  'trace_wr_eip', 'trace_arch_eip'
 ] as const;
 
 export const pcCounters = ['floppy_sectors_read', 'floppy_sectors_written', 'floppy_last_lba', 'keyboard_count', 'floppy_boot_file'];
@@ -144,7 +144,7 @@ export class Ao486Pc {
       const high = this.cpu.ao486_high(this.ctx);
       if (reset) continue;
       if (high & MEMORY_WRITE) this.commit();
-      if (this.ivt && (isPostInitEip(this.pin('trace_wr_eip')) || isPostInitEip(this.pin('pipeline_inst__decode_inst__eip')))) {
+      if (this.ivt && (isPostInitEip(this.pin('trace_wr_eip')) || isPostInitEip(this.pin('trace_arch_eip')))) {
         this.ram.set(this.ivt);
         this.ivt = undefined;
         this.io.seedPostInit();

@@ -3,10 +3,11 @@
 # ruby tools/sparc64/build.rb /path/to/circt-workspace /path/to/output [--source-only]
 require 'fileutils'
 require 'json'
-require 'open3'
+require_relative '../raised_hierarchy'
+require_relative 'source_archive'
 
-workspace = File.expand_path(ARGV.fetch(0))
-output = File.expand_path(ARGV.fetch(1))
+workspace = File.expand_path(($PROGRAM_NAME == __FILE__ && ARGV[0]) ||
+                             ENV.fetch('CIRCT_WORKSPACE_ROOT', File.join(__dir__, '../../../..')))
 $LOAD_PATH.unshift(File.join(workspace, 'lib'))
 require File.join(workspace, 'examples/sparc64/utilities/runners/verilator_runner')
 require File.join(workspace, 'lib/rhdl/cli/tasks/utilities/web_verilator_build')
@@ -18,7 +19,7 @@ module WebSparc64
 
   # All browser signal slots are 32 bits. Split the full-width pins instead
   # of silently truncating the high PROM address or a big-endian bus word.
-  def self.samples
+  def self.samples(runner)
     pins = {
       'wb_count' => [32, 'ctx->web.wb_count'], 'wb_faults' => [32, 'ctx->faults.size()'],
       'wb_cpu' => [1, 'ctx->web.wb_cpu'], 'wb_we' => [1, 'ctx->web.wb_we'],
@@ -34,16 +35,17 @@ module WebSparc64
     %w[wbm_data_i wbm_addr_o wbm_data_o].each { |name| split.call(name, "ctx->dut->#{name}") }
     %w[wb_addr wb_data].each { |name| split.call(name, "ctx->web.#{name}") }
     2.times do |i|
-      ifu = "root->s1_top__DOT__sparc_#{i}__DOT__ifu__DOT__"
-      split.call("core#{i}_pc", "#{ifu}errdp__DOT__fdp_erb_pc_f", 48)
-      pins["core#{i}_completion"] = [4, "#{ifu}swl__DOT__completion"]
+      ifu = "sparc_#{i}__ifu"
+      split.call("core#{i}_pc", runner.send(:debug_signal_expression, "#{ifu}__errdp__fdp_erb_pc_f"), 48)
+      pins["core#{i}_completion"] = [4, runner.send(:debug_signal_expression, "#{ifu}__swl__completion")]
     end
     pins
   end
 
   def self.wrapper(bundle, dir)
-    runner = Runner.new(source_bundle: bundle, source_kind: :staged_verilog, compile_now: false)
-    reads = samples
+    runner = Runner.new(source_bundle: bundle, source_kind: :rhdl_verilog, compile_now: false)
+    reads = samples(runner)
+    owner = runner.send(:debug_signal_expression, 'os2wb_inst__cpu').sub('root->', 'ctx->dut->rootp->')
     inputs = Integration::INPUT_SIGNAL_WIDTHS.select { |_, bits| bits <= 32 }
     outputs = Integration::OUTPUT_SIGNAL_WIDTHS.select { |_, bits| bits <= 32 }
     widths = inputs.merge(outputs).merge(reads.transform_values(&:first))
@@ -51,31 +53,19 @@ module WebSparc64
       direction = inputs.key?(name) || name.start_with?('wbm_data_i_') ? 'in' : 'out'
       { name: name, direction: direction, width: width }
     end
-    # The workspace generator uses class constants for its three signal
-    # tables. This standalone build process exposes only the selected probes.
-    Runner.const_set(:INPUT_SIGNAL_WIDTHS, inputs)
-    Runner.const_set(:OUTPUT_SIGNAL_WIDTHS, outputs)
-    Runner.send(:remove_const, :DEBUG_SIGNAL_WIDTHS)
-    Runner.const_set(:DEBUG_SIGNAL_WIDTHS, reads.transform_values(&:first))
-    runner.define_singleton_method(:debug_signal_expression) { |name| reads.fetch(name).last }
-
     path = File.join(dir, 'std_abi_wrapper_s1_top')
-    runner.send(:write_std_abi_wrapper, path + '.cpp', path + '.h')
+    trace_inputs, trace_outputs = ports.partition { |pin| pin[:direction] == 'in' }
+    runner.send(:write_std_abi_wrapper, path + '.cpp', path + '.h', inputs: inputs, outputs: outputs,
+                debug_signals: reads.transform_values(&:first), trace_inputs: trace_inputs.map { |pin| pin[:name] },
+                trace_outputs: trace_outputs.map { |pin| pin[:name] }) { |name| reads.fetch(name).last }
     cpp = File.read(path + '.cpp')
-    # Pin trace discovery consults sim_blob's CSVs. Advertise read-only
-    # aliases there as well without making the probes writable inputs.
-    %w[in out].each do |direction|
-      names = ports.select { |pin| pin[:direction] == direction }.map { |pin| pin[:name] }
-      csv = "k_#{direction}put_names_csv[]"
-      raise "Missing #{csv}" unless cpp.sub!(/#{Regexp.escape(csv)} = "[^"]*";/, %(#{csv} = "#{names.join(',')}";))
-    end
     # Keep the native low/high Wishbone timing and reset logic verbatim.
     # Fail if a new runner version changes either observation point.
     hooks = {
       'struct SimContext {' => 'WebSamples web;',
       'void clear_runtime_state(SimContext* ctx) {' => 'ctx->web = WebSamples{ctx->web.input_base};',
       'if (acked_response.valid) record_acknowledged_response(ctx, acked_response);' =>
-        'if (acked_response.valid) ctx->web.acknowledge(acked_response, ctx->dut->rootp->s1_top__DOT__os2wb_inst__DOT__cpu);'
+        "if (acked_response.valid) ctx->web.acknowledge(acked_response, #{owner});"
     }
     hooks.each do |marker, line|
       raise "Missing native ABI hook: #{marker}" unless cpp.sub!(marker, "#{marker}\n  #{line}")
@@ -93,75 +83,52 @@ module WebSparc64
     JSON.generate(name: bundle.top_module, ports: ports)
   end
 
-  def self.revision(path)
-    sha, status = Open3.capture2('git', '-C', path, 'rev-parse', 'HEAD')
-    raise "Cannot determine source revision for #{path}" unless status.success?
-    sha.strip
-  end
-
-  def self.source_tree(workspace, output)
+  def self.source_tree(workspace, output, check: false)
     dir = File.join(output, 'source')
-    bundle = Integration::StagedVerilogBundle.new(cache_root: File.join(output, 'stage'), fast_boot: true).build
-    raise 'Expected W1 s1_top' unless bundle.top_module == 's1_top'
-    FileUtils.mkdir_p(dir)
-    FileUtils.cp_r(bundle.staged_root + '/.', File.join(dir, 'rtl'))
-    FileUtils.cp(%w[adapter.cpp rebuild.sh build.rb].map { |file| File.join(__dir__, file) }, dir)
-    FileUtils.cp(File.join(workspace, 'LICENSE'), File.join(dir, 'LICENSE.workspace'))
-    flags = Runner::VERILATOR_DEFAULT_FLAGS + (Runner::VERILATOR_WARNING_FLAGS - ['--public-flat-rw'])
-    args = (flags + bundle.verilator_args + [bundle.top_file]).uniq.map { |arg| arg.sub(bundle.staged_root, 'rtl') }
-    File.write(File.join(dir, 'files.f'), args.join("\n") + "\n")
+    raise "Use an empty output directory for the SPARC64 build" if File.exist?(dir)
+
+    top = 's1_top'
+    root = Integration::ImportLoader.source_import_dir(top: top)
+    digest = RaisedBoard.source_digest(root)
+    component = Integration::ImportLoader.load_component_class(top: 'S1Top', import_dir: root)
+    design = component.to_circt_design(top_name: top, fresh: true)
+    FileUtils.mkdir_p(File.join(dir, 'rtl'))
+    verilog = File.join(dir, 'rtl', "#{top}.sv")
+    RHDL::Codegen.write_verilog(design, path: verilog)
+    record = RaisedBoard.record(root: root, top: top, design: design, verilog_path: verilog)
+    raise 'SPARC64 Ruby changed during elaboration. Rebuild the board.' unless record.fetch('ruby') == digest
+
+    hierarchy = RaisedHierarchy.generate(design, depth: 2)
+    if check
+      assets = File.expand_path('../../assets/sparc64', __dir__)
+      return RaisedBoard.verify_fresh!(assets, record, hierarchy)
+    end
+
+    File.write(File.join(output, 'hierarchy.json'), hierarchy)
+    FileUtils.cp(%w[adapter.cpp rebuild.sh].map { |file| File.join(__dir__, file) }, dir)
+    # Keep only the three probes required for the dual-core display.
+    flags = Runner::VERILATOR_WARNING_FLAGS - ['--public-flat-rw']
+    File.write(File.join(dir, 'files.f'), (flags + ["rtl/#{top}.sv"]).join("\n") + "\n")
     File.write(File.join(dir, 'pins.vlt'), <<~VLT)
       `verilator_config
       public_flat_rd -module "sparc_ifu_errdp" -var "fdp_erb_pc_f"
-      public_flat_rd -module "sparc_ifu_swl" -var "completion"
+      public_flat_rd -module "sparc_ifu_thrcmpl" -var "completion"
       public_flat_rd -module "os2wb_dual" -var "cpu"
     VLT
     const_set(:COMPAT_SOURCE, File.join(dir, 'compat.cpp'))
     generate_compat_source
-    ports = wrapper(bundle, dir)
-    File.write(File.join(output, 'ports.json'), ports + "\n")
-    provenance(workspace, dir)
-  end
-
-  def self.provenance(workspace, dir)
-    reference = Integration::StagedVerilogBundle::DEFAULT_REFERENCE_ROOT
-    # The staged importer also normalizes Verilog and emits support stubs.
-    # Supply the complete source delta, including these transformations.
-    File.open(File.join(dir, 'stage.patch'), 'wb') do |patch|
-      Dir.glob('**/*', base: File.join(dir, 'rtl')).sort.each do |name|
-        staged = File.join(dir, 'rtl', name)
-        next unless File.file?(staged)
-        raw = File.join(reference, name)
-        next if File.file?(raw) && FileUtils.compare_file(raw, staged)
-        original = File.file?(raw) ? raw : File::NULL
-        before = original == File::NULL ? File::NULL : "a/#{name}"
-        diff, status = Open3.capture2('diff', '-u', '-L', before, '-L', "b/#{name}", original, staged)
-        raise "Cannot compare #{name}" unless status.exitstatus == 1
-        patch.write(diff)
-      end
-    end
-    File.write(File.join(dir, 'BUILD.txt'), <<~TEXT)
-      Rebuild the SPARC64 W1 model from this directory with
-        bash rebuild.sh /path/to/output
-      This requires Bash, GNU xargs, Verilator 5.032 and Emscripten 3.1.69.
-      The included rtl directory contains the staged W1 fast-boot inputs.
-      Original notices are preserved in each file. See stage.patch for the
-      complete changes to the reference including the fast-boot patch,
-      source normalization and generated hierarchy support.
-
-      Source revisions
-        https://github.com/freecores/sparc64soc  #{revision(reference)}
-        https://github.com/circtio/circt-workspace  #{revision(workspace)}
-
-      To regenerate this tree from the workspace with its pinned submodule
-      initialized, use Ruby 3.3 and GNU diff
-        ruby build.rb /path/to/circt-workspace /path/to/output --source-only
-      This runs Integration::StagedVerilogBundle and the native Verilator
-      runner generator. std_abi_wrapper_s1_top.cpp includes the complete
-      wishbone_cycle.hpp implementation. The guest is loaded independently.
-    TEXT
+    bundle = Runner::GeneratedSourceBundle.new(top_module: top, top_file: verilog, fast_boot: true)
+    File.write(File.join(output, 'ports.json'), wrapper(bundle, dir) + "\n")
+    SourceArchive.write(workspace, dir, root, record)
   end
 end
 
-WebSparc64.source_tree(workspace, output)
-exec 'bash', File.join(output, 'source', 'rebuild.sh'), output unless ARGV.include?('--source-only')
+if $PROGRAM_NAME == __FILE__
+  if ARGV.include?('--check')
+    Dir.mktmpdir('check-sparc64') { |tmp| WebSparc64.source_tree(workspace, tmp, check: true) }
+    exit
+  end
+  output = File.expand_path(ARGV.fetch(1))
+  WebSparc64.source_tree(workspace, output)
+  exec 'bash', File.join(output, 'source', 'rebuild.sh'), output unless ARGV.include?('--source-only')
+end

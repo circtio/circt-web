@@ -129,7 +129,13 @@ function checkFixedBoard(web: string, dist: string, preset: typeof ao486Preset |
   verifyDigest(readFileSync(resolve(dist, verilator.path)), verilator.sha256, id);
   const pins = JSON.parse(readFileSync(resolve(dist, simIrPath), "utf8"));
   verifyDigest(new TextEncoder().encode(JSON.stringify(pins)), verilator.pins, id + " pins");
-  return sameFiles(web, dist, [explorerIrPath]);
+  const path = `assets/${id}/provenance.json`;
+  const source = readFileSync(resolve(dist, path));
+  verifyDigest(source, verilator.provenance, id + " provenance");
+  verifyDigest(readFileSync(resolve(dist, explorerIrPath)), verilator.hierarchy, id + " hierarchy");
+  const record = JSON.parse(source.toString());
+  return record.frontend === "ruby" && record.lowering === "firrtl" && record.top === pins.name &&
+    sameFiles(web, dist, [path, explorerIrPath]);
 }
 
 export function hasBundledAo486(web: string, dist: string): boolean {

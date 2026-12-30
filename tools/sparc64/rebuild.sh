@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Standalone build of the staged W1 model. No Ruby, firmware or checkout needed.
+# Standalone build of the W1 model exported from Ruby. No Ruby, firmware or checkout needed.
 set -euo pipefail
 export LC_ALL=C
 output=${1:?Specify an output directory}

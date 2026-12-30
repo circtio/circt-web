@@ -7,7 +7,7 @@ import { bootFiles, bootSectors, reachedPrompt } from '../../../app/components/a
 import { fetchBootMedia, firmware, mediaPath, validateMedia } from '../../../app/components/ao486/media';
 import { ao486Preset } from '../../../app/components/ao486/preset';
 import { createWasmImportObject } from '../../../app/components/sim/controllers/runtime_controller';
-import { readExecutionPlan } from '../../../app/components/sim/runtime/execution_plan';
+import { readExecutionPlan, verifyDigest } from '../../../app/components/sim/runtime/execution_plan';
 import { WasmIrSimulator } from '../../../app/components/sim/runtime/wasm_ir_simulator';
 import { createMachine } from '../../../app/components/sim/workers/machine';
 import { writeMedia } from '../../../tools/ao486/media';
@@ -19,6 +19,20 @@ function blankMedia() {
 }
 
 const { simIrPath, simulators: { verilator } } = ao486Preset;
+
+test('the AO486 build identifies its raised CPU, diagram and public trace pins', () => {
+  const provenance = readFileSync(join(webRoot, 'assets/ao486/provenance.json'));
+  verifyDigest(provenance, verilator.provenance, 'AO486 provenance');
+  const source = JSON.parse(provenance.toString());
+  assert.deepEqual([source.top, source.frontend, source.lowering], ['ao486', 'ruby', 'firrtl']);
+  assert.ok(source.modules > 1);
+  for (const key of ['ruby', 'firrtl', 'mlir', 'verilog']) assert.match(source[key], /^[0-9a-f]{64}$/);
+  verifyDigest(readFileSync(join(webRoot, ao486Preset.explorerIrPath)), verilator.hierarchy, 'AO486 hierarchy');
+  const { ports } = JSON.parse(readFileSync(join(webRoot, simIrPath), 'utf8'));
+  for (const name of ['trace_rd_eip', 'trace_exe_eip', 'trace_exc_eip', 'trace_exc_vector']) {
+    assert.ok(ports.some((pin: { name: string }) => pin.name === name), name);
+  }
+});
 
 test('the checked-in CPU executes a tiny real-mode program through the worker bus without external media', async t => {
   const ir = readFileSync(join(webRoot, simIrPath), 'utf8');
@@ -80,7 +94,7 @@ test('bundles require the AO486 CPU, hierarchy, both BIOS files and the exact DO
   t.after(() => rmSync(dist, { recursive: true, force: true }));
   const verify = () => hasBundledAo486(webRoot, dist);
   assert.equal(verify(), false);
-  for (const file of [verilator.path, simIrPath, ao486Preset.explorerIrPath, 'assets/ao486/LICENSE']) {
+  for (const file of [verilator.path, simIrPath, ao486Preset.explorerIrPath, 'assets/ao486/LICENSE', 'assets/ao486/provenance.json']) {
     mkdirSync(dirname(join(dist, file)), { recursive: true });
     cpSync(join(webRoot, file), join(dist, file));
   }

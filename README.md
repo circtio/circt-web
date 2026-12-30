@@ -99,16 +99,31 @@ bun run build:prod
 CIRCT_TEST_DOS_BOOT=1 RHDL_TEST_DIST_ONLY=1 RHDL_REQUIRE_CHROMIUM=1 bun test test/integration/ao486_dos.test.ts
 ```
 
-To regenerate the CPU, use a workspace with the AO486 reference submodule
-and the workspace CIRCT tools available. The checked-in model used
-[circt-workspace 9bbe2aa](https://github.com/circtio/circt-workspace/tree/9bbe2aacc92e925482ec53da6db30893fcf1cba5),
-[AO486 7429fac](https://github.com/MiSTer-devel/ao486_MiSTer/tree/7429fac61c51356d88a1caed49d079f7ce439479),
-Verilator 5.032 and Emscripten 3.1.69. See the [hardware license](assets/ao486/LICENSE).
+The desktop and browser share the CPU compiled from the workspace's
+`examples/ao486/raised` Ruby files. The builder emits FIRRTL and lowers it
+to CIRCT hardware. It generates the explorer diagram from those modules
+and compiles their SystemVerilog to WebAssembly. Changes to the editable
+Ruby take effect on the next rebuild. The original
+[AO486 checkout](https://github.com/MiSTer-devel/ao486_MiSTer/tree/7429fac61c51356d88a1caed49d079f7ce439479)
+is needed only when repeating the import. See the
+[hardware license](assets/ao486/LICENSE) and
+[source and compilation hashes](assets/ao486/provenance.json).
+
+Use the workspace's Ruby bundle and pinned CIRCT tools with Verilator
+5.032 and Emscripten 4.0.12. From the web checkout, rebuild and verify
+the source digest with these commands.
 
 ```sh
-ruby tools/ao486/build.rb "$CIRCT_WORKSPACE_ROOT"
-ruby tools/ao486/generate_bootstrap.rb "$CIRCT_WORKSPACE_ROOT" > app/components/ao486/boot_patches.ts
+export BUNDLE_GEMFILE="$CIRCT_WORKSPACE_ROOT/Gemfile"
+bundle exec ruby tools/ao486/build.rb "$CIRCT_WORKSPACE_ROOT"
+bundle exec ruby tools/ao486/generate_bootstrap.rb "$CIRCT_WORKSPACE_ROOT" > app/components/ao486/boot_patches.ts
+bundle exec ruby tools/raised_board.rb "$CIRCT_WORKSPACE_ROOT" ao486 --fresh
 ```
+
+The `--fresh` check regenerates FIRRTL, MLIR, SystemVerilog and the
+explorer hierarchy in a clean process. It compares each result with the
+shipped build record and leaves the assets untouched. Omit `--fresh` to
+check the editable sources and import metadata using Ruby alone.
 
 ### SPARC64 and five-stage RISC-V
 
@@ -120,10 +135,24 @@ stops when the guest reports the outcome. The bundled program verifies
 87 + 940 = 1,027 at cycle 3,663. Choose **Run** to replay or **Reset** to
 inspect the starting state. The memory view is read-only for this guest.
 
-The [W1 model](assets/sparc64/NOTICE) is distributed under
+The W1 demo runs the two cores and Wishbone bridge in the S1 subsystem.
+Its top module is `s1_top` from `examples/sparc64/raised/s1_top` in the
+workspace. The full FPGA board and its vendor peripherals are outside
+the simulation. The [build record](assets/sparc64/provenance.json)
+identifies the Ruby, FIRRTL, MLIR and SystemVerilog used for this model.
+This is a cycle simulation. Its source manifest records how the cluster
+clock propagates without the physical delay in the original HDL.
+
+The [model](assets/sparc64/NOTICE) is distributed under
 [GPLv2](assets/sparc64/COPYING). **Model source** in the display header
-downloads its [complete source archive](assets/sparc64/source.tar.gz).
-Extract it and follow `BUILD.txt` to rebuild the standalone WebAssembly module.
+downloads its [complete source archive](assets/sparc64/source.tar.gz),
+including the editable Ruby, patched input HDL, generated SystemVerilog
+and C++ adapter. Extract it and follow `BUILD.txt` to compile the standalone
+WebAssembly module with Verilator and Emscripten. The archive also
+describes how to edit and recompile the Ruby using the workspace.
+Each modified reference file has a dated comment. See `BUILD.txt` to
+verify the staged bytes against the original import manifest.
+
 The hierarchy shows two levels of hardware interfaces. The activity strip
 follows the mailbox at `$1000` and counts acknowledged Wishbone transfers.
 
@@ -134,25 +163,35 @@ UART program uses 32-bit instructions. The Memory and Writeback addresses
 are recovered from its saved next addresses by subtracting four bytes.
 
 The checked-in RV32 model uses the FIRRTL compiler in
-[circt-rb 127fc15](https://github.com/circtio/circt-rb/tree/127fc15d8c5268c5fe06e1fdbfe084bbf844f94b)
-and [circt-rb-examples 4d38a00](https://github.com/circtio/circt-rb-examples/tree/4d38a0074c6c8deb88a7926d16e3aa8010788e7a).
+[circt-rb 56477ca](https://github.com/circtio/circt-rb/tree/56477ca01d72975ed6da0b2fa9ab6a6fd911e3af)
+and [circt-rb-examples d261c89](https://github.com/circtio/circt-rb-examples/tree/d261c894c4e4cd1dc7aa35a2418a97d6703cbf5b).
 The workspace's `bundle exec rake web:verify` checks the model, hierarchy,
 schematic and simulator ID against a fresh compilation. You can run just
 that check with `ruby tools/rv32_pipeline/generate.rb "$CIRCT_WORKSPACE_ROOT" --check`
 from the web checkout. It leaves the UART guest unchanged.
 
-To regenerate both boards, install the workspace native IR tools, the
-SPARCV9 and RISC-V LLVM 19 toolchains, Verilator and Emscripten. Initialize
-`examples/sparc64/reference` in the workspace before running these commands
-from the web checkout.
+To regenerate both boards, install the workspace Ruby bundle, pinned CIRCT
+tools, SPARCV9 and RISC-V LLVM 19 toolchains, Verilator 5.032 and Emscripten
+4.0.12. Ensure `llvm-mc --version` lists the `riscv32` and `sparcv9`
+targets. The copy bundled with CIRCT may lack these targets.
+Initialize `examples/sparc64/reference` in the workspace to include
+the original HDL and patches in the archive. Run these commands from the
+web checkout.
 
 ```sh
 out=$(mktemp -d)
-ruby tools/sparc64/build.rb "$CIRCT_WORKSPACE_ROOT" "$out/w1"
-ruby tools/sparc64/firmware.rb "$CIRCT_WORKSPACE_ROOT" "$out/guest"
+export BUNDLE_GEMFILE="$CIRCT_WORKSPACE_ROOT/Gemfile"
+bundle exec ruby tools/sparc64/build.rb "$CIRCT_WORKSPACE_ROOT" "$out/w1"
+bundle exec ruby tools/sparc64/firmware.rb "$CIRCT_WORKSPACE_ROOT" "$out/guest"
 python3 tools/sparc64/package.py "$out/w1" "$out/guest"
-ruby tools/rv32_pipeline/generate.rb "$CIRCT_WORKSPACE_ROOT"
+bundle exec ruby tools/rv32_pipeline/generate.rb "$CIRCT_WORKSPACE_ROOT"
 ```
+
+To verify the AO486 and SPARC64 models without a reference checkout or a
+WASM toolchain, run
+`bundle exec ruby tools/raised_board.rb "$CIRCT_WORKSPACE_ROOT" --fresh`.
+This checks both hierarchies and all four source hashes against new
+compilations of the tracked Ruby.
 
 ### Other views
 
@@ -197,6 +236,12 @@ Game Boy runners use the built-in video, counter and LCD programs respectively.
 The LCD demo uses minimal boot firmware. Some local cartridges need the full
 DMG boot ROM. Complete builds keep the normal programs and checkpoints.
 
+The standalone CI workflow runs the AO486 disk and BIOS checks, the SPARC64
+dual-core guest and the five-stage RISC-V demo in Chromium on pull requests
+and import branches. On `main` and manual runs it also types commands at the
+DOS prompt. The workspace workflow recompiles the Ruby designs and checks
+the shipped model IDs against the pinned compiler and example revisions.
+
 ## Build and run the complete simulator
 
 The [workspace](https://github.com/circtio/circt-workspace) pins the compiler,
@@ -217,6 +262,37 @@ plans, checkpoints and WASM. To package the Ruby terminal for the
 [desktop app](https://github.com/circtio/circt-desktop), activate Emscripten
 and run `bundle exec rake web:mruby web:check` before `bun run verify:bundle --desktop`
 in the web directory.
+
+### Refresh models after changing the compiler
+
+The Rust runtime includes the hashes of its lowering sources in each model
+ID. A source change can therefore invalidate a binary, widget or saved Game
+Boy state even when the compiled circuit is unchanged. Use the workspace's
+Rust toolchain with the `wasm32-unknown-unknown` target, Emscripten, Verilator
+and LLVM tools described above. For the browser models, use the `clang`
+and `wasm-ld` bundled with Emscripten 4.0.12. A system Clang can produce
+different Arcilator binaries. From the workspace root, rebuild the models
+and replay the cartridge to capture states for each backend.
+
+```sh
+bundle exec rake web:build web:generate
+bundle exec ruby web/tools/rv32_pipeline/generate.rb "$PWD"
+for backend in compiler arcilator verilator; do
+  bun web/tools/generate_gameboy_checkpoints.ts "$backend"
+done
+bundle exec ruby web/tools/compile_widgets.rb
+bundle exec rake web:check
+bundle exec ruby web/tools/compile_widgets.rb --check
+(cd packages/circt-web && bun run verify:bundle)
+```
+
+The checkpoint generator verifies the display, program counter and saved
+state at the title, menu and first level. The widget compiler links probes
+to the checked-out commits of `circt-rb` and `circt-rb-examples`. Review and
+commit the generated model files, presets, checkpoints and build stamp
+together. AO486 and SPARC64 use the separate board build commands above.
+
+### Run the browser checks
 
 Use `bun run test:med` here for Chromium coverage with available fixtures.
 `bun run test:full` requires all optional fixtures in both the source and

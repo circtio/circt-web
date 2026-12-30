@@ -1,0 +1,10 @@
+{
+  "top": "s1_top",
+  "frontend": "ruby",
+  "lowering": "firrtl",
+  "modules": 490,
+  "ruby": "75de0793ab1fe0a8bb33188918e766abf41c32207db4f47c997efe169fec2e9c",
+  "firrtl": "57c3a48132cb375609791dd1674c2013f16cff779d3eacb02c6962883d90e5d5",
+  "mlir": "3e812c15d4d7611682c5d3386cadb95298b3356174fd58927f7ca2b2442f4788",
+  "verilog": "4caed2ffaf99380a30f481c69f5904ba66d1a71bf5f1af635d3f2c47feb01a5a"
+}

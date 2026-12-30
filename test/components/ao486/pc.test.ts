@@ -25,6 +25,22 @@ function fixture() {
   return { pc, pins, inputs, run(n: number, lo = 0, hi = 0) { low = lo; high = hi; pc.run(n); } };
 }
 
+test('AO486 restores the POST vectors once from either public EIP output', () => {
+  for (const name of ['trace_arch_eip', 'trace_wr_eip']) {
+    const { pc, pins, run } = fixture();
+    const before = pc.ram[0];
+    pc.ram[0] ^= 0xff;
+    run(2);
+    assert.notEqual(pc.ram[0], before);
+    pins[name] = 0x8bf3;
+    run(1);
+    assert.equal(pc.ram[0], before, name);
+    pc.ram[0] ^= 0xff;
+    run(1);
+    assert.notEqual(pc.ram[0], before, 'leave the guest interrupt table intact after POST');
+  }
+});
+
 test('AO486 holds reset a full cycle and delays a cache line fill by two cycles', () => {
   const { pc, pins, run, inputs } = fixture();
   pins.avm_address = 0x2000;

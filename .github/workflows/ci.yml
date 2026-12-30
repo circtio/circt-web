@@ -2,7 +2,7 @@ name: Web simulator
 
 on:
   push:
-    branches: [main]
+    branches: [main, "codex/import-*"]
   pull_request:
   workflow_dispatch:
 
@@ -12,7 +12,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: circt-web
@@ -25,7 +25,8 @@ jobs:
         with:
           persist-credentials: false
           repository: circtio/circt-visualizer
-          ref: main
+          # Use the same visualizer as the workspace submodule.
+          ref: 4ee9384f70d118c5ec5fdf1218712e8227909d45
           path: circt-visualizer
       - uses: oven-sh/setup-bun@v2
         with:
@@ -39,10 +40,13 @@ jobs:
           bun run build:widgets
           bunx playwright install --with-deps chromium --only-shell
           bun run test:widgets:standalone
-      - name: Exercise the hardware demos and automatic MS-DOS boot
+      - name: Exercise both SPARC64 cores and boot MS-DOS
         env:
           RHDL_REQUIRE_CHROMIUM: "1"
           RHDL_TEST_DIST_ONLY: "1"
+          # Branches and PRs boot the disk and validate the BIOS. Main and
+          # manual runs also exercise both input paths and reset at the prompt.
+          CIRCT_TEST_DOS_BOOT: ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main') && '1' || '0' }}
         run: bun test test/integration/ao486_dos.test.ts test/integration/multicore_pipeline.test.ts
       - name: Check the entry point, worker scripts and stamped binaries
         run: |

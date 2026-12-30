@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
+import type { Page } from 'playwright';
 import { ao486Preset } from '../../app/components/ao486/preset';
 import { hasBundledAo486 } from '../../tools/bundled_simulators';
 import { webRoot } from '../../tools/paths';
@@ -12,17 +13,44 @@ import { startBrowserTest } from './browser_test_harness';
 const route = '/?runner=ao486&demo=dos';
 const stage = '#dosBoot [aria-current=step]';
 
+async function waitForDosPrompt(page: Page) {
+  // Match the native DOS runner's 12M cycle limit. A busy CI worker can take
+  // longer to simulate the same cycles, but a stopped clock fails promptly.
+  const limit = 12_000_000;
+  let cycle = 0;
+  while (cycle < limit) {
+    const checkpoint = Math.min(cycle + 100_000, limit);
+    const result = await page.waitForFunction(({ selector, checkpoint }) => {
+      const step = document.querySelector(selector)?.textContent?.trim();
+      const cycles = Number(document.querySelector('#cycleCount')?.textContent);
+      return step === 'Prompt' || cycles >= checkpoint ? { step, cycles } : false;
+    }, { selector: stage, checkpoint }, { timeout: 60_000, polling: 250 });
+    const sample = await result.jsonValue();
+    await result.dispose();
+    assert.ok(sample && Number.isFinite(sample.cycles));
+    if (sample.step === 'Prompt' && sample.cycles <= limit) return;
+    cycle = sample.cycles;
+  }
+  assert.fail(`DOS missed its ${limit} cycle budget at cycle ${cycle}. ${await page.innerText('.drive-stats')}`);
+}
+
 test('the packaged AO486 requires the verified model and disk', { skip: process.env.RHDL_TEST_DIST_ONLY !== '1' }, t => {
   const source = join(webRoot, 'dist');
   const { simIrPath, simulators: { verilator } } = ao486Preset;
   const dist = mkdtempSync(join(tmpdir(), 'ao486-bundle-'));
   t.after(() => rmSync(dist, { recursive: true, force: true }));
-  for (const file of [verilator.path, simIrPath, ao486Preset.explorerIrPath, 'assets/ao486/LICENSE', mediaPath]) {
+  for (const file of [verilator.path, 'assets/ao486', mediaPath]) {
     mkdirSync(dirname(join(dist, file)), { recursive: true });
     cpSync(join(source, file), join(dist, file), { recursive: true });
   }
   const verify = () => hasBundledAo486(webRoot, dist);
   assert.equal(verify(), true);
+  for (const path of ['assets/ao486/provenance.json', ao486Preset.explorerIrPath]) {
+    writeFileSync(join(dist, path), '{}');
+    assert.equal(hasBundledAo486(dist, dist), false, 'a stale ' + path + ' in both copies');
+    cpSync(join(source, path), join(dist, path));
+    assert.equal(verify(), true);
+  }
   const file = join(dist, mediaPath, 'msdos622_boot.img');
   const disk = readFileSync(file);
   disk[1024] ^= 1;
@@ -75,7 +103,7 @@ test('a corrupt BIOS is rejected and Load retries the packaged files without pro
 });
 
 test('the AO486 boots the workspace floppy and runs VER and ECHO through the VGA console',
-  { timeout: 900000, skip: process.env.CIRCT_TEST_DOS_BOOT !== '1' }, async t => {
+  { timeout: 1_320_000, skip: process.env.CIRCT_TEST_DOS_BOOT !== '1' }, async t => {
     const session = await startBrowserTest(t);
     if (!session) return;
     const page = await session.browser.newPage({ viewport: { width: 1440, height: 952 } });
@@ -91,7 +119,8 @@ test('the AO486 boots the workspace floppy and runs VER and ECHO through the VGA
     assert.ok(await display.isVisible());
     await page.waitForFunction(() => document.getElementById('apple2TextScreen')!.textContent!.includes('Starting MS-DOS'),
       null, { timeout: 90000 });
-    await page.locator(stage).filter({ hasText: 'Prompt' }).waitFor({ timeout: 540000 });
+    await waitForDosPrompt(page);
+    assert.equal(await page.innerText(stage), 'Prompt');
     assert.match((await page.textContent('#apple2TextScreen'))!.trim(), /Booting MS-DOS 6\.22[\s\S]*A:\\>$/);
     assert.match(await page.innerText('.drive-stats'), /^[1-9]\d+ sectors read · Read-only$/);
     await display.click();

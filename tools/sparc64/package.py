@@ -5,11 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import tarfile
-import tempfile
-import xml.etree.ElementTree as ET
 
 WEB = Path(__file__).resolve().parents[2]
 ASSETS = WEB / 'assets/sparc64'
@@ -17,62 +14,6 @@ ASSETS = WEB / 'assets/sparc64'
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
-
-
-def hierarchy(netlist, name='s1_top'):
-    """Keep the two levels of subsystem interfaces, including both cores."""
-    modules = {m.get('name'): m for m in netlist.findall('module')}
-    types = {t.get('id'): t for t in netlist.find('typetable')}
-
-    def width(port):
-        t = types[port.get('dtype_id')]
-        if t.tag != 'basicdtype':
-            raise ValueError(f"Unsupported port type {t.tag} on {port.get('name')}")
-        return abs(int(t.get('left', 0)) - int(t.get('right', 0))) + 1
-
-    def expand(module, instance, depth):
-        mod = modules[module]
-        ports = [dict(name=v.get('name'), width=width(v), direction='out' if v.get('dir') == 'output' else 'in')
-                 for v in mod.findall('var') if v.get('dir')]
-        node = dict(name=instance, module_name=mod.get('origName'), ports=ports)
-        children = mod.findall('instance')
-        if depth == 2 or not children:
-            return node
-
-        # Only a single direct driver of equal width establishes an alias.
-        # Leave tied-off, computed and multiply-driven signals structural.
-        drivers = {}
-        for p in ports:
-            if p['direction'] == 'in':
-                drivers[p['name']] = dict(kind='signal', name=p['name'], width=p['width'])
-        for child in children:
-            for pin in child.findall("port[@direction='out']"):
-                ref = pin.find('varref')
-                if ref is None:
-                    continue
-                net = ref.get('name')
-                wire = child.get('name') + '.' + pin.get('name')
-                drivers[net] = None if net in drivers else dict(kind='signal', name=wire, width=width(ref))
-        node['assigns'] = [
-            dict(target=p['name'], expr=drivers[p['name']]) for p in ports
-            if p['direction'] == 'out' and drivers.get(p['name'])
-        ]
-        node['instances'] = []
-        for child in children:
-            entry = expand(child.get('defName'), child.get('name'), depth + 1)
-            entry['connections'] = []
-            for pin in child.findall('port'):
-                ref = pin.find('varref')
-                if ref is None:
-                    continue
-                name = pin.get('name')
-                out = pin.get('direction') == 'out'
-                src = entry['name'] + '.' + name if out else drivers.get(ref.get('name'))
-                if src:
-                    entry['connections'].append(dict(port_name=name, direction='out' if out else 'in', signal=src))
-            node['instances'].append(entry)
-        return node
-    return expand(name, name, 0)
 
 
 def source_archive(source):
@@ -92,12 +33,13 @@ def source_archive(source):
 
 def package(build, guest):
     source = build / 'source'
-    with tempfile.TemporaryDirectory() as tmp:
-        xml = Path(tmp) / 'w1.xml'
-        subprocess.run(['verilator', '--xml-only', '--xml-output', xml, '--top-module', 's1_top',
-                        '--Mdir', tmp, 'pins.vlt', '-f', 'files.f'], cwd=source, check=True)
-        model = hierarchy(ET.parse(xml).getroot().find('netlist'))
-    (ASSETS / 'hierarchy.json').write_text(json.dumps(model, separators=(',', ':')) + '\n')
+    provenance = (source / 'provenance.json').read_bytes()
+    record = json.loads(provenance)
+    if record['verilog'] != sha((source / 'rtl/s1_top.sv').read_bytes()):
+        raise ValueError('SystemVerilog and Ruby build record do not match')
+    hierarchy = (build / 'hierarchy.json').read_bytes()
+    (ASSETS / 'hierarchy.json').write_bytes(hierarchy)
+    (ASSETS / 'provenance.json').write_bytes(provenance)
     source_archive(source)
     binary = 'sparc64_verilator.wasm'
     shutil.copyfile(build / binary, WEB / 'assets/pkg' / binary)
@@ -113,6 +55,8 @@ def package(build, guest):
         f"  path: './assets/pkg/{binary}',\n"
         f"  sha256: '{sha((build / binary).read_bytes())}',\n"
         f"  pins: '{sha(pins)}',\n"
+        f"  hierarchy: '{sha(hierarchy)}',\n"
+        f"  provenance: '{sha(provenance)}',\n"
         f"  source: '{sha((ASSETS / 'source.tar.gz').read_bytes())}'\n"
         '};\n'
         'export const guest = ' + json.dumps(config, separators=(',', ':')) + ';\n')
