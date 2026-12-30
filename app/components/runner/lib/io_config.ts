@@ -178,6 +178,12 @@ function normalizeDisplay(display: Unsafe = {}, fallback: Unsafe) {
   };
 }
 
+// Both AO486 keyboards accept DOS lines on the page. Only the full board
+// serializes those bytes as scan codes on the PS/2 pins in the worker.
+export function isDosKeyboard(mode: unknown) {
+  return mode === 'bios' || mode === 'ps2';
+}
+
 function normalizeKeyboard(keyboard: Unsafe = {}, fallback: Unsafe) {
   return {
     enabled: asBoolean(keyboard.enabled, fallback.enabled),

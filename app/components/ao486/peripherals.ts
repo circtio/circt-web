@@ -1,3 +1,4 @@
+import { bootFiles } from './boot_progress';
 import { Floppy } from './floppy';
 import { videoBios } from './text';
 
@@ -58,8 +59,10 @@ export class PcPeripherals {
   private readonly keys = new Uint16Array(1024);
   private head = 0;
   private queued = 0;
+  keyCount = 0;
+  startupKeySent = false;
 
-  constructor(readonly ram: Uint8Array, readonly disk: Uint8Array) {
+  constructor(readonly ram: Uint8Array, readonly disk: Uint8Array, private readonly autoStartupKey = true) {
     this.floppy = new Floppy(ram, disk, () => { this.pending |= 1 << 6; });
   }
 
@@ -99,6 +102,7 @@ export class PcPeripherals {
     if (!scan || this.queued === this.keys.length) return false;
     this.keys[(this.head + this.queued) % this.keys.length] = (scan << 8) | byte;
     this.queued++;
+    this.keyCount++;
     return true;
   }
 
@@ -179,7 +183,14 @@ export class PcPeripherals {
       }
       case 0xefa: {
         const fn = this.bios.getUint8(0xef9);
-        const key = fn === 0 || fn === 0x10 ? this.key(true) : fn === 1 || fn === 0x11 ? this.key(false) : 0;
+        const poll = fn === 1 || fn === 0x11;
+        // DOS polls INT 16h for startup keys after reading CONFIG.SYS.
+        // Backspace ends the wait without submitting a blank command at
+        // the prompt. A user key always takes priority, even if consumed.
+        if (poll && this.autoStartupKey && !this.keyCount && bootFiles[this.bootFile] === 'CONFIG.SYS') {
+          this.startupKeySent = this.enqueue(8);
+        }
+        const key = fn === 0 || fn === 0x10 ? this.key(true) : poll ? this.key(false) : 0;
         this.result(0xefc, key);
         this.bios.setUint8(0xefe, Number(!!key || fn === 2));
         break;

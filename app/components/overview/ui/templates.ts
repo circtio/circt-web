@@ -37,6 +37,8 @@ interface MapProps {
   sampling: boolean;
   complete?: boolean;
   bootFile?: string;
+  fullSystem?: boolean;
+  startupKey?: boolean;
   promptReached?: boolean;
   select: (block: Block) => void;
   toggle: () => void;
@@ -77,7 +79,7 @@ function mapHint(runner: Runner, block: Block, snapshot?: ActivitySnapshot) {
   return value;
 }
 
-export function systemMap({ runner, snapshot, focus, demo, sampling, complete, bootFile, promptReached, select, toggle, explore }: MapProps) {
+export function systemMap({ runner, snapshot, focus, demo, sampling, complete, bootFile, fullSystem, startupKey, promptReached, select, toggle, explore }: MapProps) {
   const blocks = blocksFor(runner);
   const generic = runner === 'generic';
   const serial = isSerial(runner);
@@ -91,12 +93,14 @@ export function systemMap({ runner, snapshot, focus, demo, sampling, complete, b
     if (!label) return nothing;
     const reading = snapshot?.[block];
     const hint = mapHint(runner, block, snapshot);
+    const title = startupKey && block === 'input' ? 'Includes one automatic Backspace during DOS startup'
+      : reading ? `${reading.label} · ${hint}` : label;
     const symbol = block === 'cpu1' ? 'cpu'
       : dual && block === 'display' ? 'memory'
       : serial && (block === 'display' || block === 'input') ? 'serial'
       : runner === 'gameboy' && block === 'input' ? 'joypad' : block;
     return html`<button class="map-node ${block === center ? 'center-node' : ''}" data-block=${block} aria-pressed=${String(focus === block)}
-        @click=${() => select(block)} title=${reading ? `${reading.label} · ${hint}` : label}>
+        @click=${() => select(block)} title=${title}>
       <i class="map-light" style=${`--level:${(reading?.level || 0).toFixed(1)}`}></i>
       ${icon(symbol)}<strong>${label}</strong><span>${hint}</span>
     </button>`;
@@ -106,7 +110,12 @@ export function systemMap({ runner, snapshot, focus, demo, sampling, complete, b
   const title = dos && promptReached ? 'DOS prompt reached' : guide?.title || (focus && blocks[focus]) || boards[runner].name;
   const note = complete && (guide || !focus) ? 'The program has stopped. Choose Run to replay it or Reset to return to the first cycle.'
     : dos && promptReached ? 'Type VER to check the DOS version or DIR to list the files on drive A.'
-    : dos && bootFile ? `DOS read ${bootFile} from drive A. Booting can take a few minutes at Max.`
+    : dos && startupKey && bootFile === 'CONFIG.SYS' ? 'The keyboard sent Backspace to skip the DOS startup wait.'
+    : dos && fullSystem && bootFile === 'CONFIG.SYS' ? 'DOS read CONFIG.SYS from drive A. Leave this tab visible to continue booting automatically.'
+    : dos && bootFile ? `DOS read ${bootFile} from drive A. Wait for the A:\\> prompt before typing.`
+    : dos && fullSystem ? 'The BIOS initializes VGA before reading drive A. The floppy controller uses DMA to transfer each sector to RAM.'
+    : startupKey && focus === 'input' ? 'The first key was an automatic Backspace to skip the DOS startup wait. Type a command at the prompt.'
+    : fullSystem && focus === 'input' ? 'Each accepted key sends scan codes over PS/2. The keyboard controller then interrupts the CPU.'
     : guide?.note || (focus ? describeBlock(runner, focus) : boards[runner].note);
   return html`
     <div class="board-heading">

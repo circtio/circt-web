@@ -29,6 +29,10 @@ const targets: Record<string, Record<string, Destination>> = {
     cpu: ['top', 'trace_wr_eip'], memory: ['top', 'avm_address'], input: ['top', 'io_read_data'],
     display: ['top', 'avm_writedata'], floppy: ['top', 'io_write_address']
   },
+  ao486_system: {
+    cpu: ['ao486', 'avm_address'], memory: ['cache', 'CPU_ADDR'], input: ['ps2', 'ps2_kbclk'],
+    display: ['vga', 'vga_horiz_sync'], floppy: ['floppy', 'dma_req']
+  },
   riscv: {
     cpu: ['top'], memory: ['top', 'data_addr'], input: ['top', 'data_rdata'],
     display: ['top', 'data_wdata'], bus: ['top', { read: 'data_rdata', write: 'data_wdata' }]
@@ -48,7 +52,8 @@ function destination(model: unknown, runner: string, target: string, sample?: Fo
       if (signal) return { node, signal };
     }
   }
-  const board = runner === 'riscv_linux' || runner === 'riscv_pipeline' ? 'riscv' : runner;
+  const board = runner === 'riscv_linux' || runner === 'riscv_pipeline' ? 'riscv'
+    : runner === 'ao486' && root.name === 'system' ? 'ao486_system' : runner;
   const pins = Object.hasOwn(targets, board) ? targets[board] : undefined;
   const [path, pin] = runner === 'riscv_pipeline' && target === 'cpu' ? ['pc_reg', 'pc']
     : pins && Object.hasOwn(pins, target) ? pins[target] : [target];

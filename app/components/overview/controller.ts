@@ -8,6 +8,7 @@ import type { AppState } from '../../types/state';
 import type { RuntimeContext } from '../../types/runtime';
 import type { ControllerRegistry } from '../../types/services';
 import { bootFiles, reachedPrompt } from '../ao486/boot_progress';
+import { boardStatus, renderBoardStatus } from '../ao486/board_status';
 import { requestsHalfAdder } from '../editor/lib/half_adder';
 import { focusSystemComponent, resolveSystemFocus } from '../explorer/lib/system_focus';
 import { getRunSpeed, setRunSpeed, type RunSpeed } from '../sim/services/speed';
@@ -38,6 +39,8 @@ export class SystemOverview {
   private readonly pipeline = byId('pipelineDisplay');
   private readonly sparc = byId('sparcDisplay');
   private readonly boot = byId('dosBoot');
+  private readonly hardware = byId('dosHardware');
+  private readonly startup = byId('dosStartup');
   private bootFile = -1;
   private promptReached = false;
   private readonly map = byId('systemMap');
@@ -163,6 +166,8 @@ export class SystemOverview {
     this.sparc.hidden = this.runner !== 'sparc64';
     byId('sparcSource').hidden = this.sparc.hidden;
     this.boot.hidden = this.runner !== 'ao486';
+    this.hardware.hidden = this.boot.hidden || !this.pins.has_signal('clk_sys');
+    this.startup.hidden = true;
     this.bootFile = -1;
     this.promptReached = false;
     const serial = isSerial(this.runner);
@@ -257,7 +262,10 @@ export class SystemOverview {
 
   screenBytes(start: number, bytes: Uint8Array) {
     if (this.glider && start === 0x0800 && this.pins === this.runtime.sim) this.glider.update(bytes);
-    if (this.runner === 'ao486' && this.pins === this.runtime.sim) this.updateBoot(!this.state.cycle);
+    if (this.runner === 'ao486' && this.pins === this.runtime.sim) {
+      this.updateBoot(!this.state.cycle);
+      if (this.inset && !this.hardware.hidden) this.schedulePaint(performance.now());
+    }
     if (!this.enabled || !this.visible || !this.pins || this.pins !== this.runtime.sim) return;
     const changed = this.memory.screenBytes(start, bytes);
     if (changed && this.snapshot) this.snapshot.display.level = 1;
@@ -285,7 +293,7 @@ export class SystemOverview {
     if (!this.visible) return;
     // Paint the stage strip and fetch PC from the same worker snapshot.
     // Stages remain visible when history sampling is turned off.
-    if (!this.pipeline.hidden && !this.enabled) {
+    if ((!this.pipeline.hidden || !this.hardware.hidden) && !this.enabled) {
       if (this.state.running) this.schedulePaint(performance.now());
       else this.paint();
     }
@@ -295,6 +303,7 @@ export class SystemOverview {
 
   private unavailable() {
     this.pins = undefined;
+    this.hardware.hidden = this.startup.hidden = this.boot.hidden = true;
     this.gliderZoom.hidden = this.gliderView.hidden = true;
     this.snapshot = undefined;
     this.metrics.hidden = true;
@@ -328,6 +337,10 @@ export class SystemOverview {
     if ((!this.visible && !this.inset) || document.hidden || !this.pins || this.pins !== this.runtime.sim || !this.ready) return;
     this.lastPaint = performance.now();
     if (this.runner === 'generic' && this.state.running) this.renderPorts();
+    if (!this.hardware.hidden) {
+      renderBoardStatus(this.hardware, this.startup,
+        boardStatus(this.pins, this.state.cycle, byId('apple2TextScreen').textContent || ''));
+    }
     if (this.inset) return;
     if (!this.pipeline.hidden) renderPipeline(this.pipeline, this.pins);
     render(systemMap({
@@ -335,6 +348,8 @@ export class SystemOverview {
       demo: this.runtime.gameboy?.isDefault === false ? undefined : this.demo, sampling: this.enabled,
       complete: this.runner === 'sparc64' && !!(this.runtime.sim as { finished?: string }).finished,
       bootFile: bootFiles[this.bootFile], promptReached: this.promptReached,
+      fullSystem: !this.hardware.hidden,
+      startupKey: this.runner === 'ao486' && this.pins.has_signal('startup_key_sent') && !!this.pins.peek('startup_key_sent'),
       select: this.select, toggle: this.toggle, explore: this.explore
     }), this.map);
     this.metrics.hidden = !this.enabled || !this.snapshot;

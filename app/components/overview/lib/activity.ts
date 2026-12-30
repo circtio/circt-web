@@ -265,7 +265,7 @@ export class ActivitySampler {
         this.dataIn = () => valid() === 1 ? data() : null;
         this.dataOut = read('avm_writedata');
         this.input = new Meter('Keys', 32, hostCounter(sim, 'keyboard_count'));
-        this.display = new Meter('VGA text');
+        this.display = sim.has_signal('vga_writes') ? meter('VGA writes', 32, 'vga_writes') : new Meter('VGA text');
         this.floppy = new FloppyMeter(hostCounter(sim, 'floppy_sectors_read'),
           hostCounter(sim, 'floppy_sectors_written'), hostCounter(sim, 'floppy_last_lba'));
         break;

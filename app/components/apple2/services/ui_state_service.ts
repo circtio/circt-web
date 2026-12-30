@@ -40,6 +40,7 @@ export function createApple2UiStateService({
   let disabledControls: Array<{ disabled: boolean }> = [];
   let activeNotice = '';
   const sparcNotice = 'SPARC64 memory is read-only. Reset the system to run both cores again.';
+  const ao486Notice = 'AO486 memory is read-only. RAM may differ from data still in the hardware cache.';
   const gameBoyNotice = 'Game Boy supports memory inspection and RAM writes. Use the System tab to open a cartridge or restart.';
 
   function isApple2UiEnabled() {
@@ -65,10 +66,11 @@ export function createApple2UiStateService({
     setDomProperty(dom.toggleSound, 'disabled', !active || !supportsSound);
     setDomProperty(dom.apple2TextScreen, 'hidden', canvas || (active && (displayMode === 'gameboy' || displayMode === 'sparc64')));
     setDomProperty(dom.apple2HiresCanvas, 'hidden', !canvas);
-    const notice = ioConfig.api === 'gameboy' ? gameBoyNotice : ioConfig.api === 'sparc64' ? sparcNotice : '';
+    const notice = ioConfig.api === 'gameboy' ? gameBoyNotice
+      : ioConfig.api === 'sparc64' ? sparcNotice : ioConfig.api === 'ao486_system' ? ao486Notice : '';
     if (notice !== activeNotice) {
       for (const control of disabledControls) control.disabled = false;
-      const controls = notice === sparcNotice ? [...dumpControls, ...writeControls] : notice ? dumpControls : [];
+      const controls = !notice ? [] : notice === gameBoyNotice ? dumpControls : [...dumpControls, ...writeControls];
       disabledControls = controls.filter(control => !control.disabled);
       for (const control of disabledControls) control.disabled = true;
       if (dom.memoryDumpAssetTree) dom.memoryDumpAssetTree.inert = !!notice;

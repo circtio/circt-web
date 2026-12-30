@@ -10,22 +10,26 @@ import { focusSystemComponent } from '../../../app/components/explorer/lib/syste
 import type { ComponentNode, ExplorerStateLike } from '../../../app/components/explorer/lib/types';
 
 const load = (name: string) => parseIrMeta(readFileSync(new URL(`../../../assets/ao486/${name}.json`, import.meta.url), 'utf8'));
-const pins = load('ports');
-const overrideMeta = { ...load('hierarchy'), liveSignalNames: pins.names };
-const model = buildComponentModel(overrideMeta);
-const top = model.nodes.get(model.rootId!)!;
-const state = { components: { model, overrideMeta } } as unknown as ExplorerStateLike;
-const noop = () => {};
-const inspector = createExplorerInspectorController({
-  dom: {}, state, runtime: { irMeta: pins },
-  renderComponentInspectorView: noop, renderComponentLiveSignalsView: noop,
-  renderComponentConnectionsView: noop, clearComponentConnectionsView: noop
-});
-
-function graph(node: ComponentNode) {
-  const elements = inspector.createSchematicElements(model, node, true) as SchematicElement[];
-  return elements.map(element => element.data);
+function explorer(prefix = '') {
+  const pins = load(prefix + 'ports');
+  const overrideMeta = { ...load(prefix + 'hierarchy'), liveSignalNames: pins.names };
+  const model = buildComponentModel(overrideMeta);
+  const top = model.nodes.get(model.rootId!)!;
+  const state = { components: { model, overrideMeta } } as unknown as ExplorerStateLike;
+  const noop = () => {};
+  const inspector = createExplorerInspectorController({
+    dom: {}, state, runtime: { irMeta: pins },
+    renderComponentInspectorView: noop, renderComponentLiveSignalsView: noop,
+    renderComponentConnectionsView: noop, clearComponentConnectionsView: noop
+  });
+  function graph(node: ComponentNode) {
+    const elements = inspector.createSchematicElements(model, node, true) as SchematicElement[];
+    return elements.map(element => element.data);
+  }
+  return { model, pins, top, state, inspector, graph };
 }
+
+const { model, pins, top, state, inspector, graph } = explorer();
 
 test('AO486 exposes all hardware ports and only binds aliases of sampled wires', () => {
   assert.equal(top.name, 'ao486');
@@ -78,5 +82,34 @@ test('each AO486 overview component focuses a rendered, sampled hardware pin', (
     assert.equal(opened, true);
     const focus = state.components.graphHighlightedSignal!;
     assert.ok(focus.liveName && io.some(e => e.signalName === focus.signalName && e.liveName === focus.liveName));
+  }
+});
+
+test('system.v opens five live HDL interfaces and exposes the timing, DMA and interrupt controllers', () => {
+  const { pins, model, top: root, state: { components }, graph } = explorer('system_');
+  assert.equal(root.name, 'system');
+  const modules = root.children.map(id => model.nodes.get(id)!.name);
+  for (const device of ['ao486', 'cache', 'floppy', 'ps2', 'vga', 'pit', 'rtc', 'dma', 'pic', 'iobus']) {
+    assert.ok(modules.includes(device), device);
+  }
+  const blocks = {
+    cpu: ['ao486', 'avm_address'], memory: ['cache', 'CPU_ADDR'],
+    display: ['vga', 'vga_horiz_sync'], input: ['ps2', 'ps2_kbclk'], floppy: ['floppy', 'dma_req']
+  };
+  for (const [block, [path, port]] of Object.entries(blocks)) {
+    assert.ok(focusSystemComponent(components, 'ao486', block, (id, children) => {
+      assert.ok(children);
+      assert.equal(model.nodes.get(id)?.path, path);
+    }));
+    const signal = components.graphHighlightedSignal!;
+    assert.equal(signal.signalName, port);
+    assert.ok(signal.liveName && pins.names.includes(signal.liveName), path + '.' + port);
+    const node = [...model.nodes.values()].find(n => n.path === path)!;
+    assert.ok(graph(node).some(e => e.nodeRole === 'io' && e.signalName === port && e.liveName === signal.liveName));
+  }
+  for (const node of model.nodes.values()) {
+    for (const signal of node.signals) {
+      if (signal.liveName) assert.equal(pins.widths.get(signal.liveName), signal.width, signal.liveName);
+    }
   }
 });

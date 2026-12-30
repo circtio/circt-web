@@ -1,4 +1,5 @@
 import { writeMappedKey } from './machine_io';
+import { isDosKeyboard } from '../../runner/lib/io_config';
 import { Apple2Keyboard, apple2KeySupported, hasApple2Keyboard } from './apple2_keyboard';
 import type { GameBoySession } from '../../gameboy/lib/session';
 import type { WorkerSimulator } from '../runtime/worker_simulator';
@@ -197,7 +198,7 @@ export function createSimLoopRunnerService({
     if (keyboardCfg.enabled === false) {
       return;
     }
-    const textInput = keyboardCfg.mode === 'uart' || keyboardCfg.mode === 'bios';
+    const textInput = keyboardCfg.mode === 'uart' || isDosKeyboard(keyboardCfg.mode);
     const normalized = keyboardCfg.mode === 'memory_mapped'
       ? normalizeMappedKeyCode(value, keyboardCfg)
       : (textInput
@@ -293,7 +294,7 @@ export function createSimLoopRunnerService({
     runtime.overview?.sample(state.cycle,
       sampledButtons == null ? result : { ...result, joystick: sampledButtons ^ 255 });
     runtime.gameboy?.pad.advance(cyclesRun, sampledButtons);
-    if (speakerToggles > 0) {
+    if (speakerToggles > 0 && currentIoConfig().sound?.enabled !== false) {
       updateApple2SpeakerAudio(speakerToggles, Math.max(1, cyclesRun));
     }
     pollMappedSound(cyclesRun);

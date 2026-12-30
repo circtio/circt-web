@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { pipelinePreset } from "../app/components/rv32_pipeline/preset";
 import { sparcPreset } from "../app/components/sparc64/preset";
-import { ao486Preset } from "../app/components/ao486/preset";
+import { ao486CpuPreset, ao486Preset } from "../app/components/ao486/preset";
 import { mediaPath } from "../app/components/ao486/media";
 import { loadMedia } from "./ao486/media";
 import { selectCheckpoint } from "../app/components/gameboy/lib/checkpoints";
@@ -124,7 +124,7 @@ function sameFiles(web: string, dist: string, paths: string[]) {
   });
 }
 
-function checkFixedBoard(web: string, dist: string, preset: typeof ao486Preset | typeof sparcPreset) {
+function checkFixedBoard(web: string, dist: string, preset: typeof ao486Preset | typeof ao486CpuPreset | typeof sparcPreset) {
   const { id, simIrPath, explorerIrPath, simulators: { verilator } } = preset;
   verifyDigest(readFileSync(resolve(dist, verilator.path)), verilator.sha256, id);
   const pins = JSON.parse(readFileSync(resolve(dist, simIrPath), "utf8"));
@@ -134,7 +134,12 @@ function checkFixedBoard(web: string, dist: string, preset: typeof ao486Preset |
 
 export function hasBundledAo486(web: string, dist: string): boolean {
   try {
-    if (!checkFixedBoard(web, dist, ao486Preset) || !sameFiles(web, dist, ["assets/ao486/LICENSE"])) return false;
+    if (!checkFixedBoard(web, dist, ao486Preset) || !checkFixedBoard(web, dist, ao486CpuPreset)) return false;
+    verifyDigest(readFileSync(resolve(dist, "assets/ao486/system_source.tar.gz")),
+      ao486Preset.simulators.verilator.source, "AO486 system source");
+    const licenses = ["NOTICE", "GPL-2.0", "GPL-3.0", "LGPL-3.0", "Artistic-2.0", "Apache-2.0", "musl"];
+    if (!sameFiles(web, dist, ["assets/ao486/LICENSE",
+      ...licenses.map(name => `assets/ao486/system_licenses/${name}.txt`)])) return false;
     loadMedia(resolve(dist, mediaPath));
     return true;
   } catch {

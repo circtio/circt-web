@@ -124,6 +124,16 @@ test('AO486 converts Avalon addresses to bytes and waits for valid read response
   assert.equal(view.floppy.value, null);
 });
 
+test('AO486 catches completed VGA writes between CPU bus samples on system.v', () => {
+  const signals = { vga_writes: 0 };
+  const sampler = new ActivitySampler('ao486', pins(signals));
+  assert.equal(sampler.sample(0).display.level, 0);
+  signals.vga_writes = 8192;
+  const { display } = sampler.sample(10000);
+  assert.ok(display.level > 0);
+  assert.equal(display.value, 8192);
+});
+
 test('AO486 pulses on accepted writes to an enabled byte in the VGA text page', () => {
   const signals = {
     avm_address: 0xb8000 / 4, avm_read: 0, avm_write: 1, avm_byteenable: 0, avm_waitrequest: 0, avm_writedata: 0x0741

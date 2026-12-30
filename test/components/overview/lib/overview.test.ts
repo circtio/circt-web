@@ -45,6 +45,14 @@ test('AO486 offers a bootable DOS link and a distinct, shareable floppy target',
     'https://example.org/?runner=ao486&view=schematic&focus=floppy&inset=1');
   assert.equal(viewLink('https://example.org/', runner, 'ioTab', 'normal', { demo: demo.id }),
     'https://example.org/?runner=ao486&view=system&demo=dos&speed=normal');
+  const legacy = 'https://example.org/?board=cpu&file=secret';
+  assert.equal(viewLink(legacy, runner, 'ioTab', 'max'), 'https://example.org/?runner=ao486&view=system&board=cpu&speed=max');
+  assert.ok(!viewLink(legacy, 'apple2', 'ioTab', 'max').includes('board='));
+  const fullWait = legacy + '&startupKey=off';
+  assert.equal(viewLink(fullWait, runner, 'ioTab', 'max'),
+    'https://example.org/?runner=ao486&view=system&board=cpu&startupKey=off&speed=max');
+  assert.ok(!viewLink(fullWait, 'apple2', 'ioTab', 'max').includes('startupKey='));
+  assert.ok(!viewLink('https://example.org/?board=unknown', runner, 'ioTab', 'max').includes('board='));
   assert.equal(linkedDemo('?demo=dos', 'cpu'), undefined);
 });
 

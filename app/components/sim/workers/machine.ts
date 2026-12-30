@@ -1,5 +1,6 @@
 import { SparcBoard } from '../../sparc64/board';
 import { Ao486Pc, pcCounters } from '../../ao486/pc';
+import { Ao486System } from '../../ao486/system';
 import { readMemoryWindow, writeMappedKey } from '../services/machine_io';
 import { Apple2Keyboard, hasApple2Keyboard } from '../services/apple2_keyboard';
 import { initializeTraceCapture } from '../services/trace_control';
@@ -12,7 +13,7 @@ import type {
 } from '../runtime/machine_protocol';
 
 export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
-  let pc: Ao486Pc | undefined;
+  let pc: Ao486Pc | Ao486System | undefined;
   let sparc: SparcBoard | undefined;
   let keyboard: Apple2Keyboard | undefined;
   let syncInstruction: (() => void) | undefined;
@@ -44,10 +45,13 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
       log.push('SPARC64 ready. Both cores will run the sum of squares program.');
     } else if (init.preset.id === 'ao486') {
       if (!init.pcMedia || sim.runner_kind() !== 'ao486') throw new Error('AO486 requires its CPU and boot media');
-      pc = new Ao486Pc(sim, init.pcMedia);
+      const autoStartupKey = init.preset.autoStartupKey !== false;
+      pc = io.ioConfig.api === 'ao486_system'
+        ? new Ao486System(sim, init.pcMedia, autoStartupKey) : new Ao486Pc(sim, init.pcMedia, autoStartupKey);
       io.enabled = true;
       watches.push(...io.ioConfig.watchSignals);
-      log.push('AO486 ready. Drive A is a read-only 1.44 MB floppy.');
+      const board = pc instanceof Ao486System ? 'AO486 system.v' : 'AO486 CPU with host peripherals';
+      log.push(board + ' ready. Drive A is a read-only 1.44 MB floppy.');
       runLimit = 512;
     } else {
       // The source map contains lookup functions used only by the inspector.
@@ -78,7 +82,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
     return {
       backend: sim.backend.id, features: sim.features, runner: sim.runner_kind(),
       runnerMode: sim.runner_mode(), memoryMode: sim.memory_mode(),
-      inputNames: inputs, outputNames: outputs, names: pc ? names.concat(pcCounters) : names,
+      inputNames: inputs, outputNames: outputs, names: pc instanceof Ao486Pc ? names.concat(pcCounters) : names,
       registers: sim.reg_count(), signalCount: sim.signal_count(),
       clocks: init.clocks.map(name => [name, sim.clock_mode(name)]),
       io, watches, log
@@ -107,7 +111,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
   function snapshot(): Snapshot {
     const enabled = sim.trace_enabled();
     let signals = sim.peekSignals(names, indices);
-    if (pc) {
+    if (pc instanceof Ao486Pc) {
       const extended = new Uint32Array(signals.length + pcCounters.length);
       extended.set(signals);
       extended.set(pc.counters(), signals.length);
@@ -149,9 +153,12 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
           pc.enqueue(key);
           out.key_cleared = true;
         }
-        pc.run(ticks);
+        const batch = pc.run(ticks);
         out.cycles_run += ticks;
-        // The overview detects changes in the sampled VGA page.
+        if (batch) {
+          out.speaker_toggles += batch.speaker_toggles;
+          out.text_dirty ||= batch.text_dirty;
+        }
         sim.captureTraceIfEnabled();
       } else if (keyboard) {
         keyboard.run(ticks, key, out);
@@ -213,20 +220,20 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
           if (sparc) return { bytes: sparc.screen() };
         }
         const read = (start: number, count: number) => pc
-          ? pc.ram.slice(start, start + count) : sim.memory_read(start, count, { mapped });
+          ? pc.read(start, count) : sim.memory_read(start, count, { mapped });
         return { bytes: addressSpace
           ? readMemoryWindow(read, offset, length, addressSpace) : read(offset, length) };
       }
       case 'write': {
-        // A read witness must continue to identify the operand the core saw.
-        if (sparc) return { ok: false };
+        // Preserve W1's read witnesses and never bypass the AO486 HDL cache.
+        if (sparc || pc instanceof Ao486System) return { ok: false };
         const ok = pc ? pc.write(command.address, Uint8Array.of(command.value))
           : sim.memory_write_byte(command.address, command.value, { mapped: command.mapped });
         syncInstruction?.();
         return { ok, snapshot: snapshot() };
       }
       case 'load': {
-        if (sparc) return { ok: false };
+        if (sparc || pc instanceof Ao486System) return { ok: false };
         const ok = pc ? !command.rom && pc.write(command.offset, command.bytes)
           : command.rom ? sim.runner_load_rom(command.bytes, command.offset)
           : sim.memory_load(command.bytes, command.offset, { isRom: false });
@@ -234,7 +241,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
         return { ok, snapshot: snapshot() };
       }
       case 'resetVector':
-        return { ok: sim.runner_set_reset_vector(command.address) };
+        return { ok: !(pc instanceof Ao486System) && sim.runner_set_reset_vector(command.address) };
       case 'vcd': return { vcd: sim.trace_to_vcd() };
       case 'trace':
         if (command.action === 'start') {
@@ -247,9 +254,10 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
         uartLength = -1;
         const enabled = sim.trace_enabled();
         if (sparc) sparc.reset();
+        else if (pc instanceof Ao486System) pc.reset();
         else if (command.releaseCycles == null) sim.reset();
         else resetBoard(sim, command.releaseCycles);
-        if (pc) pc = new Ao486Pc(sim, pc.media);
+        if (pc instanceof Ao486Pc) pc = new Ao486Pc(sim, pc.media, pc.autoStartupKey);
         if (keyboard) keyboard = new Apple2Keyboard(sim);
         syncInstruction?.();
         initializeTraceCapture(sim, enabled);

@@ -1,6 +1,6 @@
 import { pipelinePreset } from '../../rv32_pipeline/preset';
 import { sparcPreset } from '../../sparc64/preset';
-import { ao486Preset } from '../../ao486/preset';
+import { selectAo486Preset } from '../../ao486/preset';
 import { views } from '../../overview/lib/catalog';
 import {
   GENERATED_RUNNER_PRESETS,
@@ -54,7 +54,7 @@ const GENERIC_PRESET = Object.freeze({
 
 const mergedPresets: Record<string, Unsafe> = {
   generic: GENERIC_PRESET,
-  ao486: ao486Preset,
+  ao486: selectAo486Preset(typeof location === 'undefined' ? '' : location.search),
   sparc64: sparcPreset,
   riscv_pipeline: pipelinePreset,
   ...(GENERATED_RUNNER_PRESETS && typeof GENERATED_RUNNER_PRESETS === 'object' ? GENERATED_RUNNER_PRESETS : {})

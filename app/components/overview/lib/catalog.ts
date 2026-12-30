@@ -123,8 +123,12 @@ interface ViewOptions {
 export function viewLink(href: string, runner: Runner, tab: string, speed: string, { focus, demo, inset }: ViewOptions = {}) {
   const url = new URL(href);
   const view = Object.entries(views).find(([, id]) => id === tab)?.[0] ?? 'system';
+  const cpuOnly = runner === 'ao486' && url.searchParams.get('board') === 'cpu';
+  const fullWait = runner === 'ao486' && url.searchParams.get('startupKey') === 'off';
   url.hash = '';
   url.search = new URLSearchParams({ runner, view }).toString();
+  if (cpuOnly) url.searchParams.set('board', 'cpu');
+  if (fullWait) url.searchParams.set('startupKey', 'off');
   const example = demos.find(d => d.runner === runner && d.id === demo);
   if (example) url.searchParams.set('demo', example.id);
   if (focus && Object.hasOwn(blocksFor(runner), focus)) url.searchParams.set('focus', focus);

@@ -1,4 +1,5 @@
 import { createListenerGroup } from '../../../core/bindings/listener_group';
+import { isDosKeyboard } from '../../runner/lib/io_config';
 
 const unsupportedDosCharacter = /[^\x20-\x7e]/;
 
@@ -67,7 +68,7 @@ export function bindIoBindings({
   }
 
   listeners.on(input, 'paste', event => {
-    if (keyboardMode() !== 'bios') return;
+    if (!isDosKeyboard(keyboardMode())) return;
     // A single-line HTML input removes line breaks before firing input.
     // Check the complete replacement before it can join separate commands.
     const text = (event as ClipboardEvent).clipboardData?.getData('text/plain');
@@ -78,18 +79,18 @@ export function bindIoBindings({
   });
 
   listeners.on(input, 'input', () => {
-    if (keyboardMode() === 'bios') input.setCustomValidity('');
+    if (isDosKeyboard(keyboardMode())) input.setCustomValidity('');
   });
 
   function sendInput(enter: boolean) {
     const raw = input.value;
     const mode = keyboardMode();
-    if (mode === 'bios') {
+    if (isDosKeyboard(mode)) {
       // Don't submit a leftover fragment after rejecting a paste.
       if (input.validity.customError) { input.reportValidity(); return; }
       if (!validateDosLine(raw)) return;
     }
-    if (mode === 'uart' || mode === 'bios') {
+    if (mode === 'uart' || isDosKeyboard(mode)) {
       // Touch keyboards need an editable field to compose a shell command.
       // The worker batches the characters sent in the same task.
       for (const key of raw) apple2.queueKey(key);
@@ -111,7 +112,7 @@ export function bindIoBindings({
 
   listeners.on(dom.apple2ClearKeysBtn, 'click', () => {
     input.value = '';
-    if (keyboardMode() === 'bios') input.setCustomValidity('');
+    if (isDosKeyboard(keyboardMode())) input.setCustomValidity('');
     state.apple2.keyQueue = [];
     sim.refreshStatus();
   });
@@ -121,7 +122,7 @@ export function bindIoBindings({
     if (!apple2.isUiEnabled() || keyEvent.defaultPrevented || keyEvent.altKey || keyEvent.metaKey || keyEvent.ctrlKey) {
       return;
     }
-    if (keyboardMode() === 'bios') {
+    if (isDosKeyboard(keyboardMode())) {
       if (keyEvent.isComposing) return;
       if (keyEvent.key === 'Escape') {
         const display = event.currentTarget as HTMLElement;

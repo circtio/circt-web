@@ -142,6 +142,44 @@ export const OVERVIEW_STYLE = String.raw`
     aspect-ratio: 720 / 400;
     image-rendering: auto;
   }
+  #dosStartup {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 12px;
+    pointer-events: none;
+    color: #aabccd;
+    font: 500 clamp(11px, 2.5cqw, 14px)/1.5 var(--ui);
+    text-align: center;
+  }
+  #dosHardware {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 16px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 11px;
+  }
+  #dosHardware span { display: flex; align-items: center; justify-content: space-between; }
+  #dosHardware b { color: var(--text); font: 500 11px/1.4 var(--mono); }
+  #dosHardware a { color: var(--sky); }
+  #dosHardware span:last-child { justify-content: end; gap: 12px; }
+  #dosWait {
+    grid-column: 1 / -1;
+    color: var(--sky);
+    font: 500 12px/1.5 var(--ui);
+    font-variant-numeric: tabular-nums;
+  }
+  @container (max-width: 485px) {
+    #dosHardware { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 10px; }
+  }
+  @container (max-width: 840px) {
+    #ioTab:not(.is-inset) .io-display-panel:has(#dosHardware:not([hidden]) #dosWait) {
+      min-height: calc(var(--panel-height) + 78px);
+    }
+  }
   #ioTab[data-runner="cpu"] .screen-output {
     font-size: min(calc((100cqw - 22px) / 50), calc((100cqh - 24px) / 30), 18px);
   }
@@ -366,7 +404,7 @@ export const OVERVIEW_STYLE = String.raw`
   #ioTab.is-inset .inset-tools { display: flex; }
   .inset-tools button { font-size: 12px; padding: 2px 6px; min-height: 28px; border-color: transparent; background: transparent; }
   #hideInset { font-size: 19px; width: 28px; }
-  #ioTab.is-inset :is(.board-heading,.io-keyboard-panel,#systemMap,#systemActivity,.io-details) { display: none; }
+  #ioTab.is-inset :is(.board-heading,.io-keyboard-panel,#systemMap,#systemActivity,.io-details,#dosHardware) { display: none; }
   #ioTab.is-inset .io-display-panel { min-height: 0; aspect-ratio: 280/192; border: 0; }
   #ioTab.is-inset .screen-output { font: 400 1.95cqw/1.2 var(--mono); padding: 3px; }
   #ioTab.is-inset:is([data-runner="apple2"],[data-runner="mos6502"]) .screen-output { font: 400 3.2cqw/1.22 var(--mono); padding: 3px; }

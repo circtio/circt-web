@@ -15,6 +15,12 @@ function int13(pc: PcPeripherals, ax: number, cx = 1, dx = 0) {
   return [pc.read(0xedc, 2), pc.read(0xf10, 2), pc.read(0xf12, 2), pc.read(0xf14, 2), pc.read(0xf16, 1)];
 }
 
+function int16(pc: PcPeripherals, fn: number) {
+  pc.write(0xef9, 1, fn);
+  pc.write(0xefa, 1, 0);
+  return [pc.read(0xefc, 2), pc.read(0xefe, 1)];
+}
+
 test('INT 13h reports a single floppy and copies a cross-cylinder read to ES:BX', () => {
   const pc = board();
   assert.deepEqual(int13(pc, 0x0800), [0, 0x0400, 0x4f12, 0x0101, 0]);
@@ -117,11 +123,7 @@ test('PIT starts with restored vectors, prioritizes IRQ0, and leaves BDA ticks t
 
 test('INT 16h and the keyboard controller share a single queue without double delivery', () => {
   const pc = board();
-  const key = (fn: number) => {
-    pc.write(0xef9, 1, fn);
-    pc.write(0xefa, 1, 0);
-    return [pc.read(0xefc, 2), pc.read(0xefe, 1)];
-  };
+  const key = (fn: number) => int16(pc, fn);
   for (const byte of [0xff, 65, 97, 33, 10]) pc.enqueue(byte);
   assert.equal(pc.read(0x64, 1), 0x19);
   assert.deepEqual(key(1), [0x1e41, 1]);
@@ -137,6 +139,52 @@ test('INT 16h and the keyboard controller share a single queue without double de
   assert.deepEqual(key(0), [0x011b, 1]);
   assert.equal(pc.read(0x64, 1), 0x18);
   assert.equal(pc.read(0x20, 1), 0);
+});
+
+function startupDisk() {
+  const disk = new Uint8Array(1440 * 1024);
+  disk.set([0, 2, 1, 1, 0, 2, 224, 0, 64, 11, 240, 9, 0], 11);
+  for (const [i, name] of ['CONFIG  SYS', 'COMMAND COM'].entries()) {
+    const root = 19 * 512 + 32 * i;
+    disk.set(new TextEncoder().encode(name), root);
+    disk[root + 26] = i + 2; // First data sectors, LBA 33 and 34.
+    disk[root + 29] = 2; // One sector.
+  }
+  return disk;
+}
+
+test('the CPU board sends one Backspace at the first keyboard poll after reading CONFIG.SYS', () => {
+  const pc = new PcPeripherals(new Uint8Array(0x100000), startupDisk());
+  assert.deepEqual(int16(pc, 1), [0, 0]);
+  int13(pc, 0x0201, 16, 0x100);
+  assert.equal(pc.bootFile, 3);
+  assert.deepEqual(int16(pc, 2), [0, 1]); // Modifier query, no key.
+  assert.equal(pc.keyCount, 0);
+  assert.equal(pc.startupKeySent, false);
+  assert.deepEqual(int16(pc, 1), [0x0e08, 1]);
+  assert.equal(pc.startupKeySent, true);
+  assert.deepEqual(int16(pc, 0x11), [0x0e08, 1]);
+  assert.deepEqual(int16(pc, 0), [0x0e08, 1]);
+  assert.deepEqual(int16(pc, 1), [0, 0]);
+  assert.equal(pc.keyCount, 1);
+  for (const byte of [86, 69, 82, 13]) pc.enqueue(byte);
+  assert.deepEqual(Array.from({ length: 4 }, () => int16(pc, 0)[0] & 255), [86, 69, 82, 13]);
+});
+
+test('the CPU startup key respects manual input, explicit opt-out and the start of COMMAND.COM', () => {
+  for (const mode of ['typed', 'off', 'shell']) {
+    const pc = new PcPeripherals(new Uint8Array(0x100000), startupDisk(), mode !== 'off');
+    if (mode === 'typed') pc.enqueue(65);
+    int13(pc, 0x0201, 16, 0x100);
+    if (mode === 'typed') {
+      assert.deepEqual(int16(pc, 1), [0x1e41, 1]);
+      assert.deepEqual(int16(pc, 0), [0x1e41, 1]);
+    }
+    if (mode === 'shell') int13(pc, 0x0201, 17, 0x100);
+    assert.deepEqual(int16(pc, 0x11), [0, 0]);
+    assert.equal(pc.keyCount, mode === 'typed' ? 1 : 0);
+    assert.equal(pc.startupKeySent, false);
+  }
 });
 
 test('a full keyboard queue rejects overflow and reuses consumed slots in order', () => {

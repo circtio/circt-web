@@ -23,7 +23,9 @@ const bus = [
   'trace_wr_eip', 'pipeline_inst__decode_inst__eip'
 ] as const;
 
-export const pcCounters = ['floppy_sectors_read', 'floppy_sectors_written', 'floppy_last_lba', 'keyboard_count', 'floppy_boot_file'];
+export const pcCounters = [
+  'floppy_sectors_read', 'floppy_sectors_written', 'floppy_last_lba', 'keyboard_count', 'floppy_boot_file', 'startup_key_sent'
+];
 
 // All PC state belongs to the simulation worker. Only the selected signal
 // samples and the visible VGA page are transferred to the main thread.
@@ -44,9 +46,8 @@ export class Ao486Pc {
   private readRequest = -1;
   private writeRequest = -1;
   private writeData = 0;
-  private keys = 0;
 
-  constructor(sim: WasmIrSimulator, readonly media: BootMedia) {
+  constructor(sim: WasmIrSimulator, readonly media: BootMedia, readonly autoStartupKey = true) {
     this.cpu = sim.instance.exports;
     this.ctx = sim.ctx;
     this.indices = Object.fromEntries(bus.map(name => {
@@ -56,7 +57,7 @@ export class Ao486Pc {
     })) as typeof this.indices;
     prepareBoot(this.ram, media.boot0, media.boot1, media.disk);
     this.ivt = this.ram.slice(0, 0x400);
-    this.io = new PcPeripherals(this.ram, media.disk);
+    this.io = new PcPeripherals(this.ram, media.disk, autoStartupKey);
   }
 
   screen() {
@@ -70,11 +71,16 @@ export class Ao486Pc {
   }
 
   counters() {
-    return [this.io.readCount, this.io.writeCount, this.io.lastSector >>> 0, this.keys, this.io.bootFile];
+    return [this.io.readCount, this.io.writeCount, this.io.lastSector >>> 0, this.io.keyCount, this.io.bootFile,
+      Number(this.io.startupKeySent)];
   }
 
   enqueue(byte: number) {
-    if (this.io.enqueue(byte)) this.keys++;
+    this.io.enqueue(byte);
+  }
+
+  read(address: number, length: number) {
+    return this.ram.slice(address, address + length);
   }
 
   write(address: number, bytes: Uint8Array) {
