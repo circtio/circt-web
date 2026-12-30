@@ -17,6 +17,8 @@ The browser starts at Max, loads the verified media and presents the
 tests the machine. The DDR and VGA counts show that execution is advancing.
 Type `VER` after the final `A:\>` to check the DOS version.
 
+![Full AO486 in the production web simulator showing the responses to VER and ECHO CIRCT](../../../bench/results/ao486-system.png)
+
 For native use, set `CIRCT_WORKSPACE_ROOT` to an absolute path to a
 [circt-workspace](https://github.com/circtio/circt-workspace) checkout.
 Initialize its pinned MiSTer reference. Run commands below from circt-web.
@@ -111,6 +113,10 @@ with the model. The combined model is distributed under GPLv3.
 
 ## Benchmark
 
+From circt-web, use the native executable and production bundle built
+above. Set `CIRCT_WORKSPACE_ROOT` for the standalone executable and
+run one benchmark at a time.
+
 ```sh
 build/verilator/ao486-system/native/ao486-system --benchmark > /tmp/ao486-native.jsonl
 bun run bench:ao486 --compare /tmp/ao486-native.jsonl > /tmp/ao486-worker.jsonl
@@ -133,3 +139,55 @@ cursor. The third loads the production app at Max, waits for visible
 updates and submits commands using **Send line**. UI samples need not
 land on the same cycle as the fixed batches. The UI records time since
 navigation separately from time since the first running sample.
+
+### Cold boots on 30 December 2026
+
+These are medians of three cold boots per target on a Linux x86-64 VM
+with an Intel Xeon Platinum 8573C. The browser tests used headless
+Chromium 145.0.7632.6. Each trial starts with a fresh guest. The native
+build uses Clang 19.1.7 with `-O3 -march=native`. The worker uses the
+checked-in WebAssembly module in the production bundle. The rates are
+simulated system clocks per wall second through the prompt.
+
+| Target | Prompt | Range | Rate | VER complete | ECHO complete |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Native Verilator | 122.4 s | 115.8–123.6 s | 153.2 kHz | 127.8 s | 141.6 s |
+| Chromium worker | 153.5 s | 151.6–157.1 s | 122.2 kHz | 160.4 s | 176.7 s |
+| Chromium UI at Max | 169.1 s | 163.0–172.4 s | 110.8 kHz | 176.8 s | 194.9 s |
+
+Times are cumulative. The UI row starts at the first running sample.
+Including page load on the local server, the median time from navigation
+to the visible prompt was **170.2 seconds**. The screenshot above shows
+the first UI trial after both commands. Its toolbar shows the recent
+running rate, which varies during boot.
+
+The native executable and the worker matched at every fixed checkpoint
+in all three trials. The first floppy request appeared at 11.45 million
+clocks, about 61% of the way to the prompt. At 18.75 million clocks,
+the floppy controller had supplied 298 sectors. DMA had transferred
+152,576 bytes. The CPU had acknowledged 134 floppy interrupts and two
+keyboard interrupts. The VGA controller had produced 43 frames.
+
+### Effect of the startup key
+
+For comparison, one more cold boot per target used the same binaries,
+ROMs and disk with `--no-startup-key`. This table compares the time to
+the usable prompt. The UI times include page navigation.
+
+| Target | Automatic key, median of 3 | Full wait, 1 run | Time saved |
+| --- | ---: | ---: | ---: |
+| Native Verilator | 122.4 s | 489.9 s | 367.5 s |
+| Chromium worker | 153.5 s | 668.9 s | 515.5 s |
+| Chromium UI at Max | 170.2 s | 720.1 s | 549.9 s |
+
+With no input, the CPU acknowledged 37 timer ticks during the DOS key
+check and zero keyboard interrupts before the prompt. The prompt appeared
+at 77.98 million clocks. The automatic key saved **59.23 million clocks
+(76%)**. The full wait and automatic key paths produced identical VGA
+checksums at the final prompt and after each command. The worker matched
+native at all eight checkpoints with the key disabled too.
+
+The [trial data](../../../bench/results/ao486-system.json) includes
+per-run times, the shared guest checkpoints, UI samples, tool versions
+and the SHA-256 digests of the tested module and media. Timings depend on
+the host CPU, browser and system load.
