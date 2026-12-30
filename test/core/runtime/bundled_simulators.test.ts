@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { hasBundledVerilator, hasBundledPipeline, hasBundledSparc64, hasBundledTerminal, hasBundledEntry, hasBundledSimulators, hasBundledCheckpoints, hasBundledDefaults, hasBundledPlan, mediaFallbacks } from '../../../tools/bundled_simulators';
+import { hasLocalSourcePath, hasBundledVerilator, hasBundledPipeline, hasBundledSparc64, hasBundledTerminal, hasBundledEntry, hasBundledSimulators, hasBundledCheckpoints, hasBundledDefaults, hasBundledPlan, mediaFallbacks } from '../../../tools/bundled_simulators';
 import { webRoot } from '../../../tools/paths';
 import { pipelinePreset } from '../../../app/components/rv32_pipeline/preset';
 import { sparcPreset } from '../../../app/components/sparc64/preset';
@@ -15,13 +15,16 @@ test('checked-in runner presets match the published WebAssembly binaries', () =>
   const base = join(webRoot, 'app/components/runner/config/generated_presets');
   assert.deepEqual(readFileSync(base + '.ts'), readFileSync(base + '.mjs'));
   const { outputs } = JSON.parse(readFileSync(join(webRoot, 'assets/pkg/.web_build_stamp'), 'utf8'));
+  for (const [name, expected] of Object.entries(outputs)) {
+    const bytes = readFileSync(join(webRoot, 'assets/pkg', name));
+    assert.equal(hasLocalSourcePath(bytes), false, name + ' contains a local source path');
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), expected, name);
+  }
   for (const preset of Object.values(GENERATED_RUNNER_PRESETS)) {
     for (const binding of Object.values(preset.simulators)) {
       const name = basename(binding.path);
       assert.equal(binding.path, './assets/pkg/' + name);
       assert.equal(binding.sha256, outputs[name], preset.id + ' uses a stale hash for ' + name);
-      const digest = createHash('sha256').update(readFileSync(join(webRoot, binding.path))).digest('hex');
-      assert.equal(binding.sha256, digest, name);
     }
   }
 });
@@ -106,6 +109,11 @@ test('desktop prebuild requires every stamped binary and both simulation and ren
     assert.equal(hasBundledSimulators(pkg, outputs), false, name);
     writeFileSync(join(pkg, name), 'current');
   }
+  const leaked = '/tmp/linked checkout/target/out/aot_generated.rs';
+  const digest = createHash('sha256').update(leaked).digest('hex');
+  writeFileSync(join(pkg, 'ir_interpreter.wasm'), leaked);
+  assert.equal(hasBundledSimulators(pkg, { ...outputs, 'ir_interpreter.wasm': digest }), false);
+  writeFileSync(join(pkg, 'ir_interpreter.wasm'), 'current');
   writeFileSync(join(pkg, 'riscv_verilator.wasm'), 'stale');
   assert.equal(hasBundledSimulators(pkg, outputs), false);
 });

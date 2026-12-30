@@ -3,6 +3,7 @@ import { validatePlan } from '../app/components/sim/runtime/execution_plan';
 // Run with "bundle exec rake web:verify". Exercise the same ABI and metadata
 // reader as the browser, using the exact binaries served by the web bundle.
 import assert from 'node:assert/strict';
+import { hasLocalSourcePath } from './bundled_simulators';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -19,10 +20,7 @@ const interpreter = join(import.meta.dir, '..', 'assets', 'pkg', 'ir_interpreter
 
 function loadSimulator(path: string) {
   const bytes = readFileSync(path);
-  // Source locations in Rust panics and HDL assertions are visible in the
-  // distributed binaries, even in release builds. Require remapped paths.
-  const localSource = /\/(?:home|Users|workspace|tmp|private\/var\/folders)\/[^\0\r\n]{1,384}\.(?:rs|cpp|h|v)\b/;
-  assert(!localSource.test(bytes.toString('latin1')), basename(path) + ' contains a local source path');
+  assert(!hasLocalSourcePath(bytes), basename(path) + ' contains a local source path');
   return new WebAssembly.Module(bytes);
 }
 

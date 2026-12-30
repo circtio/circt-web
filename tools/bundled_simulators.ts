@@ -65,6 +65,12 @@ export function hasBundledVerilator(web: string, pkg: string, inputs: Record<str
   });
 }
 
+// Panic and assertion locations can retain absolute source paths even in
+// release binaries. Check the payload independently of its recorded hash.
+export function hasLocalSourcePath(bytes: Buffer): boolean {
+  return /\/(?:home|Users|workspace|tmp|private\/var\/folders)\/[^\0\r\n]{1,384}\.(?:rs|cpp|h|v)\b/.test(bytes.toString("latin1"));
+}
+
 export function hasBundledSimulators(pkg: string, outputs: Record<string, string>): boolean {
   const binaries = Object.entries(outputs);
   if (!binaries.length) return false;
@@ -73,7 +79,9 @@ export function hasBundledSimulators(pkg: string, outputs: Record<string, string
   }
   return binaries.every(([name, expected]) => {
     const file = resolve(pkg, name);
-    return nonEmptyFile(file) && createHash("sha256").update(readFileSync(file)).digest("hex") === expected;
+    if (!nonEmptyFile(file)) return false;
+    const bytes = readFileSync(file);
+    return !hasLocalSourcePath(bytes) && createHash("sha256").update(bytes).digest("hex") === expected;
   });
 }
 

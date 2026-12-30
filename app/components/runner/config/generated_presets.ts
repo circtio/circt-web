@@ -89,7 +89,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       },
       "compiler": {
         "path": "./assets/pkg/ir_compiler_cpu.wasm",
-        "sha256": "88424ee35eaebcd11211a7c7014f3eb4f7eb710991c5194ce0b32a2d70e32885",
+        "sha256": "ce0846bb391a3322334e56f8ccfd2e14b14543f2c3fe4e501aca7f367f0083e3",
         "model_id": "3de952d231b29fa22f33a47cb71a5806e61eefdfc23c0edd3c22588eee6bc1c6"
       }
     }
@@ -165,7 +165,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       },
       "compiler": {
         "path": "./assets/pkg/ir_compiler_mos6502.wasm",
-        "sha256": "db99715fff6845ff4c98254ba6087ab9f8b4aa3732c60371349c7288ff19e357",
+        "sha256": "28d8ded298299e04c3033cc13208cbd47761948f2cf23f78fac4b81200d1eacc",
         "model_id": "a2fd53206a36d51fbf2ce93d8908fdb87102623a36f3b801d1cbd43738ae4e87"
       }
     }
@@ -234,7 +234,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       },
       "compiler": {
         "path": "./assets/pkg/ir_compiler.wasm",
-        "sha256": "7158a700709ea46e73cbac44adb3628d51d87dda7b10a4f979b6941f34bc282d",
+        "sha256": "03943e27f294b1faf27f1a6d6f746609490c23ff83d34a38233875330cdf836b",
         "model_id": "81890173b9d54ce3058dbb6fa715243854beec028272fdcd3d16e90226dde80f"
       },
       "arcilator": {
@@ -425,7 +425,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       },
       "compiler": {
         "path": "./assets/pkg/ir_compiler_riscv.wasm",
-        "sha256": "913dfdc8e23d1d69ef598c8cbf79eb6d3e7cb22c5bc52cb7cf34f7b0bb5e4589",
+        "sha256": "de02493c286fdd468fedfcbe3fabd0dca74b4e89f05f24adfed8b4fbd5e9a750",
         "model_id": "5af20df11166133cb266cbcda2f40346f10dfa1b22ceb7e122a4a0d5f4d8169e"
       },
       "arcilator": {
@@ -538,7 +538,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       },
       "compiler": {
         "path": "./assets/pkg/ir_compiler_riscv.wasm",
-        "sha256": "913dfdc8e23d1d69ef598c8cbf79eb6d3e7cb22c5bc52cb7cf34f7b0bb5e4589",
+        "sha256": "de02493c286fdd468fedfcbe3fabd0dca74b4e89f05f24adfed8b4fbd5e9a750",
         "model_id": "5af20df11166133cb266cbcda2f40346f10dfa1b22ceb7e122a4a0d5f4d8169e"
       },
       "arcilator": {
