@@ -92,6 +92,38 @@ export const OVERVIEW_STYLE = String.raw`
     font-size: clamp(10px, min(calc((100cqw - 34px) / 24.5), calc((100cqh - 26px) / 30)), 21px);
     padding: 12px 16px;
   }
+  #gliderZoom { padding: 4px 9px; font-size: 12px; min-height: 32px; }
+  #gliderDetail:not([hidden]) {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    background: #050c14;
+  }
+  #apple2TextScreen:focus-visible + #gliderDetail { outline: 2px solid var(--accent); outline-offset: -3px; }
+  #gliderDetail > div {
+    display: grid;
+    width: min(96cqw, 134cqh);
+    background:
+      linear-gradient(#416587 0 0) var(--wrap-x) 0 / 1px 100% no-repeat,
+      linear-gradient(#416587 0 0) 0 var(--wrap-y) / 100% 1px no-repeat;
+    font: 700 min(3.2cqw, 4.4cqh)/1 var(--mono);
+    color: #08222a;
+  }
+  #gliderDetail span {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+    margin: 1px;
+    border-radius: 12%;
+    background: #65ead0;
+  }
+  #gliderDetail span:empty { background: #102031; }
+  @media (prefers-reduced-motion: no-preference) {
+    #gliderDetail span:empty { transition: background-color .32s ease-out; }
+  }
   #dosBoot { display: flex; align-items: center; color: var(--muted); font-size: 12px; }
   #dosBoot span { display: flex; align-items: center; gap: 6px; }
   #dosBoot span + span::before {

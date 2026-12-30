@@ -15,6 +15,7 @@ import { ActivitySampler, type ActivityBatch, type ActivitySnapshot } from './li
 import { blocksFor, boards, demos, isSerial, knownRunner, linkedDemo, viewLink, views, type Block, type Demo, type Runner } from './lib/catalog';
 import { ActivityTime, History, MemoryActivity, hex } from './lib/history';
 import { activityPanel, gallery, systemMap } from './ui/templates';
+import { GliderDetail } from './ui/glider';
 
 type Pins = ConstructorParameters<typeof ActivitySampler>[1];
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -31,6 +32,9 @@ export class SystemOverview {
   private readonly root = byId('ioTab');
   private readonly rate = byId('achievedSpeed');
   private readonly shell = byId('appShell');
+  private readonly gliderZoom = byId<HTMLButtonElement>('gliderZoom');
+  private readonly gliderView = byId('gliderDetail');
+  private glider?: GliderDetail;
   private readonly pipeline = byId('pipelineDisplay');
   private readonly sparc = byId('sparcDisplay');
   private readonly boot = byId('dosBoot');
@@ -80,6 +84,7 @@ export class SystemOverview {
       this.dialog.showModal();
     });
     button('shareView', () => this.share());
+    button('gliderZoom', () => this.showGliderDetail(this.gliderView.hidden));
     button('presentView', () => this.presentation(!this.shell.classList.contains('presenting')));
     button('returnToSystem', () => {
       this.app.shell.setActiveTab('ioTab');
@@ -149,7 +154,10 @@ export class SystemOverview {
     this.focus = this.demo?.block;
     this.pins = this.runtime.sim as Pins;
     this.root.dataset.runner = this.runner;
-    byId('screenName').textContent = boards[this.runner].screen;
+    this.gliderZoom.hidden = this.demo?.id !== 'glider';
+    this.gliderView.replaceChildren();
+    this.glider = this.gliderZoom.hidden ? undefined : new GliderDetail(this.gliderView);
+    this.showGliderDetail(!!this.glider);
     byId('apple2HiresCanvas').setAttribute('aria-label', this.runner === 'ao486' ? 'VGA text display' : 'Graphics display');
     this.pipeline.hidden = this.runner !== 'riscv_pipeline';
     this.sparc.hidden = this.runner !== 'sparc64';
@@ -241,7 +249,14 @@ export class SystemOverview {
     this.screenBytes(guest.mailboxBase, packet.subarray(0, guest.mailboxSize));
   }
 
+  private showGliderDetail(show: boolean) {
+    this.gliderView.hidden = !show;
+    this.gliderZoom.textContent = show ? 'Full 80 × 24' : 'Zoom corners';
+    byId('screenName').textContent = show ? 'Glider · 20 × 14' : boards[this.runner].screen;
+  }
+
   screenBytes(start: number, bytes: Uint8Array) {
+    if (this.glider && start === 0x0800 && this.pins === this.runtime.sim) this.glider.update(bytes);
     if (this.runner === 'ao486' && this.pins === this.runtime.sim) this.updateBoot(!this.state.cycle);
     if (!this.enabled || !this.visible || !this.pins || this.pins !== this.runtime.sim) return;
     const changed = this.memory.screenBytes(start, bytes);
@@ -280,6 +295,7 @@ export class SystemOverview {
 
   private unavailable() {
     this.pins = undefined;
+    this.gliderZoom.hidden = this.gliderView.hidden = true;
     this.snapshot = undefined;
     this.metrics.hidden = true;
     render(html`<p class="map-notice">Select a runner and choose Load. See the event log for details.</p>`, this.map);

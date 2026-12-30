@@ -48,7 +48,7 @@ local build. Choosing a demo starts a new run in the same tab.
 | --- | --- |
 | `?runner=apple2&demo=video` | Press a letter to change the colors of the lines drawn by the 6502. |
 | `?runner=apple2&demo=keyboard` | Type to follow a character through the keyboard latch into screen RAM. |
-| `?runner=cpu&demo=glider` | Follow the glider across the CPU8 text screen. |
+| `?runner=cpu&demo=glider` | Follow the glider across the screen edges. The zoom joins the four corners. Choose **Full 80 × 24** to see the original text page. |
 | `?runner=cpu&demo=mandelbrot&speed=max` | Watch the CPU8 compute a fractal one character at a time. |
 | `?runner=mos6502&demo=cycles` | Follow the 6502 as it writes successive letters. |
 | `?runner=gameboy&demo=lcd` | Hold Right to invert the scrolling skyline's palette. |

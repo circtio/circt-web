@@ -96,7 +96,7 @@ export function describeBlock(runner: Runner, block: Block) {
 export const demos = [
   { id: 'video', runner: 'apple2', block: 'display', title: 'Drawing with memory', note: 'The 6502 draws grid lines in $2000–$3FFF. Focus the display and press a letter to change their color.' },
   { id: 'keyboard', runner: 'apple2', block: 'input', title: 'Keyboard echo', note: 'Focus the display and type. The 6502 reads the keyboard latch at $C000 and copies each character to screen RAM.' },
-  { id: 'glider', runner: 'cpu', block: 'memory', title: 'A glider in RAM', note: 'Each # marks a live cell. The CPU8 copies successive glider patterns into the 80 × 24 screen, wrapping at the edges.' },
+  { id: 'glider', runner: 'cpu', block: 'memory', title: 'A glider in RAM', note: 'The CPU8 writes each # into screen RAM. Zoom joins the four corners so you can follow the glider across the edges.' },
   { id: 'mandelbrot', runner: 'cpu', block: 'cpu', title: 'Computing a fractal', note: 'The CPU8 uses fixed-point arithmetic to draw the Mandelbrot set. Each result becomes a dot or a # in screen RAM.' },
   { id: 'cycles', runner: 'mos6502', block: 'cpu', title: 'Inside the 6502', note: 'Follow the program counter and bus as a short program writes to screen memory.' },
   { id: 'lcd', runner: 'gameboy', block: 'display', title: 'Scanning the LCD', note: 'The CPU scrolls the skyline by one pixel every frame. Hold Right to invert the LCD palette.' },

@@ -124,8 +124,27 @@ test('hardware demos boot the selected board without external game media and acc
         await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.split('\n')[4].startsWith('CIRCT 123!'));
         await page.waitForFunction(() => document.querySelector('#apple2KeyStatus')!.textContent!.endsWith('0'));
       } else if (demo.id === 'glider') {
-        await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.includes('#'));
+        await page.waitForSelector('#gliderDetail span:not(:empty)');
+        await page.uncheck('#sampleActivity');
+        // Both views must represent the same RAM read, even if the guest is
+        // between erasing one pattern and drawing the next.
+        const [crop, zoom] = await page.evaluate(() => {
+          const screen = document.querySelector('#apple2TextScreen')!.textContent!.split('\n');
+          const rows = [...screen.slice(-4), ...screen.slice(0, 10)];
+          return [
+            rows.map(row => row.slice(-7) + row.slice(0, 13)).join(''),
+            Array.from(document.querySelectorAll('#gliderDetail span'), el => el.textContent || ' ').join('')
+          ];
+        });
+        assert.equal(zoom.length, 20 * 14);
+        assert.equal(zoom, crop);
+        await page.click('#gliderZoom');
+        assert.equal(await page.isVisible('#gliderDetail'), false);
+        assert.equal(await page.isVisible('#apple2TextScreen'), true);
+        await page.click('#gliderZoom');
+        await page.waitForSelector('#gliderDetail span:not(:empty)');
       } else if (demo.id === 'mandelbrot') {
+        assert.equal(await page.isVisible('#gliderZoom'), false);
         await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.startsWith('########'));
         await page.setViewportSize({ width: 1121, height: 820 });
         assert.equal(await page.locator('#apple2TextScreen').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
