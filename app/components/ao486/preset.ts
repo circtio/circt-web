@@ -2,7 +2,6 @@ import { ao486Model } from './model';
 import { ao486SystemModel } from './system_model';
 
 const base = {
-  id: 'ao486',
   autoStartupKey: true,
   preferredTab: 'ioTab',
   preferredBackend: 'verilator',
@@ -22,6 +21,7 @@ const io = {
 
 export const ao486Preset = {
   ...base,
+  id: 'ao486',
   label: 'AO486 · Full system · MS-DOS 6.22',
   simIrPath: './assets/ao486/system_ports.json',
   explorerIrPath: './assets/ao486/system_hierarchy.json',
@@ -35,10 +35,11 @@ export const ao486Preset = {
   }
 };
 
-// The original CPU-only model and its worker bus are still available for
+// The CPU-only model with compiled host peripherals is available for
 // comparison. A failed full-system load never silently changes the board.
 export const ao486CpuPreset = {
   ...base,
+  id: 'ao486_cpu',
   label: 'AO486 · CPU only · MS-DOS 6.22',
   simIrPath: './assets/ao486/ports.json',
   explorerIrPath: './assets/ao486/hierarchy.json',
@@ -51,8 +52,24 @@ export const ao486CpuPreset = {
   }
 };
 
-export function selectAo486Preset(search: string) {
+type Ao486Runner = 'ao486' | 'ao486_cpu';
+
+export function isAo486Runner(id: unknown): id is Ao486Runner {
+  return id === 'ao486' || id === 'ao486_cpu';
+}
+
+// Resolve old links once, before the selector or a demo picks its board.
+// Explicit board names take precedence over a stale board=cpu parameter.
+export function ao486RunnerId(params: URLSearchParams): Ao486Runner | undefined {
+  const runner = params.get('runner');
+  if (runner === 'ao486_system') return 'ao486';
+  if (runner === 'ao486' && params.get('board') === 'cpu') return 'ao486_cpu';
+  return isAo486Runner(runner) ? runner : undefined;
+}
+
+export function selectAo486Preset(search: string, id?: Ao486Runner) {
   const params = new URLSearchParams(search);
-  const preset = params.get('board') === 'cpu' ? ao486CpuPreset : ao486Preset;
+  if (!params.has('runner')) params.set('runner', 'ao486');
+  const preset = (id ?? ao486RunnerId(params)) === 'ao486_cpu' ? ao486CpuPreset : ao486Preset;
   return params.get('startupKey') === 'off' ? { ...preset, autoStartupKey: false } : preset;
 }

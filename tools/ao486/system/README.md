@@ -17,6 +17,39 @@ The browser starts at Max, loads the verified media and presents the
 tests the machine. The DDR and VGA counts show that execution is advancing.
 Type `VER` after the final `A:\>` to check the DOS version.
 
+### Read the system map
+
+Choose **AO486 · Full system** to see every direct instance of `system.v`
+plus external DDR. The first row follows CPU requests through L2 to RAM.
+The other rows show the I/O bus and controllers. Select a component for
+its total and units. **Explore** opens its schematic with the display
+still visible. For the smaller CPU-only map, use
+`?runner=ao486_cpu&demo=dos-cpu`.
+
+The [compiled sampler](activity.hpp) observes accepted strobes, interrupt
+edges and writebacks on the system clock. It reads the VGA controller's
+valid signal because the cache holds each byte read for two clocks.
+The [map](../../../app/components/ao486/system_activity.ts) uses differences
+between 32-bit counters, so a short burst between paints still registers.
+Each light fades after activity. The bars show the last six seconds of
+running time in 125 ms intervals on a logarithmic scale. **Pause** freezes
+them. **Reset** clears the totals. A device with no events shows **Idle**.
+The map runs without waveform capture.
+
+| Block | What increments the total |
+| --- | --- |
+| AO486 | Pipeline writebacks, including iterations of string instructions |
+| L2 cache, DDR | Accepted cache requests including DMA, or external read and write requests. Each DDR burst counts once. |
+| I/O bus | All port reads and writes, including unmapped addresses |
+| DMA, floppy | DMA register accesses plus bytes written to RAM, or floppy register accesses plus sectors read |
+| PIC, PIT, RTC | Register accesses plus interrupt acknowledgements on the PIC or rising IRQ edges on the timers |
+| VGA | Port accesses, bytes read or written through the VGA interface and vertical sync pulses |
+| PS/2 | Port accesses, including port 61h shared with the PIT, plus acknowledged keyboard interrupts |
+| IDE 0 and 1, joystick, sound, UART 1 and 2, MPU | Accesses to the respective device ports |
+
+These totals use different units. One disk read can produce many DMA
+events, a floppy interrupt and changes to the display.
+
 ![Full AO486 in the production web simulator showing the responses to VER and ECHO CIRCT](../../../bench/results/ao486-system.png)
 
 For native use, set `CIRCT_WORKSPACE_ROOT` to an absolute path to a
@@ -51,7 +84,7 @@ Use `--no-startup-key` or append `&startupKey=off` to the browser URL
 for an unassisted boot. This leaves all clocks, controller logic and the
 disk unchanged. The separate CPU-only runner (`&board=cpu`) sends the
 same key via its existing host keyboard when the guest polls INT 16h.
-Only that legacy runner uses the host peripheral and BIOS patches.
+Only the CPU-only model uses host peripherals and BIOS patches.
 
 ## Hardware boundary
 
@@ -93,7 +126,21 @@ Set `VERILATOR`, `GHDL` or `CXX` to override the default tools. The
 builder stages files outside the upstream checkout. Use `-j 2` to
 limit parallel compiles.
 
+The optional native `--pgo` build needs Clang, compiler-rt's profiling
+runtime and a matching `llvm-profdata`. Training uses 450,000 BIOS clocks
+with the selected media, then a separate build uses the profile. It
+does not alter the board clocks or skip POST. Subsequent runs reuse
+matching objects and profiles. Both native builds target the local CPU
+with `-march=native`. Use a fresh build directory after changing machines.
+
 ```sh
+CXX=clang++-19 LLVM_PROFDATA=llvm-profdata-19 python3 tools/ao486/system/build.py --native --pgo -j 2 --run --benchmark
+```
+
+To verify the build and hardware, run the following from circt-web.
+
+```sh
+python3 -B -m unittest discover -s tools/ao486/system/test
 # Build both executables and run the hardware checks.
 python3 tools/ao486/system/build.py --test
 # Regenerate and compare every shipped full-system artifact.
@@ -139,14 +186,17 @@ cursor. The third loads the production app at Max, waits for visible
 updates and submits commands using **Send line**. UI samples need not
 land on the same cycle as the fixed batches. The UI records time since
 navigation separately from time since the first running sample.
+At the prompt and after `ECHO`, the UI JSON also includes the 18 visible
+totals as `map_*` fields. Set `CIRCT_AO486_SCREENSHOT` to a PNG path to
+save that final screen.
 
-### Cold boots on 30 December 2026
+### Initial full-board measurements before the device map
 
 These are medians of three cold boots per target on a Linux x86-64 VM
 with an Intel Xeon Platinum 8573C. The browser tests used headless
 Chromium 145.0.7632.6. Each trial starts with a fresh guest. The native
 build uses Clang 19.1.7 with `-O3 -march=native`. The worker uses the
-checked-in WebAssembly module in the production bundle. The rates are
+original WebAssembly module in the production bundle. The rates are
 simulated system clocks per wall second through the prompt.
 
 | Target | Prompt | Range | Rate | VER complete | ECHO complete |
@@ -157,8 +207,7 @@ simulated system clocks per wall second through the prompt.
 
 Times are cumulative. The UI row starts at the first running sample.
 Including page load on the local server, the median time from navigation
-to the visible prompt was **170.2 seconds**. The screenshot above shows
-the first UI trial after both commands. Its toolbar shows the recent
+to the visible prompt was **170.2 seconds**. The toolbar shows the recent
 running rate, which varies during boot.
 
 The native executable and the worker matched at every fixed checkpoint

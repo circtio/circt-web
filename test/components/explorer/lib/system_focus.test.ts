@@ -65,7 +65,7 @@ test('AO486 map targets focus the hardware interface even when host counters are
     names: [...Object.values(pins), 'keyboard_count', 'floppy_last_lba', 'floppy_sectors_read', 'floppy_sectors_written']
   });
   for (const [block, name] of Object.entries(pins)) {
-    assert.deepEqual(open(model, 'ao486', block), {
+    assert.deepEqual(open(model, 'ao486_cpu', block), {
       path: 'top', signal: { signalName: name, liveName: name, centerOnOpen: true }
     });
   }

@@ -1,5 +1,6 @@
 import { SparcBoard } from '../../sparc64/board';
 import { Ao486Pc, pcCounters } from '../../ao486/pc';
+import { isAo486Runner } from '../../ao486/preset';
 import { Ao486System } from '../../ao486/system';
 import { readMemoryWindow, writeMappedKey } from '../services/machine_io';
 import { Apple2Keyboard, hasApple2Keyboard } from '../services/apple2_keyboard';
@@ -43,7 +44,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
       io.enabled = true;
       watches.push(...io.ioConfig.watchSignals);
       log.push('SPARC64 ready. Both cores will run the sum of squares program.');
-    } else if (init.preset.id === 'ao486') {
+    } else if (isAo486Runner(init.preset.id)) {
       if (!init.pcMedia || sim.runner_kind() !== 'ao486') throw new Error('AO486 requires its CPU and boot media');
       const autoStartupKey = init.preset.autoStartupKey !== false;
       pc = io.ioConfig.api === 'ao486_system'

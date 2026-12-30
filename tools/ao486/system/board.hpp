@@ -8,6 +8,7 @@
 
 #include "Vsystem.h"
 #include "Vsystem___024root.h"
+#include "activity.hpp"
 #include "devices.hpp"
 
 // These taps never drive the design. The only connections to the machine
@@ -25,6 +26,7 @@ class Board {
 
   std::unique_ptr<Vsystem> top;
   Devices devices;
+  SystemActivity activity;
   uint64_t cycles = 0;
   uint32_t ddram_reads = 0, ddram_writes = 0, dma_bytes = 0, irq_count = 0;
   uint32_t irq6_count = 0, irq1_count = 0;
@@ -48,6 +50,7 @@ class Board {
       std::memcpy(ram.data() + 0xc0000, vgafw.data(), vga_size);
     }
     devices.reset(disk.empty() ? nullptr : disk.data(), hz, ram_size >> 20);
+    activity = {};
     cycles = 0;
     ddram_reads = ddram_writes = dma_bytes = irq_count = irq6_count = irq1_count = 0;
     frames = vga_writes = speaker_toggles = bios_post_code = 0;
@@ -64,7 +67,8 @@ class Board {
     top->eval();
   }
 
-  void run(uint32_t ticks) {
+  // The native benchmark does not need the browser's activity counters.
+  template<bool observe = false> void run(uint32_t ticks) {
     auto& t = *top;
     for (; ticks; --ticks) {
       t.reset = cycles < reset_cycles;
@@ -77,6 +81,7 @@ class Board {
       }
       clocks(0);
       t.eval();
+      if constexpr (observe) activity.sample(*t.rootp, t.reset);
       // The cache uses 64-bit word addresses. Accept the command on this
       // edge, then return one beat per clock starting on the next edge.
       if (t.DDRAM_RD) {
@@ -92,9 +97,10 @@ class Board {
         dma_bytes += 1 + BOARD_NET(dma_16bit);
       if (BOARD_NET(interrupt_done)) {
         ++irq_count;
-        if (BOARD_NET(interrupt_vector) == 8) devices.timer_irq(auto_startup_key);
-        irq1_count += BOARD_NET(interrupt_vector) == 9;
-        irq6_count += BOARD_NET(interrupt_vector) == 14;
+        const unsigned irq = SystemActivity::irq(BOARD_NET(interrupt_vector), BOARD_NET(pic__DOT__sla_select));
+        if (irq == 0) devices.timer_irq(auto_startup_key);
+        irq1_count += irq == 1;
+        irq6_count += irq == 6;
       }
       if (BOARD_NET(iobus_write) && BOARD_NET(iobus_address) == 0x80)
         bios_post_code = BOARD_NET(iobus_writedata);

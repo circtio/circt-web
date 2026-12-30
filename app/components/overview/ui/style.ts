@@ -136,7 +136,7 @@ export const OVERVIEW_STYLE = String.raw`
   @container (max-width: 414px) {
     #dosBoot span:not([aria-current="step"]), #dosBoot span + span::before { display: none; }
   }
-  #ioTab[data-runner="ao486"] .hires-canvas {
+  #ioTab:is([data-runner="ao486"], [data-runner="ao486_cpu"]) .hires-canvas {
     background: #000;
     padding: clamp(6px, 1.8cqw, 14px);
     aspect-ratio: 720 / 400;
@@ -194,8 +194,8 @@ export const OVERVIEW_STYLE = String.raw`
   .io-keyboard-panel .ui-icon { color: var(--muted); width: 18px; height: 18px; }
   #apple2KeyInput { width: 48px; text-align: center; }
   #apple2KeyStatus { margin-left: auto; font-size: 11px; white-space: nowrap; }
-  #ioTab:is([data-runner="riscv"], [data-runner="riscv_linux"], [data-runner="riscv_pipeline"], [data-runner="ao486"]) #apple2KeyStatus { display: none; }
-  #ioTab:is([data-runner="riscv"], [data-runner="riscv_linux"], [data-runner="riscv_pipeline"], [data-runner="ao486"]) #apple2KeyInput {
+  #ioTab:is([data-runner="riscv"], [data-runner="riscv_linux"], [data-runner="riscv_pipeline"], [data-runner="ao486"], [data-runner="ao486_cpu"]) #apple2KeyStatus { display: none; }
+  #ioTab:is([data-runner="riscv"], [data-runner="riscv_linux"], [data-runner="riscv_pipeline"], [data-runner="ao486"], [data-runner="ao486_cpu"]) #apple2KeyInput {
     flex: 1;
     min-width: 0;
     text-align: left;
@@ -329,7 +329,7 @@ export const OVERVIEW_STYLE = String.raw`
     font-size: 13px;
   }
   .map-info strong { font-weight: 600; }
-  .map-info .drive-stats {
+  .map-info :is(.drive-stats, .device-total, .last-sector) {
     display: inline-block;
     margin-inline-start: 8px;
     color: var(--sky);
@@ -344,6 +344,74 @@ export const OVERVIEW_STYLE = String.raw`
   }
   .map-notice { padding: 18px; }
   #exploreBlock { flex: none; color: var(--accent); background: var(--accent-bg); border-color: transparent; font-size: 12px; }
+
+  #ioTab[data-runner="ao486"] #systemMap { container-type: inline-size; }
+  .board-key { margin-right: auto; padding-left: 6px; color: var(--muted); font: 12px var(--ui); }
+  .board-space {
+    display: flex;
+    padding: 6px clamp(8px, 2cqw, 16px);
+    --ink: var(--sky);
+  }
+  .board-grid {
+    position: relative;
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0,1fr));
+    grid-template-rows: repeat(6, minmax(60px, 1fr));
+    --gap: clamp(4px, 1.3cqw, 10px);
+  }
+  .board-grid .map-routes { overflow: visible; }
+  #ioTab .board-grid [data-block="ao486"] { --ink: var(--accent); }
+  #ioTab .board-grid :is([data-block="cache"], [data-block="ddr"]) { --ink: var(--violet); }
+  #ioTab .board-grid :is([data-block="pic"], [data-block="pit"], [data-block="rtc"]) { --ink: var(--warn); }
+  #ioTab .board-grid :is([data-block="vga"], [data-block="ps2"], [data-block="joystick"]) { --ink: var(--live); }
+  #ioTab .board-grid :is([data-block="uart1"], [data-block="uart2"], [data-block="mpu"]) { --ink: var(--rose); }
+  .board-grid .device {
+    position: relative;
+    inset: auto;
+    transform: none;
+    display: grid;
+    grid-template-rows: auto auto;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 2px 10px;
+    justify-content: stretch;
+    align-content: center;
+    text-align: left;
+    margin: 6px var(--gap);
+    border-radius: 6px;
+    width: auto;
+    height: auto;
+    max-width: none;
+    min-width: 0;
+    padding: 4px clamp(7px, 1.7cqw, 14px);
+    box-shadow: none;
+  }
+  .board-grid .device strong { font-size: clamp(11px, 2.1cqw, 14px); grid-column: 1 / -1; }
+  .board-grid .device .map-light { top: 10px; right: 10px; }
+  .board-grid .device span { font-size: clamp(10px, 1.9cqw, 13px); }
+  .board-grid .device:is([data-count="0"], :not([data-count])):not(:hover, [aria-pressed="true"]) {
+    color: var(--muted);
+    border-color: var(--border);
+    background: var(--bg-1);
+  }
+  .board-grid .device[data-count="0"] span { color: var(--muted); }
+  .device-history {
+    width: 100%; height: 16px; stroke: var(--ink);
+    stroke-width: 3;
+    background: linear-gradient(var(--border),var(--border)) bottom / 100% 1px no-repeat;
+  }
+  @container (max-width: 460px) {
+    .board-grid .device { column-gap: 4px; padding: 3px 6px; }
+    .board-grid .device .map-light { width: 5px; height: 5px; right: 6px; }
+    .board-key { font-size: 10px; padding: 0; }
+  }
+  @container (max-width: 385px) {
+    .board-grid { grid-template-rows: repeat(6, 70px); }
+    .board-grid .device { grid-template-columns: minmax(0, 1fr); }
+    .device-history { height: 10px; }
+    .board-grid .device strong { font-size: 10px; }
+    .board-key { display: none; }
+  }
 
   #systemActivity, .io-details { grid-column: 1 / -1; }
   #systemActivity { padding: 13px 16px 16px; contain: layout paint; }

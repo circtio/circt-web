@@ -1,3 +1,4 @@
+import { isAo486Runner } from '../../ao486/preset';
 import { canSamplePin, type SnapshotSource } from '../../sim/runtime/backend_defs';
 
 /** A sample is a view of the latest accepted machine state, never an instruction trace. */
@@ -148,7 +149,7 @@ function strobes(read: Sample, write: Sample) {
 // The last eight bytes of each interleaved Apple II row group are unused.
 function screenAddress(runner: string, address: number | null) {
   if (address == null) return false;
-  if (runner === 'ao486') return address >= 0xb8000 && address < 0xb8000 + 80 * 25 * 2;
+  if (isAo486Runner(runner)) return address >= 0xb8000 && address < 0xb8000 + 80 * 25 * 2;
   if (runner === 'cpu') return address >= 0x800 && address < 0x800 + 80 * 24;
   if (runner !== 'apple2' && runner !== 'mos6502') return false;
   return (address & 0x7f) < 120 && ((address >= 0x400 && address < 0x800)
@@ -246,6 +247,7 @@ export class ActivitySampler {
         this.display = new Meter('Result', 32, () => (stores() ?? 0) & 2 ? result() : null);
         break;
       }
+      case 'ao486_cpu':
       case 'ao486': {
         this.cpu = meter('EIP', 32, 'trace_wr_eip');
         const address = read('avm_address');
@@ -311,7 +313,7 @@ export class ActivitySampler {
     this.time = now;
     const view = this.snapshot;
     const operation = this.direction();
-    const ao486 = this.runner === 'ao486';
+    const ao486 = isAo486Runner(this.runner);
     const data = operation === 'write' ? this.dataOut()
       : operation === 'read' || this.runner === 'apple2' || ao486 ? this.dataIn() : null;
     this.cpu.observe(first, fade);

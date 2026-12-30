@@ -79,6 +79,9 @@ test('the board runs one WASM batch, retries a full PS/2 queue in order and disc
   for (const byte of [65, 255, 66, 67, 68]) system.enqueue(byte);
   assert.deepEqual(keys, [65]);
   keys.length = 0;
+  for (const count of [-1, 1.5, NaN, 0x100000001]) assert.throws(() => system.run(count), RangeError);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(keys, []);
   system.run(1234);
   assert.deepEqual(keys, [66]);
   system.reset();

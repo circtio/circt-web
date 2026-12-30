@@ -7,6 +7,7 @@ import { createExplorerInspectorController } from '../../../app/components/explo
 import { collectConnectionRows } from '../../../app/components/explorer/lib/inspector_model';
 import { buildComponentModel } from '../../../app/components/explorer/lib/model_utils';
 import { focusSystemComponent } from '../../../app/components/explorer/lib/system_focus';
+import { blocksFor } from '../../../app/components/overview/lib/catalog';
 import type { ComponentNode, ExplorerStateLike } from '../../../app/components/explorer/lib/types';
 
 const load = (name: string) => parseIrMeta(readFileSync(new URL(`../../../assets/ao486/${name}.json`, import.meta.url), 'utf8'));
@@ -85,14 +86,20 @@ test('each AO486 overview component focuses a rendered, sampled hardware pin', (
   }
 });
 
-test('system.v opens five live HDL interfaces and exposes the timing, DMA and interrupt controllers', () => {
+test('the board map covers every system.v instance and opens each at a live HDL port', () => {
   const { pins, model, top: root, state: { components }, graph } = explorer('system_');
   assert.equal(root.name, 'system');
   const modules = root.children.map(id => model.nodes.get(id)!.name);
-  for (const device of ['ao486', 'cache', 'floppy', 'ps2', 'vga', 'pit', 'rtc', 'dma', 'pic', 'iobus']) {
-    assert.ok(modules.includes(device), device);
-  }
+  assert.equal(modules.length, 17);
+  assert.deepEqual(Object.keys(blocksFor('ao486')).sort(), [...modules, 'ddr'].sort());
   const blocks = {
+    ao486: ['ao486', 'avm_address'], cache: ['cache', 'CPU_ADDR'], ddr: ['top', 'DDRAM_ADDR'],
+    iobus: ['iobus', 'bus_address'], dma: ['dma', 'dma_2_ack'], pic: ['pic', 'interrupt_do'],
+    pit: ['pit', 'irq'], rtc: ['rtc', 'irq'], vga: ['vga', 'vga_horiz_sync'],
+    ide0: ['ide0', 'io_read'], ide1: ['ide1', 'io_read'], ps2: ['ps2', 'ps2_kbclk'],
+    joystick: ['joystick', 'read'], sound: ['sound', 'sb_cs'], mpu: ['mpu', 'cs'],
+    uart1: ['uart1', 'cs'], uart2: ['uart2', 'cs'],
+    // Original shared links still reach the same devices.
     cpu: ['ao486', 'avm_address'], memory: ['cache', 'CPU_ADDR'],
     display: ['vga', 'vga_horiz_sync'], input: ['ps2', 'ps2_kbclk'], floppy: ['floppy', 'dma_req']
   };

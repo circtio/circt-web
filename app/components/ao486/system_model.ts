@@ -1,7 +1,7 @@
 // Generated from MiSTer system.v by tools/ao486/system/build.py.
 export const ao486SystemModel = {
   path: './assets/pkg/ao486_system.wasm',
-  sha256: '21a866ad30ce96ea37eac735898c612ef30774d1d3780d80449e04e01370cfa6',
-  pins: '74085561a38a7f80fe7898b714c8c8b68ab0c6bcaf9452857463b5cc7d111842',
-  source: '224df34e7d07c7cc44f9d8cccc6ae18d95e4313b4f08509b98ce51a91a8f4557'
+  sha256: '5d88c47603fa85a6a846d026c623c1d6c53a13f26ee6b4c6bfca5ec1cc7f1264',
+  pins: '2f00092f22d41201ecd0f76644cc50b35d63a08ff9ff1d9f92f41ad78d3d3efc',
+  source: '08b319e5e3ca738c71eaf2b9367e06ed3717bd8370b270bfec9cea3bc96ad585'
 };

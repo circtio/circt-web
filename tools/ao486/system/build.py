@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 sys.dont_write_bytecode = True
@@ -24,12 +25,12 @@ CXX = os.environ.get("CXX", "c++")
 VL = os.environ.get("VERILATOR", "verilator")
 
 
-def run(build, *cmd, log=None):
+def run(build, *cmd, log=None, env=None):
     if log is None:
-        subprocess.run(cmd, cwd=build, check=True)
+        subprocess.run(cmd, cwd=build, check=True, env=env)
         return
     with (build / log).open("w") as out:
-        result = subprocess.run(cmd, cwd=build, stdout=out, stderr=subprocess.STDOUT)
+        result = subprocess.run(cmd, cwd=build, stdout=out, stderr=subprocess.STDOUT, env=env)
     if result.returncode:
         lines = (build / log).read_text().splitlines()
         print("\n".join([line for line in lines[:-25] if "error" in line.lower()][:10] + lines[-25:]),
@@ -45,12 +46,12 @@ def digest(files, args):
     return h.hexdigest()
 
 
-def compile_model(build, jobs, wasm):
-    target = "wasm" if wasm else "native"
+def compile_model(build, jobs, wasm, *, target=None, compiler=None, extra=(), profile=None):
+    target = target or ("wasm" if wasm else "native")
     dest = build / target
-    dest.mkdir(exist_ok=True)
+    dest.mkdir(parents=True, exist_ok=True)
     include = Path(subprocess.check_output([VL, "--getenv", "VERILATOR_ROOT"], text=True).strip()) / "include"
-    compiler = "em++" if wasm else CXX
+    compiler = compiler or ("em++" if wasm else CXX)
     flags = ["-Iobj", f"-I{include}", f"-I{include / 'vltstd'}", "-include", "cstdint",
              "-std=c++17", "-O3", "-DNDEBUG"]
     runtime = [include / "verilated.cpp", include / "verilated_threads.cpp"]
@@ -58,7 +59,7 @@ def compile_model(build, jobs, wasm):
         flags.extend(["-DVL_IGNORE_UNKNOWN_ARCH", "-fno-stack-protector", "-frtti"])
         host = [HERE / "compat.cpp", HERE / "wasm.cpp"]
     else:
-        flags.extend(["-march=native", "-pthread"])
+        flags.extend(["-march=native", "-pthread", *extra])
         runtime.append(include / "verilated_dpi.cpp")
         host = [HERE / "main.cpp"]
     obj = build / "obj"
@@ -72,7 +73,10 @@ def compile_model(build, jobs, wasm):
     # Verilator rewrites header mtimes on re-elaboration. Reuse compiled
     # objects only if tool versions, flags, headers and source content match.
     versions = [subprocess.check_output([exe, "--version"], text=True) for exe in (compiler, VL)]
-    common = digest(sorted(obj.glob("*.h")), [compiler, flags, versions])
+    dependencies = sorted(obj.glob("*.h"))
+    if profile:
+        dependencies.append(profile)
+    common = digest(dependencies, [compiler, flags, versions])
     host_headers = sorted(HERE.glob("*.hpp")) + [HERE / "pins.def"]
 
     def compile_source(source):
@@ -98,9 +102,66 @@ def compile_model(build, jobs, wasm):
             *(f"-Wl,--export={name}" for name in EXPORTS), "-o", output, *objects)
     else:
         output = dest / "ao486-system"
-        run(build, compiler, "-pthread", *objects, "-latomic", "-o", output)
+        run(build, compiler, "-pthread", *extra, *objects, "-latomic", "-o", output)
     print(output, flush=True)
     return output
+
+
+def pgo_tools():
+    # Resolve relative tool paths before changing into the build directory.
+    # Preserve the clang++ symlink name: it selects C++ mode in the driver.
+    compiler = shutil.which(os.environ.get("CXX", "clang++"))
+    version = subprocess.check_output([compiler, "--version"], text=True) if compiler else ""
+    match = re.search(r"clang version (\d+)", version, re.IGNORECASE)
+    if not match:
+        raise ValueError("--pgo requires Clang. Set CXX to clang++.")
+    major = match[1]
+    if "LLVM_PROFDATA" in os.environ:
+        tool = shutil.which(os.environ["LLVM_PROFDATA"])
+    else:
+        tool = shutil.which(f"llvm-profdata-{major}") or shutil.which("llvm-profdata")
+    if not tool:
+        raise ValueError(f"--pgo requires llvm-profdata for Clang {major}. Set LLVM_PROFDATA to its path.")
+    version = subprocess.check_output([tool, "merge", "--version"], text=True)
+    llvm = re.search(r"LLVM version (\d+)", version, re.IGNORECASE)
+    if llvm and llvm[1] != major:
+        raise ValueError(f"--pgo found Clang {major} but llvm-profdata {llvm[1]}. "
+                         f"Set LLVM_PROFDATA to llvm-profdata-{major}.")
+    return os.path.abspath(compiler), os.path.abspath(tool), version
+
+
+def compile_pgo(build, jobs, software):
+    compiler, tool, tool_version = pgo_tools()
+    media = [software / name for name in ("rom/boot0.rom", "rom/boot1.rom", "bin/msdos622_boot.img")]
+    cycles = 450000
+    args = ["--software", str(software), "--cycles", str(cycles)]
+    key = digest(media, [args, tool, tool_version])
+
+    # Keep both passes independent of the normal native and WebAssembly objects.
+    try:
+        trainer = compile_model(build, jobs, False, target="native-pgo/train",
+                                compiler=compiler, extra=("-fprofile-generate",))
+    except subprocess.CalledProcessError as error:
+        raise RuntimeError("--pgo link failed. Check that Clang's compiler-rt profile runtime is installed.") from error
+    profile = trainer.parent / "boot.profdata"
+    stamp = profile.with_suffix(".sha256")
+    # Include the object stamps as well as the linked model so changes to
+    # flags, sources or tool versions invalidate even identical machine code.
+    key = digest([trainer, *sorted(trainer.parent.glob("*.cpp.sha256"))], key)
+    if not (profile.is_file() and stamp.is_file() and stamp.read_text() == digest([profile], key)):
+        print(f"Training native profile on {cycles} system clocks", flush=True)
+        with tempfile.TemporaryDirectory(dir=trainer.parent) as tmp:
+            raw = Path(tmp) / "boot.profraw"
+            merged = Path(tmp) / "boot.profdata"
+            # LLVM expands percent escapes in the pattern, so keep the
+            # user-supplied build path out of LLVM_PROFILE_FILE.
+            run(raw.parent, trainer, *args, log=trainer.parent / "boot.log",
+                env={**os.environ, "LLVM_PROFILE_FILE": raw.name})
+            run(build, tool, "merge", "-o", merged, raw)
+            merged.replace(profile)
+        stamp.write_text(digest([profile], key))
+    return compile_model(build, jobs, False, target="native-pgo", compiler=compiler,
+                         extra=(f"-fprofile-use={profile}",), profile=profile)
 
 
 def tests(build, jobs):
@@ -132,7 +193,7 @@ def build_all(args, reference, build):
     print("Elaborating system.v", flush=True)
     run(build, VL, "--cc", "--Mdir", "obj", "probes.vlt", *VFLAGS, log="verilator.log")
     if args.native or not args.wasm:
-        native = compile_model(build, args.jobs, False)
+        native = compile_pgo(build, args.jobs, args.software) if args.pgo else compile_model(build, args.jobs, False)
     if args.wasm or not args.native:
         run(build, VL, "--xml-only", "--xml-output", "board.xml", "--Mdir", "view", *VFLAGS,
             log="xml.log")
@@ -147,8 +208,7 @@ def build_all(args, reference, build):
             print(hashlib.sha256(data).hexdigest(), path.relative_to(WEB))
     print(f"Completed in {time.monotonic() - start:.2f} s", flush=True)
     if args.run is not None:
-        os.execv(native, [str(native), "--software", str(args.workspace / "examples/ao486/software"),
-                          *args.run])
+        os.execv(native, [str(native), *args.run])
 
 
 def main():
@@ -159,6 +219,10 @@ def main():
     parser.add_argument("--build-dir", type=Path, default=WEB / "build/verilator/ao486-system")
     parser.add_argument("-j", "--jobs", type=int, default=min(os.cpu_count() or 1, 4))
     parser.add_argument("--native", action="store_true", help="native only (default builds both)")
+    parser.add_argument("--pgo", action="store_true",
+                        help="native only, train Clang profile with local DOS media (requires llvm-profdata)")
+    parser.add_argument("--software", type=Path,
+                        help="DOS software directory for --pgo or --run (default: examples/ao486/software)")
     parser.add_argument("--wasm", action="store_true", help="web only (default builds both)")
     parser.add_argument("--check", action="store_true", help="compare web artifacts without updating")
     parser.add_argument("--test", action="store_true", help="also run hardware tests without firmware")
@@ -169,11 +233,28 @@ def main():
     if args.run is not None:
         # Preserve the executable's stdout for JSON lines and the terminal.
         sys.stdout = sys.stderr
-        if not args.workspace:
-            parser.error("--run needs --workspace for DOS media")
         if args.test or args.wasm or args.check:
             parser.error("--run is for the native executable. Run --test or --wasm separately.")
         args.native = True
+    if args.pgo:
+        if args.wasm or args.check:
+            parser.error("--pgo is native only. Run --wasm or --check separately.")
+        args.native = True
+    if args.pgo or args.run is not None:
+        if args.run and "--software" in args.run:
+            # Honor the native command's last override for training as well.
+            index = len(args.run) - args.run[::-1].index("--software")
+            if index == len(args.run):
+                parser.error("--software needs a directory")
+            args.software = Path(args.run[index])
+        else:
+            if args.software is None and args.workspace:
+                args.software = args.workspace / "examples/ao486/software"
+            if not args.software:
+                parser.error("--pgo and --run need --workspace or --software for DOS media")
+            if args.run is not None:
+                args.run[:0] = ["--software", str(args.software)]
+        args.software = args.software.resolve()
     if args.check:
         args.wasm = True
     if not args.workspace and not args.reference:

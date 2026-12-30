@@ -7,6 +7,7 @@ import { cpus } from 'node:os';
 import { resolve } from 'node:path';
 import { chromium, type Page } from 'playwright';
 import { ao486Preset } from '../app/components/ao486/preset';
+import { systemComponents } from '../app/components/ao486/system_activity';
 import { firmware, mediaPath } from '../app/components/ao486/media';
 import type { MachineCommand, MachineResult } from '../app/components/sim/runtime/machine_protocol';
 import { createStaticServer, serverBaseUrl } from '../test/integration/browser_test_harness';
@@ -117,22 +118,33 @@ async function worker(page: Page, base: string) {
 async function live(page: Page, base: string) {
   await page.goto(base + '/?runner=ao486&demo=dos' + (autoStartupKey ? '' : '&startupKey=off'), { waitUntil: 'commit' });
   const waitFor = async (stage: string, guest: RegExp, selector?: string) => {
-    const point = await page.waitForFunction(({ re, selector }) => {
+    const point = await page.waitForFunction(({ re, selector, sampleMap }) => {
       const text = (id: string) => document.getElementById(id)?.textContent?.trim() || '';
       const cycles = Number(text('cycleCount'));
       const irq = document.querySelector('#dosHardware [data-keyboard]');
       if (!(cycles > 0 && irq)) return;
       if (selector && !document.querySelector(selector)) return;
       if (!new RegExp(re).test(text('apple2TextScreen'))) return;
-      return { cycles, navigation_ms: performance.now(), dma_bytes: Number(text('dmaBytes')),
+      const activity = sampleMap ? Object.fromEntries(Array.from(document.querySelectorAll('#systemMap .device[data-count]'),
+        node => ['map_' + node.getAttribute('data-block'), Number(node.getAttribute('data-count'))])) : {};
+      return { cycles, navigation_ms: performance.now(), dma_bytes: Number(text('dmaBytes')), ...activity,
         irq1: Number(irq.getAttribute('data-keyboard')), irq6: Number(irq.getAttribute('data-floppy')) };
-    }, { re: guest.source, selector }, { timeout: 5400000, polling: 40 });
+    }, { re: guest.source, selector, sampleMap: stage === 'prompt' || stage === 'echo' },
+    { timeout: 5400000, polling: 40 });
     const value = await point.jsonValue();
     assert(value, 'Missing UI checkpoint ' + stage);
     const first = records[0];
     const elapsed_ms = first ? value.navigation_ms - Number(first.navigation_ms) : 0;
     const hz = elapsed_ms ? Math.round((value.cycles - first.cycles) * 1000 / elapsed_ms) : 0;
-    const row = { stage, ...value, elapsed_ms, hz };
+    const row: RecordLine = { stage, ...value, elapsed_ms, hz };
+    if (stage === 'prompt' || stage === 'echo') {
+      // These are the visible counters, sampled after the VGA response.
+      // Worker mode still compares exact 10,000-clock boundaries to native.
+      for (const { id } of systemComponents) assert.ok(Number.isSafeInteger(row['map_' + id]), id);
+      for (const id of ['ao486', 'cache', 'ddr', 'iobus', 'dma', 'pic', 'pit', 'rtc', 'floppy', 'ps2', 'vga']) {
+        assert.ok(Number(row['map_' + id]) > 0, 'No activity recorded for ' + id);
+      }
+    }
     records.push(row);
     console.log(JSON.stringify(row));
   };

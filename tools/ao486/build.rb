@@ -25,11 +25,13 @@ module Web486
   DEFAULT_VERILATOR_ROOT = '/usr/share/verilator'
   TOP_MODULE = 'ao486'
   VERILATOR_PREFIX = 'Vao486'
-  INITIAL_MEMORY = 16 * 1024 * 1024
+  # Fixed memory keeps the worker's 16 MiB guest RAM view valid across
+  # batches, including while copying the floppy and allocating the model.
+  INITIAL_MEMORY = 32 * 1024 * 1024
   CXX_FLAGS = %w[-include cstdint -std=c++17].freeze
   LINK_EXPORTS = %w[sim_wasm_alloc sim_wasm_dealloc sim_create sim_destroy sim_free_error
                     sim_get_caps sim_signal sim_exec sim_trace sim_blob runner_get_caps runner_probe
-                    ao486_low ao486_high ao486_read].freeze
+                    runner_run ao486_pc_mount ao486_key ao486_counter].freeze
   # The simulation worker uses 32-bit samples. Wider pins remain visible in
   # the structural hierarchy, without presenting a truncated sample as valid.
   PINS = CPU::PORTS.select { |_, bits| bits <= 32 }.freeze
@@ -72,7 +74,7 @@ module Web486
       const_set(:WRAPPER_SOURCE, File.join(dir, 'adapter.cpp'))
       const_set(:COMPAT_SOURCE, File.join(dir, 'compat.cpp'))
       output = File.join(dir, 'ao486_verilator.wasm')
-      # Expose only the four internal probes required by the native cycle
+      # Expose only the four internal probes required by the native runner
       # ABI. Publishing all internal nodes adds thousands of VPI entries.
       File.write(File.join(dir, 'pins.vlt'), <<~VLT)
         `verilator_config

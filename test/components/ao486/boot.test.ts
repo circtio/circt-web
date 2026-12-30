@@ -18,19 +18,24 @@ function blankMedia() {
   return { boot0: new Uint8Array(65536), boot1: new Uint8Array(32768), disk: new Uint8Array(1474560) };
 }
 
-test('the DOS demo defaults to system.v and only board=cpu opts into the host bus', () => {
+test('AO486 links select the requested board and retain the startup-key option when switching', () => {
   assert.equal(selectAo486Preset('?runner=ao486&demo=dos'), ao486Preset);
+  assert.equal(selectAo486Preset('?runner=ao486_system'), ao486Preset);
   assert.equal(selectAo486Preset('?board=custom'), ao486Preset);
   assert.equal(selectAo486Preset('?runner=ao486&demo=dos&board=cpu'), ao486CpuPreset);
+  assert.equal(selectAo486Preset('?runner=ao486_cpu'), ao486CpuPreset);
   assert.equal(ao486Preset.simulators.verilator.path, './assets/pkg/ao486_system.wasm');
   assert.equal(ao486Preset.io.api, 'ao486_system');
   assert.equal(ao486Preset.io.keyboard.mode, 'ps2');
   assert.equal(ao486CpuPreset.io.api, 'ao486');
-  for (const search of ['?runner=ao486', '?board=cpu']) {
+  for (const search of ['?runner=ao486', '?runner=ao486_system', '?runner=ao486_cpu', '?board=cpu']) {
     const preset = selectAo486Preset(search);
     assert.equal(preset.autoStartupKey, true);
     assert.deepEqual(selectAo486Preset(search + '&startupKey=off'), { ...preset, autoStartupKey: false });
   }
+  const legacy = '?runner=ao486&board=cpu&startupKey=off';
+  assert.deepEqual(selectAo486Preset(legacy, 'ao486'), { ...ao486Preset, autoStartupKey: false });
+  assert.deepEqual(selectAo486Preset('?runner=ao486_system', 'ao486_cpu'), ao486CpuPreset);
 });
 
 test('system.v boots a reset-vector program from DDR and drives the HDL I/O bus without DOS media', async t => {
@@ -73,7 +78,7 @@ test('system.v boots a reset-vector program from DDR and drives the HDL I/O bus 
   }
 });
 
-test('the checked-in CPU executes a tiny real-mode program through the worker bus without external media', async t => {
+test('the CPU-only worker executes a tiny real-mode program without external media', async t => {
   const { simIrPath, simulators: { verilator } } = ao486CpuPreset;
   const ir = readFileSync(join(webRoot, simIrPath), 'utf8');
   const pins = JSON.parse(ir);
@@ -90,6 +95,7 @@ test('the checked-in CPU executes a tiny real-mode program through the worker bu
   const execute = createMachine(sim, { preset: ao486CpuPreset, pcMedia, names: [], clocks: ['clk'], baseURL: '' });
   const { metadata } = await execute({ type: 'boot' });
   assert.equal(metadata?.runner, 'ao486');
+  assert.equal(metadata?.io.ioConfig.api, 'ao486');
   const keys = metadata!.names.indexOf('keyboard_count');
   assert.ok(keys >= 0);
   const screen = async () => (await execute({ type: 'screen', mapped: true, offset: 0xb8000, length: 4000 })).bytes!;

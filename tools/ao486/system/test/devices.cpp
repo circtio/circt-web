@@ -1,5 +1,6 @@
 // Host-side checks for the board's external pins. Build with c++ -std=c++17 devices.cpp.
 #include "../devices.hpp"
+#include "../activity.hpp"
 #include <cassert>
 #include <vector>
 
@@ -12,7 +13,86 @@ struct Pins {
   uint32_t ps2_mouseclk_in = 1, ps2_mousedat_in = 1;
 };
 
+// Only the read-only wires sampled by the activity counters are needed.
+struct Taps {
+#define TAP(name) bool system__DOT__##name = false
+  TAP(ao486__DOT__pipeline_inst__DOT__write_inst__DOT__wr_finished);
+  TAP(mem_read); TAP(mem_write); TAP(mem_waitrequest); TAP(vga__DOT__mem_read_valid);
+  TAP(irq_0); TAP(irq_8); TAP(iobus_read); TAP(iobus_write);
+  TAP(dma_master_cs); TAP(dma_slave_cs); TAP(dma_page_cs);
+  TAP(floppy0_cs); TAP(ide0_cs); TAP(ide1_cs); TAP(joy_cs);
+  TAP(pit_cs); TAP(ps2_io_cs); TAP(ps2_ctl_cs); TAP(rtc_cs);
+  TAP(sb_cs); TAP(fm_cs); TAP(uart1_cs); TAP(uart2_cs); TAP(mpu_cs);
+  TAP(vga_b_cs); TAP(vga_c_cs); TAP(vga_d_cs); TAP(pic_master_cs); TAP(pic_slave_cs);
+#undef TAP
+};
+
+static void test_activity() {
+  // The BIOS can remap the interrupt vectors. Distinguish the cascade
+  // from master IRQs sharing the same low bits.
+  assert(SystemActivity::irq(0x09, false) == 1);
+  assert(SystemActivity::irq(0x21, false) == 1);
+  assert(SystemActivity::irq(0x26, false) == 6);
+  assert(SystemActivity::irq(0x28, true) == 8);
+  assert(SystemActivity::irq(0x29, true) == 9);
+  assert(SystemActivity::irq(0x2e, true) == 14);
+  SystemActivity events;
+  Taps taps;
+  auto tick = [&] { events.sample(taps, false); };
+  taps.system__DOT__irq_0 = true;
+  taps.system__DOT__mem_read = true;
+  taps.system__DOT__vga__DOT__mem_read_valid = true;
+  taps.system__DOT__ao486__DOT__pipeline_inst__DOT__write_inst__DOT__wr_finished = true;
+  events.sample(taps, true);
+  assert(!events.cache_requests && !events.vga_reads && !events.cpu_writebacks);
+  tick();
+  assert(events.cache_requests == 1 && events.vga_reads == 1 && events.cpu_writebacks == 1);
+  assert(!events.pit_irq_edges); // level held since reset
+  taps = {};
+  taps.system__DOT__mem_write = taps.system__DOT__mem_waitrequest = true;
+  tick();
+  assert(events.cache_requests == 1);
+  taps.system__DOT__mem_waitrequest = false;
+  taps.system__DOT__irq_0 = taps.system__DOT__irq_8 = true;
+  tick();
+  taps.system__DOT__mem_write = false;
+  tick();
+  assert(events.cache_requests == 2 && events.cpu_writebacks == 1);
+  assert(events.pit_irq_edges == 1 && events.rtc_irq_edges == 1);
+
+  // Check both directions and each actual chip select, including banks.
+  auto access = [&](bool& select, uint32_t& count) {
+    const auto before = count, total = events.iobus_accesses;
+    select = true;
+    tick();
+    assert(count == before && events.iobus_accesses == total);
+    taps.system__DOT__iobus_read = true;
+    tick();
+    taps.system__DOT__iobus_read = false;
+    taps.system__DOT__iobus_write = true;
+    tick();
+    taps.system__DOT__iobus_write = select = false;
+    assert(count == before + 2 && events.iobus_accesses == total + 2);
+  };
+#define PORT(select, device) access(taps.system__DOT__##select##_cs, events.device##_io)
+  PORT(dma_master, dma); PORT(dma_slave, dma); PORT(dma_page, dma);
+  PORT(floppy0, floppy); PORT(ide0, ide0); PORT(ide1, ide1); PORT(joy, joystick);
+  PORT(pit, pit); PORT(ps2_io, ps2); PORT(ps2_ctl, ps2); PORT(rtc, rtc);
+  PORT(sb, sound); PORT(fm, sound); PORT(uart1, uart1); PORT(uart2, uart2); PORT(mpu, mpu);
+  PORT(vga_b, vga); PORT(vga_c, vga); PORT(vga_d, vga);
+  PORT(pic_master, pic); PORT(pic_slave, pic);
+#undef PORT
+  assert(events.iobus_accesses == 42 && events.dma_io == 6 && events.uart2_io == 2);
+  events = {};
+  assert(!events.iobus_accesses && !events.cache_requests && !events.pit_irq_edges);
+  taps.system__DOT__iobus_read = true;
+  taps.system__DOT__pit_cs = taps.system__DOT__ps2_io_cs = true;
+  tick(); // port 0x61 selects both chips in system.v
+  assert(events.pit_io == 1 && events.ps2_io == 1 && events.iobus_accesses == 1);
+}
+
 int main() {
+  test_activity();
   std::vector<uint8_t> disk(2880 * 512);
   for (int i = 0; i < 512; ++i) disk[7 * 512 + i] = uint8_t(i);
   Devices dev;

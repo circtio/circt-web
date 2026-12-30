@@ -1,6 +1,6 @@
 import type { WasmIrSimulator } from '../sim/runtime/wasm_ir_simulator';
 import { firmware } from './media';
-import type { BootMedia } from './pc';
+import { checkClockCount, type BootMedia } from './pc';
 
 interface SystemExports {
   ao486_mount(ctx: number, boot0: number, boot1: number, disk: number, disableStartupKey: number): number;
@@ -11,7 +11,7 @@ interface SystemExports {
 
 // system.v and the external devices advance together inside the module.
 // Only media, key presses and copies of the current display and RAM cross
-// the JS boundary. The CPU-only worker bus is never attached to this board.
+// the JS boundary. The board handles peripheral I/O in HDL.
 export class Ao486System {
   private readonly board: SystemExports;
   private readonly pending: number[] = [];
@@ -48,6 +48,7 @@ export class Ao486System {
   }
 
   run(count: number) {
+    checkClockCount(count);
     let sent = 0;
     while (sent < this.pending.length && this.board.ao486_key(this.sim.ctx, this.pending[sent]) !== 0) sent++;
     if (sent) this.pending.splice(0, sent);

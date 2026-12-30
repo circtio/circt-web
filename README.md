@@ -53,7 +53,8 @@ local build. Choosing a demo starts a new run in the same tab.
 | `?runner=mos6502&demo=cycles` | Follow the 6502 as it writes successive letters. |
 | `?runner=gameboy&demo=lcd` | Hold Right to invert the scrolling skyline's palette. |
 | `?runner=sparc64&demo=squares` | Follow the two cores as they exchange partial sums and verify the result in RAM. |
-| `?runner=ao486&demo=dos` | Watch the floppy boot MS-DOS 6.22. At `A:\>`, type `VER` and press Enter. |
+| `?runner=ao486&demo=dos` | Boot MS-DOS 6.22 on the full AO486 board. At `A:\>`, type `VER` and press Enter. |
+| `?runner=ao486_cpu&demo=dos-cpu` | Boot the same DOS floppy on the AO486 CPU with host peripherals. |
 | `?runner=riscv_pipeline&demo=pipeline` | Watch the five pipeline stages. At `Echo >`, send a line through the serial port. |
 | `?runner=riscv&demo=xv6` | Wait for the xv6 shell and type `ls`. |
 | `?runner=riscv_linux&demo=linux` | Follow Linux boot messages on the serial console. Booting can take many minutes. |
@@ -87,12 +88,22 @@ with the CPU, caches, PC chipset and peripherals in HDL. The display reads
 the VGA controller's 80 × 25 text and attribute planes. The memory view
 shows read-only external RAM, which can lag cached CPU writes.
 
+Choose **AO486 · Full system** in the runner selector or open
+`?runner=ao486_system`. Click a block on the system map to see which
+hardware events it counts. The map tracks all 17 components in
+`system.v` plus the external DDR interface. For example, DMA counts
+register accesses and bytes written to memory. An idle device can
+stay at zero throughout boot.
+
+Choose **AO486 · CPU only** or open `?runner=ao486_cpu` to run the CPU
+and host I/O in WebAssembly batches with BIOS patches that shorten POST.
+Older `?runner=ao486&board=cpu` links still select this model. Both
+boards automatically mount the same DOS floppy.
+
 DOS checks for startup keys after reading `CONFIG.SYS`. The simulator
 sends one Backspace at that point unless you have already typed. The
 automatic key appears in the keyboard count. Append `&startupKey=off`
-to let the whole timer interval elapse. Append `&board=cpu` to select
-the earlier CPU-only runner with host I/O and BIOS startup patches.
-Both boards use the same software and support the startup key option.
+to either board's link to let the whole timer interval elapse.
 
 The build uses `rom/boot0.rom`, `rom/boot1.rom` and `bin/msdos622_boot.img`
 from the workspace’s [AO486 software](https://github.com/circtio/circt-workspace/tree/2955f0cee99118559d8b091dca342403f3cd1bb8/examples/ao486/software).
@@ -113,8 +124,10 @@ bun run build:prod
 CIRCT_TEST_DOS_BOOT=1 RHDL_TEST_DIST_ONLY=1 RHDL_REQUIRE_CHROMIUM=1 bun test test/integration/ao486_dos.test.ts
 ```
 
-The optional CPU-only model uses the workspace CIRCT tools. Use these
-commands only to regenerate that model and its BIOS patches.
+The optional CPU-only build uses the native AO486 runner’s C++ device
+model from `examples/ao486/utilities/runners` in circt-workspace. Use a
+checkout with `pc_memory.hpp` and the batched `runner_run` interface.
+Regenerate the module and BIOS patches with the workspace CIRCT tools.
 
 ```sh
 ruby tools/ao486/build.rb "$CIRCT_WORKSPACE_ROOT"

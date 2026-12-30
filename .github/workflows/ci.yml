@@ -32,6 +32,7 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
+      - run: python3 -B -m unittest discover -s tools/ao486/system/test
       - run: bun run test:short
       - run: bun run build:prod
       - name: Package the standalone widgets without cartridge media

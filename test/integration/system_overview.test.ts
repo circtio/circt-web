@@ -173,6 +173,12 @@ test('hardware demos boot the selected board without external game media and acc
         assert.equal(await page.isVisible('#sparcDisplay'), false);
         assert.equal(await page.isVisible('#dosBoot'), false);
         await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.includes('Echo >'));
+      } else if (demo.id === 'dos-cpu') {
+        assert.equal(await page.inputValue('#runSpeed'), 'max');
+        assert.equal(await page.locator('#dosHardware').isVisible(), false);
+        assert.equal(await page.locator('#systemMap .map-node').count(), 5);
+        await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.includes('Starting MS-DOS'),
+          null, { timeout: 60000 });
       } else if (demo.id === 'dos') {
         assert.equal(await page.inputValue('#runSpeed'), 'max');
         // The full BIOS executes more than 11 million clocks before its

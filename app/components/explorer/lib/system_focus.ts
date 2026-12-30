@@ -31,7 +31,13 @@ const targets: Record<string, Record<string, Destination>> = {
   },
   ao486_system: {
     cpu: ['ao486', 'avm_address'], memory: ['cache', 'CPU_ADDR'], input: ['ps2', 'ps2_kbclk'],
-    display: ['vga', 'vga_horiz_sync'], floppy: ['floppy', 'dma_req']
+    display: ['vga', 'vga_horiz_sync'], floppy: ['floppy', 'dma_req'],
+    ao486: ['ao486', 'avm_address'], cache: ['cache', 'CPU_ADDR'], ddr: ['top', 'DDRAM_ADDR'],
+    iobus: ['iobus', 'bus_address'], dma: ['dma', 'dma_2_ack'], pic: ['pic', 'interrupt_do'],
+    pit: ['pit', 'irq'], rtc: ['rtc', 'irq'], vga: ['vga', 'vga_horiz_sync'],
+    ide0: ['ide0', 'io_read'], ide1: ['ide1', 'io_read'], ps2: ['ps2', 'ps2_kbclk'],
+    joystick: ['joystick', 'read'], sound: ['sound', 'sb_cs'], mpu: ['mpu', 'cs'],
+    uart1: ['uart1', 'cs'], uart2: ['uart2', 'cs']
   },
   riscv: {
     cpu: ['top'], memory: ['top', 'data_addr'], input: ['top', 'data_rdata'],
@@ -53,7 +59,8 @@ function destination(model: unknown, runner: string, target: string, sample?: Fo
     }
   }
   const board = runner === 'riscv_linux' || runner === 'riscv_pipeline' ? 'riscv'
-    : runner === 'ao486' && root.name === 'system' ? 'ao486_system' : runner;
+    : runner === 'ao486' && root.name === 'system' ? 'ao486_system'
+    : runner === 'ao486_cpu' ? 'ao486' : runner;
   const pins = Object.hasOwn(targets, board) ? targets[board] : undefined;
   const [path, pin] = runner === 'riscv_pipeline' && target === 'cpu' ? ['pc_reg', 'pc']
     : pins && Object.hasOwn(pins, target) ? pins[target] : [target];

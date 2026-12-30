@@ -6,6 +6,8 @@ double sc_time_stamp() { return 0; }
 
 class SystemModel : public Board {
  public:
+  void run(uint32_t ticks) { Board::run<true>(ticks); }
+
   enum Signal {
 #define PIN(name, width, expr) s_##name,
 #include "pins.def"

@@ -13,7 +13,7 @@ def source_archive(reference):
     # the FPGA platform, compiled releases, BIOS ROMs and all disk images.
     files = {Path("LICENSE"): WEB / "LICENSE"}
     for pattern in ("*.hpp", "*.cpp", "*.py", "*.def", "*.vlt", "rtl/*.sv", "rtl/*.py",
-                    "rtl/README.md", "test/*.cpp", "test/*.sv"):
+                    "rtl/README.md", "test/*.cpp", "test/*.sv", "test/*.py"):
         for path in HERE.glob(pattern):
             files[path.relative_to(WEB)] = path
     license_dir = WEB / "assets/ao486"
@@ -38,7 +38,12 @@ python3 tools/ao486/system/build.py --reference reference --wasm
 
 The standalone module is assets/pkg/ao486_system.wasm. For native use
 --native with a C++17 compiler and Make. No ROM or disk is needed to
-compile either model. The --test flag runs the pin and hardware tests.
+build the standard models. The --test flag runs the pin and hardware tests.
+
+For faster native execution, use --pgo --software DIR with Clang, its
+profile runtime and matching llvm-profdata. This optional build trains on
+450000 clocks using local rom/boot0.rom, rom/boot1.rom and
+bin/msdos622_boot.img under DIR. These files are not part of the archive.
 """
     output = BytesIO()
     with gzip.GzipFile(fileobj=output, mode="wb", filename="", mtime=0) as stream, \
