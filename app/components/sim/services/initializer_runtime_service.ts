@@ -651,7 +651,7 @@ async function loadDefaultAssets({
 
 // Some runners acknowledge the reset vector but still reset the CPU to
 // its low boot address. Check the actual register before starting the image.
-function restoreRiscvStartPc(runtime: Unsafe, startPc: number | null) {
+export function restoreRiscvStartPc(runtime: Unsafe, startPc: number | null) {
   const sim = runtime.sim;
   if (startPc == null || !sim.has_signal?.('debug_pc') || typeof sim.peek !== 'function') {
     return;
@@ -710,7 +710,7 @@ function runBootstrapCycles(runtime: Unsafe, count: Unsafe) {
   }
 }
 
-async function bootstrapMos6502Runner(runtime: Unsafe, log: Unsafe = () => {}) {
+export async function bootstrapMos6502Runner(runtime: Unsafe, log: Unsafe = () => {}) {
   if (!runtime?.sim || typeof runtime.sim.runner_kind !== 'function') {
     return;
   }

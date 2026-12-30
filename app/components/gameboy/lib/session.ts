@@ -1,5 +1,7 @@
 import { boundPlan } from '../../sim/runtime/execution_plan';
-import type { Advance } from '../../sim/runtime/machine_protocol';
+import type { Advance, MachineProgram } from '../../sim/runtime/machine_protocol';
+import { homebrewBoot } from '../../overview/lib/lcd';
+import { validateProgram } from '../../sim/services/program_loader';
 import { GameBoyDebugger } from './debugger';
 import type { WasmIrSimulator } from '../../sim/runtime/wasm_ir_simulator';
 import {
@@ -65,7 +67,7 @@ export class GameBoySession {
   private debugger?: GameBoyDebugger;
   private powerOn?: Uint8Array;
   private preparing?: GameBoyDebugger;
-  private custom: { name: string; bytes: Uint8Array; powerOn?: Uint8Array } | null = null;
+  private custom: { name: string; bytes: Uint8Array; boot?: Uint8Array; powerOn?: Uint8Array } | null = null;
   start: GameBoyStart = 'boot';
   startDots = 0;
   generation = 0;
@@ -96,13 +98,13 @@ export class GameBoySession {
 
   // Generate the one-dot cold reset on the worker. Keep that checkpoint
   // per cartridge so later restarts are immediate, including offline.
-  private async prepare(cartridge: Uint8Array) {
+  private async prepare(cartridge: Uint8Array, boot = this.assets.boot) {
     if (this.workerBlocked || typeof window === 'undefined') return;
     this.preparing?.destroy();
     let candidate: GameBoyDebugger | undefined;
     try {
       candidate = this.preparing = new GameBoyDebugger(this.sim, this.assets.ir, {
-        boot: this.assets.boot, cartridge, scheduled: this.scheduled
+        boot, cartridge, scheduled: this.scheduled
       }, () => {}); // The outstanding powerOn request reports failures.
       return await candidate.powerOn();
     } catch (err) {
@@ -143,19 +145,19 @@ export class GameBoySession {
     this.pad.clear();
   }
 
-  async advance({ count, breakpoints = [], interactive }: Omit<Advance, 'type'>) {
+  async advance({ count, breakpoints = [], source, interactive }: Omit<Advance, 'type'>) {
     this.stopPlayback();
     if (this.debugger?.edited) this.stopDebugger();
     let active: GameBoyDebugger | undefined;
     try {
       active = this.debugger ??= new GameBoyDebugger(this.sim, this.assets.ir, {
-        boot: this.assets.boot, cartridge: this.custom?.bytes ?? this.assets.cartridge,
+        boot: this.boot, cartridge: this.custom?.bytes ?? this.assets.cartridge,
         state: captureState(this.sim), scheduled: this.scheduled
       }, error => this.workerFailed(error));
       // Alternate playback speeds use the exact-boundary worker. Keep
       // its calls short on slower backends. Steps must remain exact and
       // breakpoints already have their own single-dot adaptive limit.
-      if (!interactive || breakpoints.length) return await active.advance(count, breakpoints);
+      if (!interactive || breakpoints.length || source) return await active.advance(count, breakpoints, source);
       const started = performance.now();
       const result = await active.advance(Math.min(count, this.slice), breakpoints);
       if (result && active === this.debugger) {
@@ -185,7 +187,7 @@ export class GameBoySession {
       // changes. The worker can only affect the page through poll().
       try {
         this.clock = new GameBoyClock(this.sim, this.pad, this.assets.ir, {
-          boot: this.assets.boot,
+          boot: this.boot,
           cartridge: this.custom?.bytes ?? this.assets.cartridge,
           state: captureState(this.sim),
           scheduled: this.scheduled
@@ -211,15 +213,32 @@ export class GameBoySession {
   get defaultName() { return this.demo ? 'Moonlit skyline' : 'Prince of Persia'; }
   get name() { return this.custom?.name ?? this.defaultName; }
   get isDefault() { return this.custom === null; }
+  get isProgram() { return !!this.custom?.boot; }
+  private get boot() { return this.custom?.boot ?? this.assets.boot; }
   get canResume() { return this.isDefault && this.assets.checkpoints !== null; }
   get size() { return this.custom?.bytes.length ?? this.assets.cartridge.length; }
 
   async insert(name: string, bytes: Uint8Array) {
     validateGameBoyCartridge(bytes);
+    return this.replaceCartridge(name, bytes);
+  }
+
+  async insertProgram(program: MachineProgram): Promise<boolean> {
+    validateProgram(program, 'gameboy');
+    // ROM-only cartridge. The boot firmware hands control to $0100.
+    // The editor owns the program area above the cartridge header.
+    const { entry, address } = program;
+    const bytes = new Uint8Array(32768);
+    bytes.set([0xc3, entry & 0xff, entry >> 8], 0x100);
+    bytes.set(program.bytes, address);
+    return this.replaceCartridge('Editor program', bytes, homebrewBoot());
+  }
+
+  private async replaceCartridge(name: string, bytes: Uint8Array, boot?: Uint8Array) {
     const generation = ++this.generation;
-    const powerOn = await this.prepare(bytes);
+    const powerOn = await this.prepare(bytes, boot);
     if (this.generation !== generation) return false;
-    this.custom = { name, bytes, powerOn };
+    this.custom = { name, bytes, boot, powerOn };
     this.restart('boot');
     return true;
   }
@@ -234,7 +253,8 @@ export class GameBoySession {
     this.pad.clear();
     this.slice = 128;
     this.generation++;
-    const { boot, cartridge, ir, checkpoints } = this.assets;
+    const { cartridge, ir, checkpoints } = this.assets;
+    const boot = this.boot;
     if (this.isDefault && start !== 'boot' && checkpoints) {
       try {
         this.startDots = restoreGameBoyCheckpoint(this.sim, boot, cartridge, ir, checkpoints, start);

@@ -253,6 +253,9 @@ export function bindMemoryBindings({
         ? `Wrote $${util.hexByte(value & 0xff)} @ $${addr.toString(16).toUpperCase().padStart(4, '0')}`
         : 'Memory write failed';
     }
+    // A write into the installed image detaches the worker's instruction
+    // probes. Clear any stop notice before rendering the memory window.
+    if (ok) runtime.program?.sync();
     apple2.refreshMemoryView();
     apple2.refreshScreen();
     scheduleReduxUxSync('memoryWrite');

@@ -79,7 +79,7 @@ export function createApple2MemoryController({
   function supportsPcAddress(runnerKind: string | null) {
     // AO486's EIP probes are offsets within CS. Its shared Avalon port
     // carries data accesses as well as instruction fetches.
-    return runnerKind !== 'ao486';
+    return runnerKind !== 'ao486' || !!runtime.program?.image;
   }
 
   function getApple2ProgramCounter() {
@@ -87,6 +87,7 @@ export function createApple2MemoryController({
       return null;
     }
 
+    if (runtime.program?.pc != null) return runtime.program.pc;
     const runnerKind = currentRunnerKind();
     if (!supportsPcAddress(runnerKind)) return null;
     const backendId = String(state?.backend || '').trim().toLowerCase();
@@ -151,7 +152,7 @@ export function createApple2MemoryController({
   }
 
   function hasSourceMap() {
-    return !!state.apple2?.sourceMap;
+    return !!(runtime.program?.sourceMap || state.apple2?.sourceMap);
   }
 
   let revision = 0;
@@ -315,7 +316,10 @@ export function createApple2MemoryController({
     }
     let disasmText;
     let disasmLines = null;
-    if (runnerKind === 'riscv' && typeof disassembleRiscvLinesWithMemory === 'function') {
+    const program = state.memory.showSource && runtime.program?.sourceMap;
+    if (program) {
+      disasmText = program.memorySource(start, data, addrSpace, pc);
+    } else if (runnerKind === 'riscv' && typeof disassembleRiscvLinesWithMemory === 'function') {
       const decode = (address: number) => disassembleRiscvLinesWithMemory(
         address, disasmLineCount, readFromWindow, { ...disasmOpts, structured: true }
       );
@@ -349,6 +353,7 @@ export function createApple2MemoryController({
       dumpText: lines.join('\n'),
       dumpRows,
       disasmText,
+      sourceFile: program ? program.image.target.fileName : null,
       disasmLines,
       followPc: followChecked,
       pcAddress: pc,

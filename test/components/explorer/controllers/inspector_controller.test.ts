@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import type { ExplorerStateLike } from '../../../../app/components/explorer/lib/types';
+import { attachHierarchySources } from '../../../../app/components/explorer/lib/hierarchy_source';
+import { createExplorerStateSlice } from '../../../../app/components/explorer/state/slice';
 import { createExplorerInspectorController } from '../../../../app/components/explorer/controllers/inspector_controller';
 import { buildComponentModel } from '../../../../app/components/explorer/lib/model_utils';
 
@@ -227,4 +230,26 @@ test('direct input connections are measured across nested ports on pin-only hard
   assert.equal(inspector.signalLiveValueByName('keyboard__din'), 1);
   assert.equal(inspector.signalLiveValueByName('keyboard__receive__bit'), 1);
   assert.equal(inspector.signalLiveValueByName('keyboard__word'), null);
+});
+
+test('late source-backed assignments appear in the selected module connection list only', () => {
+  const model = buildComponentModel({ ir: { name: 'shift', ports: [], instances: [] } });
+  const node = model.nodes.get(model.rootId!)!;
+  const state: ExplorerStateLike = createExplorerStateSlice();
+  state.components.model = model;
+  let rows: Array<{ source: string; target: string }> = [];
+  const controller = createExplorerInspectorController({
+    dom: {}, state, runtime: {}, ...createNoopRenderers(),
+    renderComponentConnectionsView: (_dom, _meta, connections) => { rows = connections; }
+  });
+  controller.renderComponentConnections(node);
+  assert.equal(rows.length, 0);
+  attachHierarchySources(node, [{
+    name: 'shift', line: 1, path: 'shift.sv', language: 'SystemVerilog', generated: true,
+    text: 'module shift(input a, input b, output y); assign y = a ^ b; endmodule'
+  }]);
+  controller.renderComponentConnections(node);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].source, 'a, b');
+  assert.equal(rows[0].target, 'y');
 });

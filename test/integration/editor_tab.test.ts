@@ -83,6 +83,7 @@ test('editor tab executes code in mirb and refreshes IO trace view', { timeout: 
     field.value = source;
   }, ('# ' + 'π'.repeat(25) + '\n').repeat(200) + 'width = 8\n"bits=#{width}"');
   await page.click('[data-tab="editorTab"]');
+  await page.click('#editorWorkspaceBtn');
   await page.waitForFunction(() => {
     const editorTab = document.querySelector('#editorTab');
     return !!editorTab && editorTab.classList.contains('active');

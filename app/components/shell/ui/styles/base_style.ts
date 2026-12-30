@@ -393,9 +393,9 @@ export const SHELL_BASE_STYLE = String.raw`
   }
 
   /* Repaint live readouts within their own bounds as the LCD advances. */
-  .app-shell:has(#ioTab.active > #gameboyPanel:not([hidden])) :is(#simStatus, #apple2DebugBody),
-  .app-shell:has(#ioTab.active > #gameboyPanel:not([hidden])) > .panel,
-  #ioTab.active > #gameboyPanel:not([hidden]) {
+  .app-shell:has(#ioTab.active #gameboyPanel:not([hidden])) :is(#simStatus, #apple2DebugBody),
+  .app-shell:has(#ioTab.active #gameboyPanel:not([hidden])) > .panel,
+  #ioTab.active #gameboyPanel:not([hidden]) {
     contain: layout paint;
   }
 
@@ -635,7 +635,7 @@ export const SHELL_BASE_STYLE = String.raw`
     grid-auto-rows: auto;
   }
 
-  #ioTab:has(> rhdl-gameboy:not([hidden])) .io-display-panel { display: none; }
+  #ioTab:has(rhdl-gameboy:not([hidden])) .io-display-panel { display: none; }
 
   .memory-dumps-layout {
     display: grid;

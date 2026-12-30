@@ -546,7 +546,7 @@ export function bindEditorBindings({
   }
   setEditorTraceMeta(dom, 'Execute Ruby to add the selected runner’s I/O signals to the trace.');
   requestFrame(() => {
-    if (state.activeTab === 'editorTab' && dom.editorTab.dataset?.mode !== 'exercise' && documentRef?.activeElement === documentRef?.body) focusEditorTerminal();
+    if (state.activeTab === 'editorTab' && dom.editorTab.dataset?.mode === 'workspace' && documentRef?.activeElement === documentRef?.body) focusEditorTerminal();
   });
 
   return () => {

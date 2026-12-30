@@ -30,6 +30,7 @@ export const ao486Preset = {
   io: {
     ...io,
     api: 'ao486_system',
+    sound: { enabled: true, mode: 'pc_speaker' },
     keyboard: { enabled: true, mode: 'ps2', upperCase: false },
     watchSignals: [...io.watchSignals, 'dma_floppy_req', 'interrupt_do', 'video_vsync', 'ps2_kbclk_in']
   }

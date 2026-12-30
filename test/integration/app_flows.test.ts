@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { startBrowserTest } from './browser_test_harness';
+import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
 type TextCarrierElement = Element & {
   dataset?: DOMStringMap;
@@ -35,10 +35,7 @@ test('web app core flows run in a real browser session', { timeout: 180000 }, as
   await page.waitForSelector('#executionState', { timeout: 20000 });
 
   await page.click('#loadRunnerBtn');
-  await page.waitForFunction(() => {
-    const text = document.querySelector('#runnerStatus')?.textContent || '';
-    return text.includes('Apple II System Runner');
-  }, null, { timeout: 120000 });
+  await waitForApple2Startup(page);
   await page.waitForFunction(() => {
     const text = document.querySelector('#simStatus')?.textContent || '';
     return text.includes('Cycle 0');

@@ -20,6 +20,8 @@ test('every bundled runner has a map and shares only safe view choices', () => {
   assert.equal(startupRunnerId('?runner=generic&view=bogus', 'cpu'), 'cpu');
   const stripped = viewLink('https://example.org/', 'generic', 'bad', 'bad', { focus: '__proto__', demo: 'video' });
   assert.equal(stripped, 'https://example.org/?runner=generic&view=system');
+  assert.equal(viewLink('https://example.org/', 'apple2', 'componentTab', 'normal', { inset: true }),
+    'https://example.org/?runner=apple2&view=hierarchy&inset=1');
   const top = viewLink('https://example.org/', 'apple2', 'componentGraphTab', 'normal',
     { demo: 'video', focus: null, inset: false });
   assert.equal(top, 'https://example.org/?runner=apple2&view=schematic&demo=video&focus=none&inset=0');

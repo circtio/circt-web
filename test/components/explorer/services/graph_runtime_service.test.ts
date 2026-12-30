@@ -765,3 +765,29 @@ test('renderComponentVisual resizes schematic canvas backing store to match view
   assert.equal(legendCanvas.width, 1280);
   assert.equal(legendCanvas.height, 720);
 });
+
+test('the embedded schematic can refresh while System is visible without repainting after it closes', () => {
+  const focus = asNode({ id: 'cpu', path: 'cpu', children: [], signals: [] });
+  const model = asModel({ rootId: focus.id, nodes: new Map([[focus.id, focus]]) });
+  const embed = { clientWidth: 300, clientHeight: 270 };
+  let paints = 0;
+  const graph = {
+    renderer: { render() { paints++; } },
+    renderList: { nets: [], pins: [], wires: [] },
+    viewport: { x: 0, y: 0, scale: 1 }
+  };
+  const state = asState({ theme: 'default', activeTab: 'ioTab', components: {
+    graph, graphKey: buildGraphKey({ focusNode: focus }), graphLayoutEngine: 'elk',
+    graphShowChildren: true, graphLiveValues: new Map(), sourceKey: 'k', model
+  } });
+  const service = createService({
+    dom: { componentVisual: { ...embed, closest: () => embed } },
+    state, currentComponentGraphFocusNode: () => focus
+  });
+  const draw = () => service.renderComponentVisual({ node: focus, model, rerender() {} });
+  draw();
+  assert.equal(paints, 1);
+  embed.clientWidth = 0;
+  draw();
+  assert.equal(paints, 1);
+});

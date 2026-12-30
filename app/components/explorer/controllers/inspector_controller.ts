@@ -1,6 +1,7 @@
 import { formatSignalValue } from '@circt/visualizer';
 import { canSamplePin } from '../../sim/runtime/backend_defs';
 import { toBigInt, formatValue } from '../../../core/lib/numeric_utils';
+import { moduleAssignments } from '../lib/schematic_assignments';
 import { createSchematicElementBuilder } from '../lib/schematic_element_builder';
 import { directPinAliases, nodeDisplayPath, ellipsizeText } from '../lib/model_utils';
 import {
@@ -36,7 +37,7 @@ interface InspectorControllerOptions {
   state: ExplorerStateLike;
   runtime: ExplorerRuntimeLike;
   componentSignalPreviewLimit?: number;
-  renderComponentInspectorView: (options: {
+  renderComponentInspectorView?: (options: {
     dom: ExplorerDomRefs;
     node: ComponentNode | null;
     parseError: string;
@@ -82,7 +83,6 @@ export function createExplorerInspectorController({
   if (!dom || !state || !runtime) {
     throw new Error('createExplorerInspectorController requires dom/state/runtime');
   }
-  requireFn('renderComponentInspectorView', renderComponentInspectorView);
   requireFn('renderComponentLiveSignalsView', renderComponentLiveSignalsView);
   requireFn('renderComponentConnectionsView', renderComponentConnectionsView);
   requireFn('clearComponentConnectionsView', clearComponentConnectionsView);
@@ -167,7 +167,11 @@ export function createExplorerInspectorController({
 
   // Layout completion updates the graph without changing its connections.
   // Either a new model or a late schematic bundle can replace the rows.
-  let connections: { node: ComponentNode; entry: SchematicBundleEntry | null } | undefined;
+  let connections: {
+    node: ComponentNode;
+    entry: SchematicBundleEntry | null;
+    hdl: ReturnType<typeof moduleAssignments> | null;
+  } | undefined;
 
   function renderComponentConnections(node: ComponentNode | null): void {
     if (!node) {
@@ -177,8 +181,15 @@ export function createExplorerInspectorController({
     }
 
     const entry = findComponentSchematicEntry(node);
-    if (connections?.node === node && connections.entry === entry) return;
+    const hdl = entry ? null : moduleAssignments(state, node);
+    if (connections?.node === node && connections.entry === entry && connections.hdl === hdl) return;
     const rows = collectConnectionRowsModel(state, node);
+    for (const { target, inputs, mux } of hdl?.assignments || []) {
+      rows.push({
+        type: 'wire', source: inputs.join(', ') || 'HDL expression', target,
+        details: mux ? 'conditional assignment' : 'continuous assignment'
+      });
+    }
     const maxRows = 420;
     renderComponentConnectionsView(
       dom,
@@ -186,7 +197,7 @@ export function createExplorerInspectorController({
       rows.slice(0, maxRows),
       Math.max(0, rows.length - maxRows)
     );
-    connections = { node, entry };
+    connections = { node, entry, hdl };
   }
 
   function sampleInspectorSignals(node: ComponentNode | null) {
@@ -202,6 +213,7 @@ export function createExplorerInspectorController({
   }
 
   function renderComponentInspector(node: ComponentNode | null): void {
+    if (!renderComponentInspectorView) return;
     const { signalRows, hiddenSignalCount } = sampleInspectorSignals(node);
     const codeTextRhdl = node
       ? (formatSourceBackedComponentCode(state, node, 'rhdl', state.components.model as ComponentModel | null)
@@ -234,7 +246,8 @@ export function createExplorerInspectorController({
     };
     const highlight = state.components.graphHighlightedSignal;
     const signals = node?.signals || [];
-    const nets = state.components.graph?.renderList?.nets || [];
+    const graph = state.components.graph;
+    const nets = graph?.board?.groups.get(node?.id || '')?.local.nets || graph?.renderList?.nets || [];
     const routes = new Map<string, string>();
     for (const net of nets) {
       if (net.liveName) routes.set(net.liveName, net.id);

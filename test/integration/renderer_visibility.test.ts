@@ -141,12 +141,13 @@ test('hidden panels stop rendering during live simulation and resume on demand',
       assert.match(await page.innerText('#traceStatus'), /Trace disabled/);
     }
     if (tab === 'editorTab') {
+      await page.click('#editorWorkspaceBtn');
       await page.waitForSelector('#editorTerminalOutput canvas');
       // The Vim worker may finish its first paint well after Ghostty mounted.
       await page.waitForFunction(() => document.getElementById('editorStatus')?.textContent === 'vim.wasm ready');
     }
     const key = tab === 'memoryTab' ? 'memoryTab:render:memoryDump'
-      : tab === 'componentTab' ? 'componentTab:render:componentSignalBody' : tab;
+      : tab === 'componentTab' ? 'componentTab:render:componentTree' : tab;
     await page.waitForFunction(id => window.rendererCounts[id] > 0, key);
   }
   await page.click('[data-tab="ioTab"]');
@@ -212,7 +213,7 @@ test('hidden panels stop rendering during live simulation and resume on demand',
   assert.ok(filters.every(value => value === 'none'), 'dashboard backdrop filters: ' + filters);
   const graph = await samplePanel(page, 'componentGraphTab');
   await page.click('#traceStopBtn');
-  assert.ok(inspector['componentTab:render:componentSignalBody'] > 0, 'live inspector values');
+  assert.ok(inspector['componentTab:render:componentTree'] > 0, 'live inspector values');
   assert.equal(inspector['componentTab:dom'] || 0, 0, 'rewrote static component details');
   assert.ok(graph['componentGraphTab:render:componentLiveSignals'] > 0, 'live graph values');
   assert.ok(graph.componentGraphTab > 0, 'traced wires');

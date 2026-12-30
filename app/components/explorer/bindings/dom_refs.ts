@@ -1,6 +1,7 @@
 export function createExplorerDomRefs(documentRef = globalThis.document) {
   return {
     componentTree: documentRef.getElementById('componentTree'),
+    systemDiagram: documentRef.getElementById('systemDiagram'),
     componentTitle: documentRef.getElementById('componentTitle'),
     componentMeta: documentRef.getElementById('componentMeta'),
     componentSignalMeta: documentRef.getElementById('componentSignalMeta'),

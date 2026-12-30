@@ -1,4 +1,4 @@
-import type { Breakpoint, Execution } from '../../sim/runtime/machine_protocol';
+import type { Breakpoint, Execution, SourceRun } from '../../sim/runtime/machine_protocol';
 import { WorkerChannel } from '../../sim/runtime/worker_channel';
 import type { WasmIrSimulator } from '../../sim/runtime/wasm_ir_simulator';
 import type { ClockInit } from './clock';
@@ -8,7 +8,7 @@ import { gameBoySlice } from './controls';
 export type DebugInit = Omit<ClockInit, 'state'> & { state?: Uint8Array };
 export type DebugCommand =
   | { type: 'powerOn' }
-  | { type: 'advance'; dots: number; joystick: number; breakpoints: Breakpoint[] };
+  | { type: 'advance'; dots: number; joystick: number; breakpoints: Breakpoint[]; source?: SourceRun };
 
 export interface DebugReply {
   state: Uint8Array;
@@ -41,17 +41,19 @@ export class GameBoyDebugger {
     if (previous === this.revision) this.revision = this.sim.revision;
   }
 
-  async advance(dots: number, breakpoints: Breakpoint[]) {
+  async advance(dots: number, breakpoints: Breakpoint[], source?: SourceRun) {
     const joystick = this.sim.peek('joystick');
     const start = performance.now();
+    const watching = breakpoints.length || source;
     const command = {
-      type: 'advance' as const, joystick, breakpoints,
-      dots: breakpoints.length ? Math.min(dots, this.limit) : dots
+      type: 'advance' as const, joystick, breakpoints, source,
+      dots: watching ? Math.min(dots, this.limit) : dots
     };
     const { state, execution } = await this.channel.request(command);
     if (this.closed || this.edited) return;
-    if (!execution?.cycles_run) throw new Error('Game Boy debugger did not advance');
-    if (breakpoints.length) this.limit = gameBoySlice(execution.cycles_run, performance.now() - start, dots);
+    // A source stop on the current opcode can complete without a clock edge.
+    if (!execution || (!execution.cycles_run && !execution.sourceHit)) throw new Error('Game Boy debugger did not advance');
+    if (watching && execution.cycles_run) this.limit = gameBoySlice(execution.cycles_run, performance.now() - start, dots);
     const physical = this.sim.peek('joystick');
     restoreState(this.sim, state);
     this.sim.captureTraceIfEnabled();

@@ -4,6 +4,7 @@ import {
   RUNNER_SELECT_OPTIONS,
   SAMPLE_SELECT_OPTIONS
 } from '../../components/runner/config/presets';
+import { setRunnerBusy } from '../../components/shell/services/runner_availability';
 import { COMPACT_WORKSPACE } from '../../components/shell/config/constants';
 import { supportsRunnerBackend } from '../../components/sim/runtime/backend_defs';
 import { requestsHalfAdder } from '../../components/editor/lib/half_adder';
@@ -192,6 +193,7 @@ export function createStartupInitializationService({
   async function initialize() {
     // Backend discovery and preset autoload both replace the active simulator.
     // Do not let a manual selection race the final startup reset.
+    setRunnerBusy(resolvedDom, true);
     const controls = [resolvedDom.backendSelect, resolvedDom.runnerSelect, resolvedDom.loadRunnerBtn];
     for (const control of controls) {
       control?.setAttribute?.('disabled', '');
@@ -202,6 +204,7 @@ export function createStartupInitializationService({
       // after that reset, so the exercise remains visible on first paint.
       if (requestsHalfAdder(globalThis.location?.search || '')) resolvedShell.setActiveTab('editorTab');
     } finally {
+      setRunnerBusy(resolvedDom, false);
       for (const control of controls) {
         control?.removeAttribute?.('disabled');
       }

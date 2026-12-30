@@ -1,4 +1,8 @@
 export const OVERVIEW_STYLE = String.raw`
+  #componentTab.active { display: flex; flex-direction: column; }
+  #componentTab > rhdl-hierarchy { flex: 1; width: 100%; min-width: 0; }
+  #systemDiagramPanel { min-width: 0; }
+  #systemDiagram { height: var(--panel-height); }
   .workspace-header { gap: clamp(8px, 1.15vw, 20px); }
   .workspace-brand { min-width: auto; }
   #runSpeed { flex: none; width: 88px; min-height: 35px; }
@@ -43,7 +47,7 @@ export const OVERVIEW_STYLE = String.raw`
     border-bottom: 1px solid var(--line);
   }
   .board-panel h2 { font-weight: 600; font-size: 15px; }
-  #ioTab > #gameboyPanel { grid-column: auto; }
+  #ioTab #gameboyPanel { grid-column: auto; }
   @container (min-width: 841px) and (max-width: 1060px) {
     #ioTab[data-runner="gameboy"] { grid-template-columns: minmax(0,1fr); }
     #ioTab[data-runner="gameboy"] #systemMap { min-height: 420px; }

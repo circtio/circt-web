@@ -39,6 +39,7 @@ export interface RuntimeContext {
   sim: unknown;
   workerError?: string | null;
   gameboy?: GameBoySession | null;
+  program?: import('../components/editor/controller').MachineEditor;
   overview?: import('../components/overview/controller').SystemOverview;
   throughput: ThroughputMetrics;
   waveformP5: unknown;

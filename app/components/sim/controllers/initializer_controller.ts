@@ -307,6 +307,7 @@ export function createSimInitializerController({
         if (!isCurrent() || initialized === false) return false;
       }
       if (gameBoy && runtime.gameboy) setCycleState(runtime.gameboy.startDots);
+      runtime.program?.loaded(preset.id);
       runtime.overview?.loaded(preset.id, preset.demo);
 
       renderWatchList();

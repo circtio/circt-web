@@ -45,7 +45,7 @@ const targets: Record<string, Record<string, Destination>> = {
   }
 };
 
-function destination(model: unknown, runner: string, target: string, sample?: FocusSample) {
+export function systemDestination(model: unknown, runner: string, target: string, sample?: FocusSample) {
   const hierarchy = model as ComponentModel | null;
   if (!hierarchy?.rootId || !(hierarchy.nodes instanceof Map)) return null;
   const root = hierarchy.nodes.get(hierarchy.rootId);
@@ -90,7 +90,7 @@ function destination(model: unknown, runner: string, target: string, sample?: Fo
 
 /** Resolve against the loaded model. Node IDs change on a reload. */
 export function resolveSystemFocus(model: unknown, runner: string, target: string, sample?: FocusSample): string | null {
-  return destination(model, runner, target, sample)?.node.id ?? null;
+  return systemDestination(model, runner, target, sample)?.node.id ?? null;
 }
 
 /** Call after refreshing the explorer and before opening its schematic. */
@@ -101,7 +101,7 @@ export function focusSystemComponent(
   setGraphFocus: (id: string, showChildren: boolean) => void,
   sample?: FocusSample
 ): boolean {
-  const result = destination(components.model, runner, target, sample);
+  const result = systemDestination(components.model, runner, target, sample);
   if (!result) return false;
   const { node, signal } = result;
   setGraphFocus(node.id, true);

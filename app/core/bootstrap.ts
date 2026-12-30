@@ -1,3 +1,4 @@
+import { MachineEditor } from '../components/editor/controller';
 import { actions as storeActions } from './state/actions';
 import { createAppStore } from './state/store';
 import { parseNumeric, parseHexOrDec, hexByte } from './lib/numeric_utils';
@@ -105,6 +106,9 @@ export async function startMainApp() {
   });
 
   const overview = runtime.overview = new SystemOverview(runtime, state, controllers);
+  const program = runtime.program = new MachineEditor(runtime, state, controllers, {
+    setCycleState, setUiCyclesPendingState, setApple2DisplayHiresState
+  });
   const started = await startApp({
     dom,
     state,
@@ -157,6 +161,8 @@ export async function startMainApp() {
     app: controllers
   });
   if (started) {
+    program.initialize();
+    registerUiBinding(() => program.dispose());
     overview.initialize();
     registerUiBinding(() => overview.dispose());
   }

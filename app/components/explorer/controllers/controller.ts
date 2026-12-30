@@ -1,12 +1,9 @@
 import { createExplorerModelController } from './model_controller';
 import { createExplorerInspectorController } from './inspector_controller';
 import { createExplorerGraphController } from './graph/controller';
-import { resolveComponentRefreshPlan } from './refresh_plan';
-import {
-  renderComponentTreeRows,
-  renderInspectorSignals,
-  renderComponentInspectorView
-} from '../ui/outline_panel';
+import { schematicVisible } from '../lib/schematic_focus';
+import { loadHierarchySources } from '../services/hierarchy_sources';
+import '../ui/outline_panel';
 import {
   renderComponentLiveSignalsView,
   renderComponentConnectionsView,
@@ -14,7 +11,6 @@ import {
 } from '../ui/schematic_panel';
 import type {
   ComponentModel,
-  ComponentNode,
   ExplorerDomRefs,
   ExplorerRuntimeLike,
   ExplorerStateLike
@@ -53,8 +49,7 @@ export function createComponentExplorerController({
     dom,
     state,
     runtime,
-    currentComponentSourceText,
-    renderComponentTreeRows
+    currentComponentSourceText
   });
 
   const inspectorController = createExplorerInspectorController({
@@ -62,26 +57,47 @@ export function createComponentExplorerController({
     state,
     runtime,
     componentSignalPreviewLimit,
-    renderComponentInspectorView,
     renderComponentLiveSignalsView,
     renderComponentConnectionsView,
     clearComponentConnectionsView
   });
 
-  function renderComponentInspectorOnly(): void {
-    const node = modelController.currentSelectedComponentNode();
-    inspectorController.renderComponentInspector(node);
+  function selectComponent(id: string) {
+    if (!state.components.model?.nodes.has(id) || id === state.components.selectedNodeId) return;
+    state.components.selectedNodeId = id;
+    scheduleReduxUxSync('componentSelect');
   }
 
+  for (const diagram of [dom.componentTree, dom.systemDiagram]) {
+    diagram?.setSession?.(state, inspectorController.signalLiveValue, selectComponent);
+  }
+
+  function activeHierarchy() {
+    if (state.activeTab === 'componentTab') return dom.componentTree;
+    const embed = dom.systemDiagram;
+    return state.activeTab === 'ioTab' && embed && !embed.hidden && embed.clientWidth && embed.clientHeight
+      ? embed : null;
+  }
+
+  function renderComponentTree() {
+    activeHierarchy()?.refreshHierarchy?.();
+  }
+
+  let sourceModel: ComponentModel | null = null;
   function renderComponentViews(): void {
-    const plan = resolveComponentRefreshPlan(state.activeTab);
-    if (plan.renderInspector) {
-      renderComponentInspectorOnly();
-      return;
+    const model = state.components.model;
+    if (model && sourceModel !== model && isComponentTabActive()) {
+      sourceModel = model;
+      if (!state.components.sourceBundle) {
+        void loadHierarchySources(state).then(() => {
+          if (state.components.model !== model) return;
+          renderComponentTree();
+          if (schematicVisible(state, dom)) graphController.renderComponentGraphPanel();
+        });
+      }
     }
-    if (plan.renderGraph) {
-      graphController.renderComponentGraphPanel();
-    }
+    renderComponentTree();
+    if (schematicVisible(state, dom)) graphController.renderComponentGraphPanel();
   }
 
   const graphController = createExplorerGraphController({
@@ -90,7 +106,7 @@ export function createComponentExplorerController({
     runtime,
     currentComponentGraphFocusNode: modelController.currentComponentGraphFocusNode,
     currentSelectedComponentNode: modelController.currentSelectedComponentNode,
-    renderComponentTree: modelController.renderComponentTree,
+    renderComponentTree,
     renderComponentViews,
     createSchematicElements: inspectorController.createSchematicElements,
     signalLiveValueByName: inspectorController.signalLiveValueByName,
@@ -104,35 +120,17 @@ export function createComponentExplorerController({
       return;
     }
 
-    const plan = resolveComponentRefreshPlan(state.activeTab);
-    if (plan.renderTree) {
-      modelController.renderComponentTree();
-    }
     renderComponentViews();
     scheduleReduxUxSync('setComponentGraphFocus');
   }
 
   function isComponentTabActive(): boolean {
-    return state.activeTab === 'componentTab' || state.activeTab === 'componentGraphTab';
+    return !!activeHierarchy() || schematicVisible(state, dom);
   }
 
   function refreshComponentSignals(): void {
-    const plan = resolveComponentRefreshPlan(state.activeTab);
-    if (plan.renderInspector) {
-      const node = modelController.currentSelectedComponentNode();
-      renderInspectorSignals(dom, inspectorController.sampleInspectorSignals(node));
-    } else if (plan.renderGraph) {
-      graphController.refreshGraphSignals();
-    }
-  }
-
-  function refreshActiveComponentTab(): void {
-    const plan = resolveComponentRefreshPlan(state.activeTab);
-    if (plan.renderInspector) {
-      renderComponentInspectorOnly();
-    } else if (plan.renderGraph) {
-      graphController.renderComponentGraphPanel();
-    }
+    activeHierarchy()?.refreshActivity?.();
+    if (schematicVisible(state, dom)) graphController.refreshGraphSignals();
   }
 
   function rebuildComponentExplorer(
@@ -140,32 +138,14 @@ export function createComponentExplorerController({
     source = currentComponentSourceText()
   ): void {
     modelController.rebuildComponentExplorer(meta, source);
-    const plan = resolveComponentRefreshPlan(state.activeTab);
-    if (plan.renderTree) {
-      modelController.renderComponentTree();
-    }
-    if (plan.renderInspector) {
-      renderComponentInspectorOnly();
-    }
-    if (plan.renderGraph) {
-      graphController.renderComponentGraphPanel();
-    }
+    renderComponentViews();
   }
 
   function refreshComponentExplorer(): void {
     modelController.refreshComponentExplorer();
-    const plan = resolveComponentRefreshPlan(state.activeTab);
-    if (plan.renderTree) {
-      modelController.renderComponentTree();
-    }
-    if (plan.renderInspector) {
-      renderComponentInspectorOnly();
-    }
-    if (plan.renderGraph) {
-      // On reentry there is no previous *visible* sample to compare against.
-      state.components.graphLiveValues.clear();
-      graphController.renderComponentGraphPanel();
-    }
+    // On reentry there is no previous visible sample to compare against.
+    if (schematicVisible(state, dom)) state.components.graphLiveValues.clear();
+    renderComponentViews();
   }
 
   function zoomComponentGraphIn(): boolean {
@@ -185,11 +165,11 @@ export function createComponentExplorerController({
     ensureComponentGraphFocus: modelController.ensureComponentGraphFocus,
     currentComponentGraphFocusNode: modelController.currentComponentGraphFocusNode,
     setComponentGraphFocus,
-    renderComponentTree: modelController.renderComponentTree,
+    renderComponentTree,
     currentSelectedComponentNode: modelController.currentSelectedComponentNode,
     isComponentTabActive,
     renderComponentViews,
-    refreshActiveComponentTab,
+    refreshActiveComponentTab: renderComponentViews,
     refreshComponentSignals,
     zoomComponentGraphIn,
     zoomComponentGraphOut,

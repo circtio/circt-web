@@ -188,12 +188,14 @@ test('System selects both AO486 machines and follows a live controller into the 
   assert.equal(await page.inputValue('#runnerSelect'), 'ao486');
   assert.match(await page.innerText('.map-info'), /DMA controller/);
   await page.click('.device[data-block=pit]');
-  await page.click('#exploreBlock');
+  await page.locator('#systemDiagram').getByLabel('Focus in schematic').click();
   await page.waitForSelector('#componentGraphTab.active #componentVisual canvas');
   await page.waitForFunction(() => /pit/i.test(document.getElementById('componentGraphTitle')!.textContent!));
+  await page.locator('.schematic-probe [data-name]:text-is("irq")').waitFor({ timeout: 6000 });
   await page.click('#returnToSystem');
   await page.waitForSelector('.device[data-block=pit][aria-pressed=true]');
   await page.click('.device[data-block=ps2]');
+  await page.locator('#systemDiagram').getByLabel('Up one level').click();
   assert.match(await page.innerText('.map-info'), /keyboard interrupts/);
   await page.selectOption('#runnerSelect', 'ao486_cpu');
   await page.click('#loadRunnerBtn');

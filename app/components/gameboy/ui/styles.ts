@@ -15,6 +15,9 @@ export const gameBoyStyles = css`
   }
 
   :host([hidden]), [hidden] { display: none; }
+  :host([hide-display]:not([inset])) .display, :host([hide-controller]) .controls { display: none; }
+  :host([hide-controller]) .deck, :host([hide-display]) .deck { grid-template-columns: 1fr; }
+  :host([hide-display][hide-controller]:not([inset])) { display: none; }
   :host([inset]) :is(header, .controls, .readout) { display: none; }
   :host([inset]) .deck { display: block; padding: 0; }
   :host([inset]) :is(.bezel, .console) { padding: 0; border: 0; }

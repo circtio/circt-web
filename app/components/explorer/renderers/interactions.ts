@@ -14,6 +14,7 @@ interface GraphViewport {
 }
 
 interface HitElement {
+  id?: string;
   type?: string;
   label?: string;
   componentId?: string;
@@ -32,7 +33,7 @@ interface InteractionState {
     graphLastTap: { nodeId: string; timeMs: number } | null;
     graphFocusId: string | null;
     graphShowChildren: boolean;
-    graphHighlightedSignal: { signalName: string | null; liveName: string | null } | null;
+    graphHighlightedSignal: { signalName: string | null; liveName: string | null; ownerId?: string } | null;
   };
 }
 
@@ -70,6 +71,8 @@ interface BindD3InteractionOptions {
   state: InteractionState;
   model: InteractionModel;
   spatialIndex: SpatialIndexLike;
+  fitScale?: () => number;
+  signalOwner?: (id: string) => string | undefined;
   renderComponentTree: () => void;
   renderComponentViews: () => void;
   requestRender?: () => void;
@@ -138,6 +141,8 @@ export function bindD3Interactions({
   state,
   model,
   spatialIndex,
+  signalOwner,
+  fitScale = () => MIN_ZOOM_SCALE,
   renderComponentTree,
   renderComponentViews,
   requestRender,
@@ -202,7 +207,14 @@ export function bindD3Interactions({
 
     if (isNetOrPin(hit)) {
       state.components.graphLastTap = null;
-      state.components.graphHighlightedSignal = readSignalHighlight(hit);
+      const signal = readSignalHighlight(hit);
+      const ownerId = hit.id && signalOwner?.(hit.id);
+      state.components.graphHighlightedSignal = signal && ownerId ? { ...signal, ownerId } : signal;
+      if (ownerId) state.components.graphFocusId = ownerId;
+      if (ownerId && state.components.selectedNodeId !== ownerId) {
+        state.components.selectedNodeId = ownerId;
+        renderComponentTree();
+      }
       renderComponentViews();
       return;
     }
@@ -247,7 +259,7 @@ export function bindD3Interactions({
 
     const prevScale = Number.isFinite(viewport.scale) ? viewport.scale : 1;
     const zoom = Math.exp(-(Number(event.deltaY) || 0) * ZOOM_SENSITIVITY);
-    const nextScale = clamp(prevScale * zoom, Math.min(prevScale, MIN_ZOOM_SCALE), MAX_ZOOM_SCALE);
+    const nextScale = clamp(prevScale * zoom, Math.min(prevScale, MIN_ZOOM_SCALE, fitScale()), MAX_ZOOM_SCALE);
     if (!Number.isFinite(nextScale) || Math.abs(nextScale - prevScale) < 1e-6) {
       return;
     }
@@ -336,7 +348,7 @@ export function bindD3Interactions({
     if (anchor) {
       const distance = (p: { x: number; y: number }) => Math.hypot(p.x - anchor.x, p.y - anchor.y);
       const scale = clamp(viewport.scale * distance(next) / Math.max(1, distance(prev)),
-        Math.min(viewport.scale, MIN_ZOOM_SCALE), MAX_ZOOM_SCALE);
+        Math.min(viewport.scale, MIN_ZOOM_SCALE, fitScale()), MAX_ZOOM_SCALE);
       const ratio = scale / viewport.scale;
       viewport.x = (next.x + anchor.x) / 2 + (viewport.x - (prev.x + anchor.x) / 2) * ratio;
       viewport.y = (next.y + anchor.y) / 2 + (viewport.y - (prev.y + anchor.y) / 2) * ratio;

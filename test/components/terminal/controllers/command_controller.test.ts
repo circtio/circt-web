@@ -174,6 +174,12 @@ function createControllerHarness({ mirbRunner }: { mirbRunner?: MirbRunner } = {
 }
 
 test('terminal parser helpers resolve known aliases', () => {
+  assert.equal(parseTabToken('system'), 'ioTab');
+  assert.equal(parseTabToken('io'), 'ioTab');
+  assert.equal(parseTabToken('Hierarchy'), 'componentTab');
+  assert.equal(parseTabToken('components'), 'componentTab');
+  assert.equal(parseTabToken('waveforms'), 'vcdTab');
+  assert.equal(parseTabToken('editor'), 'editorTab');
   assert.equal(parseTabToken('memory', [{ id: 'memoryTab' }]), 'memoryTab');
   assert.equal(parseTabToken('customTab', [{ id: 'customTab' }]), 'customTab');
   assert.equal(parseRunnerToken('apple', { apple2: { id: 'apple2' } }), 'apple2');

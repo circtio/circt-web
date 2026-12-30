@@ -1,7 +1,7 @@
 import { WorkerChannel } from './worker_channel';
 import type { SimulationSource } from './simulation_worker';
 import type {
-  Advance, Execution, MachineCommand, MachineInit, MachineMetadata, MachineResult, Snapshot, UartTail
+  Advance, Execution, MachineCommand, MachineInit, MachineMetadata, MachineProgram, MachineResult, Snapshot, UartTail
 } from './machine_protocol';
 
 // Read-only, synchronous inspection of the last accepted hardware boundary.
@@ -34,7 +34,7 @@ export class WorkerSimulator {
     if (command.type !== 'input') this.flushInput();
     const reply = await this.channel.request(command);
     if (this.stopped) throw new Error('Simulation worker closed');
-    if (command.type === 'reset' || (command.type === 'trace' && command.action === 'clear')) this.live = '';
+    if (command.type === 'program' && reply.ok || command.type === 'reset' || (command.type === 'trace' && command.action === 'clear')) this.live = '';
     if (reply.snapshot) {
       this.latest = reply.snapshot;
       if (reply.snapshot.uart) this.uart = reply.snapshot.uart;
@@ -56,7 +56,7 @@ export class WorkerSimulator {
     const pending = this.advancing = this.execute({ type: 'advance', ...batch });
     try {
       const { execution } = await pending;
-      if (!execution?.cycles_run && !execution?.finished) throw new Error('Simulation worker did not advance');
+      if (!execution?.cycles_run && !execution?.finished && !execution?.sourceHit) throw new Error('Simulation worker did not advance');
       this.finished = execution.finished;
       return execution;
     } finally {
@@ -64,11 +64,22 @@ export class WorkerSimulator {
     }
   }
 
+  get programPCs() { return this.latest?.programPCs; }
+
+  async loadProgram(program: MachineProgram) {
+    this.resetEpoch++;
+    this.input = [];
+    const result = await this.execute({ type: 'program', program });
+    if (!result.ok) throw new Error(result.error || 'Program could not be loaded');
+    this.finished = undefined;
+  }
+
   async reset(releaseCycles?: number) {
     // Invalidate any multipart step immediately, before its outstanding
     // fragment can schedule work behind this reset.
     this.resetEpoch++;
-    await this.io({ type: 'reset', releaseCycles });
+    const result = await this.io({ type: 'reset', releaseCycles });
+    if (result.error) throw new Error(result.error);
     this.finished = undefined;
   }
 

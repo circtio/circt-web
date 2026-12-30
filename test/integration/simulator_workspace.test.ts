@@ -128,6 +128,8 @@ test('mobile navigation exposes every tool and keyboard selection follows the ac
       assert.equal(await page.locator(selector).getAttribute('aria-selected'), 'true');
       assert.ok(await page.locator('#' + id).evaluate(panel => panel.scrollWidth <= panel.clientWidth + 1), id);
       if (id === 'editorTab') {
+        assert.equal(await page.locator('#programSource').isVisible(), true);
+        await page.locator('#editorWorkspaceBtn').tap();
         await page.waitForFunction(() => document.querySelector('#editorStatus')?.textContent === 'vim.wasm ready');
         const editor = await page.locator('.editor-code-panel').boundingBox();
         const terminal = await page.locator('.editor-terminal-panel').boundingBox();
@@ -137,8 +139,8 @@ test('mobile navigation exposes every tool and keyboard selection follows the ac
     await tabs.last().press('Home');
     await page.locator('#ioTab.active').waitFor();
     await tabs.first().press('ArrowRight');
-    await page.locator('#vcdTab.active').waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-controls')), 'vcdTab');
+    await page.locator('#componentTab.active').waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-controls')), 'componentTab');
     await page.locator('#terminalToggleBtn').tap();
     await inView(page, '#terminalOutput');
     await page.locator('#terminalToggleBtn').tap();

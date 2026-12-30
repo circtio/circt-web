@@ -54,8 +54,8 @@ test('a Game Boy display link opens sampled LCD pins and clearing focus returns 
   for (const pin of ['lcd_data', 'lcd_data_gb', 'lcd_vsync']) assert.ok(pins.includes(pin), pin);
   assert.equal(await page.locator('.schematic-actions [data-trace]').getAttribute('aria-pressed'), 'false');
   await page.click('#returnToSystem');
-  await page.click('button.map-node[data-block=display][aria-pressed=true]');
-  await page.click('#exploreBlock');
+  await page.click('#tab-componentGraphTab');
+  await page.click('#componentGraphTopBtn');
   await routed('top');
   const modules = page.getByRole('combobox', { name: 'Open child module' });
   await modules.waitFor();
@@ -250,7 +250,20 @@ test('probe the running Apple II, fit its routes and enter the timing hierarchy 
   };
   await scroll('Wire and port connections');
   await page.click('[data-tab=componentTab]');
+  await page.click('#componentTree [aria-label="Show component signals"]');
+  // A whole page of signals fits at desktop size. Check keyboard paging
+  // there and PageDown on a narrower screen where the cards wrap.
+  const pins = page.getByRole('region', { name: 'Component signals', exact: true });
+  const first = pins.locator('[data-signal]').first();
+  const initialPin = await first.getAttribute('data-signal');
+  await page.getByRole('button', { name: 'Next signals' }).press('Enter');
+  assert.notEqual(await first.getAttribute('data-signal'), initialPin);
+  await page.getByRole('button', { name: 'Previous signals' }).press('Enter');
+  assert.equal(await first.getAttribute('data-signal'), initialPin);
+  await page.setViewportSize({ width: 390, height: 730 });
   await scroll('Component signals');
+  await page.setViewportSize({ width: 1360, height: 920 });
+  await page.click('#componentTree [aria-label="Show component source"]');
   await scroll('Ruby source');
   assert.deepEqual(errors, []);
 });

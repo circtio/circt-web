@@ -4,7 +4,7 @@ import { systemComponents, type SystemComponentId } from '../../ao486/system_act
 // Only the ID of a bundled runner, view or demonstration can come from a link.
 // Keep these choices separate from the generated hardware definitions.
 export const views = {
-  system: 'ioTab', schematic: 'componentGraphTab', components: 'componentTab',
+  system: 'ioTab', schematic: 'componentGraphTab', hierarchy: 'componentTab',
   memory: 'memoryTab', waveforms: 'vcdTab', editor: 'editorTab'
 } as const;
 
@@ -152,7 +152,7 @@ export function viewLink(href: string, runner: Runner, tab: string, speed: strin
   if (example) url.searchParams.set('demo', example.id);
   if (focus && mapTarget(runner, focus)) url.searchParams.set('focus', focus);
   else if (focus === null && url.searchParams.has('demo')) url.searchParams.set('focus', 'none');
-  if (inset !== undefined && (view === 'schematic' || view === 'components')) {
+  if (inset !== undefined && (view === 'schematic' || view === 'hierarchy')) {
     url.searchParams.set('inset', inset ? '1' : '0');
   }
   if (speed === 'slow' || speed === 'max' || (speed === 'normal' && example && 'speed' in example)) {

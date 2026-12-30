@@ -27,6 +27,7 @@ export function bindSimBindings({
   function finishReset(traceEnabled: boolean) {
     sim.resetThroughputSampling?.();
     // Restoring a different Game Boy checkpoint can also move time forward.
+    runtime.program?.reset();
     runtime.overview?.resetActivity();
     sim.initializeTrace({ enabled: traceEnabled });
     watch.refreshTable();

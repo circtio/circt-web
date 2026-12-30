@@ -37,6 +37,7 @@ interface MapProps {
   snapshot?: ActivitySnapshot;
   focus?: MapTarget;
   demo?: Demo;
+  program?: string;
   sampling: boolean;
   complete?: boolean;
   bootFile?: string;
@@ -44,6 +45,7 @@ interface MapProps {
   startupKey?: boolean;
   promptReached?: boolean;
   select: (block: MapTarget) => void;
+  clear: () => void;
   toggle: () => void;
   explore: () => void;
 }
@@ -82,7 +84,7 @@ function mapHint(runner: Runner, block: Block, snapshot?: ActivitySnapshot) {
   return value;
 }
 
-export function systemMap({ runner, snapshot, focus, demo, sampling, complete, bootFile, board, startupKey, promptReached, select, toggle, explore }: MapProps) {
+export function systemMap({ runner, snapshot, focus, demo, program, sampling, complete, bootFile, board, startupKey, promptReached, select, clear, toggle, explore }: MapProps) {
   const fullSystem = runner === 'ao486';
   const blocks = blocksFor(runner);
   const generic = runner === 'generic';
@@ -112,9 +114,10 @@ export function systemMap({ runner, snapshot, focus, demo, sampling, complete, b
   const guide = demo && focus === demo.block ? demo : undefined;
   const device = fullSystem && systemComponents.find(d => d.id === focus);
   const count = device ? board?.activity?.[device.id].value : null;
-  const dos = isAo486Runner(runner) && focus === 'floppy';
-  const title = dos && promptReached ? 'DOS prompt reached' : guide?.title || (focus && blocks[focus]) || boards[runner].name;
+  const dos = !program && isAo486Runner(runner) && focus === 'floppy';
+  const title = dos && promptReached ? 'DOS prompt reached' : guide?.title || (focus && blocks[focus]) || program || boards[runner].name;
   const note = complete && (guide || !focus) ? 'The program has stopped. Choose Run to replay it or Reset to return to the first cycle.'
+    : program && !focus ? 'The loaded program runs on this machine. Select a block to explore it or open Editor to follow the source.'
     : dos && promptReached ? 'Type VER to check the DOS version or DIR to list the files on drive A.'
     : dos && startupKey && bootFile === 'CONFIG.SYS' ? 'The keyboard sent Backspace to skip the DOS startup wait.'
     : dos && fullSystem && bootFile === 'CONFIG.SYS' ? 'DOS read CONFIG.SYS from drive A. Leave this tab visible to continue booting automatically.'
@@ -124,12 +127,14 @@ export function systemMap({ runner, snapshot, focus, demo, sampling, complete, b
     : guide?.note || (focus ? describeBlock(runner, focus) : boards[runner].note);
   return html`
     <div class="board-heading">
-      <h2>System map</h2>
+      <h2>Diagram</h2>
       ${fullSystem && sampling ? html`<small class="board-key" title="Each counter shows events since reset. Bars show the last six seconds of running time.">Totals · Last 6 s</small>` : nothing}
       <label class="activity-toggle" title="Sample changes at the end of each batch without recording a trace">
         <input type="checkbox" role="switch" id="sampleActivity" .checked=${sampling} @change=${toggle}>
         <span>Activity</span>
       </label>
+      <button type="button" class="panel-tool" data-expand="componentTab" aria-label="Open full Hierarchy" title="Open full Hierarchy"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6 M20 4l-7 7 M4 14v6h6 M4 20l7-7"/></svg></button>
+      <button type="button" class="panel-tool" data-hide="diagram" aria-label="Hide diagram panel" title="Hide diagram panel"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     ${fullSystem ? boardMap(board, focus, select) : html`<div class="map-space ${generic ? 'generic-map' : ''}" role="group" aria-label="Hardware blocks">
       <svg class="map-routes" aria-hidden="true" viewBox="0 0 500 260" preserveAspectRatio="none">
@@ -147,6 +152,8 @@ export function systemMap({ runner, snapshot, focus, demo, sampling, complete, b
     </div>`}
     <div class="map-info">
       <div><strong>${title}</strong>
+        ${focus ? html`<button type="button" class="panel-tool" style="display:inline-flex;vertical-align:middle" id="clearBlock" @click=${clear}
+          aria-label="Clear selection" title="Clear selection">${icon('close')}</button>` : nothing}
         ${device && count != null ? html`
           <span class="device-total" title=${device.description}>${eventTotal(count, device.unit)}</span>
         ` : nothing}

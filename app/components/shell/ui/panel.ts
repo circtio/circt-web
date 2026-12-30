@@ -1,3 +1,5 @@
+import { PROGRAM_STYLE } from '../../editor/ui/program_style';
+import { COMPOSITION_STYLE } from '../../overview/ui/composition_style';
 import { LitElement } from 'lit';
 import { SHELL_BASE_STYLE } from './styles/base_style';
 import { SHELL_RESPONSIVE_STYLE } from './styles/responsive_style';
@@ -8,7 +10,9 @@ const SHELL_STYLE_TEXT = [
   SHELL_BASE_STYLE,
   SHELL_RESPONSIVE_STYLE,
   SHELL_THEME_STYLE,
-  OVERVIEW_STYLE
+  OVERVIEW_STYLE,
+  COMPOSITION_STYLE,
+  PROGRAM_STYLE
 ].join('\n\n');
 
 class RhdlAppShell extends LitElement {

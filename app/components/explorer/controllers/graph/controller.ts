@@ -1,3 +1,4 @@
+import { schematicVisible } from '../../lib/schematic_focus';
 import { createExplorerGraphRuntimeService } from '../../services/graph_runtime_service';
 import type {
   ComponentModel,
@@ -112,7 +113,7 @@ export function createExplorerGraphController({
   }
 
   function refreshGraphSignals(): void {
-    if (state.activeTab !== 'componentGraphTab') return;
+    if (!schematicVisible(state, dom)) return;
     // Sample the latest machine snapshot at a readable rate. This is separate
     // from VCD recording, clocking, and direct interactions such as Step.
     const now = performance.now();

@@ -32,7 +32,19 @@ export interface MachineMetadata {
 }
 
 export interface Breakpoint { name: string; value: bigint }
+export interface MachineProgram {
+  id: string;
+  address: number;
+  entry: number;
+  bytes: Uint8Array;
+}
+export interface SourcePoint { address: number; core: number }
+export type SourceRun =
+  | { addresses: number[]; resume?: boolean }
+  | { start: number; instructionBits: Uint8Array; resume: true };
+
 export interface Advance {
+  source?: SourceRun;
   type: 'advance';
   count: number;
   clock: string | null;
@@ -42,6 +54,7 @@ export interface Advance {
 }
 
 export interface Execution {
+  sourceHit?: SourcePoint;
   cycles_run: number;
   key_cleared: boolean;
   /** A serialized keyboard may accept a host byte before the guest reads it. */
@@ -58,6 +71,7 @@ export interface Execution {
 export interface UartTail { length: number; bytes: Uint8Array }
 
 export interface Snapshot {
+  programPCs?: number[];
   sound?: number;
   uart?: UartTail;
   signals: Uint32Array;
@@ -66,6 +80,7 @@ export interface Snapshot {
 
 export type MachineCommand =
   | { type: 'boot' }
+  | { type: 'program'; program: MachineProgram }
   | { type: 'reset'; releaseCycles?: number }
   | { type: 'trace'; action: 'start' | 'stop' | 'clear' }
   | { type: 'vcd' }
@@ -77,6 +92,7 @@ export type MachineCommand =
   | Advance;
 
 export interface MachineResult {
+  error?: string;
   metadata?: MachineMetadata;
   bytes?: Uint8Array;
   ok?: boolean;

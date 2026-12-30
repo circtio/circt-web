@@ -5,6 +5,7 @@ class RhdlMemoryView extends LitElement {
   static properties = {
     dumpText: { state: true },
     disasmText: { state: true },
+    sourceFile: { state: true },
     disasmLines: { state: true },
     dumpRows: { state: true },
     followPc: { state: true },
@@ -129,6 +130,7 @@ class RhdlMemoryView extends LitElement {
 
   setViewModel(viewModel: Unsafe) {
     this.dumpText = String(viewModel?.dumpText || '');
+    this.sourceFile = viewModel?.sourceFile;
     this.disasmText = String(viewModel?.disasmText || '');
     this.disasmLines = Array.isArray(viewModel?.disasmLines) ? viewModel.disasmLines : null;
     this.dumpRows = Array.isArray(viewModel?.dumpRows) ? viewModel.dumpRows : [];
@@ -240,7 +242,7 @@ class RhdlMemoryView extends LitElement {
           <pre id="memoryDumpPre" tabindex="0" aria-labelledby="hexTitle">${this.renderDumpRows()}</pre>
         </section>
         <section>
-          <h3 id="disasmTitle">Disassembly</h3>
+          <h3 id="disasmTitle">${this.sourceFile ? 'Source · ' + this.sourceFile : 'Disassembly'}</h3>
           <pre id="memoryDisasmPre" tabindex="0" aria-labelledby="disasmTitle">${this.renderDisasmLines()}</pre>
         </section>
       </div>

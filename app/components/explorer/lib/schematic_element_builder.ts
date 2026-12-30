@@ -1,4 +1,5 @@
 import type { SchematicElement } from '@circt/visualizer';
+import { moduleAssignments } from './schematic_assignments';
 import { schematicConnectionWidth } from './inspector_model';
 import {
   asRecord,
@@ -469,6 +470,16 @@ export function createSchematicElementBuilder({
       )
     );
     const raw = focusNode.rawRef || {};
+    const irAssignments = Array.isArray(raw.assigns) ? raw.assigns : [];
+    const hdl = moduleAssignments(state, focusNode);
+    // A name found only in source must not borrow a same-named top-level
+    // sample. The model's declared entries and explicit aliases take priority.
+    for (const [name, width] of hdl.widths) {
+      if (!lookup.has(name)) lookup.set(name, {
+        name, width, fullName: focusNode.path + '.' + name, liveName: null,
+        kind: 'wire', direction: null, declaration: null
+      });
+    }
     const seenNodes = new Set<string>();
     const seenEdges = new Set<string>();
     const netNodes = new Map<string, string>();
@@ -565,7 +576,7 @@ export function createSchematicElementBuilder({
       }
     };
 
-    const focusCyId = componentCyIdForNode(focusNode.id);
+    const focusCyId = 'focus:' + focusNode.id;
     pushNode(focusCyId, {
       label: focusNode.name,
       nodeRole: 'component',
@@ -577,8 +588,7 @@ export function createSchematicElementBuilder({
     }, 'schem-component schem-focus schem-component-fallback');
 
     const rawPorts = Array.isArray(raw.ports) ? raw.ports : [];
-    const maxIoPorts = 120;
-    for (const port of rawPorts.slice(0, maxIoPorts)) {
+    for (const port of rawPorts) {
       const portRecord = asRecord(port);
       if (!portRecord || typeof portRecord.name !== 'string') {
         continue;
@@ -615,15 +625,10 @@ export function createSchematicElementBuilder({
     if (showChildren) {
       for (const childId of focusNode.children || []) {
         const childNode = model.nodes.get(childId);
-        if (!childNode) {
-          continue;
-        }
+        if (!childNode || childNode.kind === 'signal-group') continue;
         const childCyId = componentCyIdForNode(childNode.id);
-        const childLabel = childNode.kind === 'signal-group'
-          ? `${childNode.name} [signals]`
-          : childNode.name;
         pushNode(childCyId, {
-          label: childLabel,
+          label: childNode.name,
           nodeRole: 'component',
           componentId: childNode.id,
           isFocus: 0,
@@ -653,7 +658,17 @@ export function createSchematicElementBuilder({
             continue;
           }
           const direction = normalizeDirection(portRecord.direction || '?');
-          addPortEdge(netId, childCyId, signalRef, direction, 'child-port');
+          const portName = String(portRecord.port_name || portRecord.name || '');
+          const pinId = portName ? `pin:${childNode.id}:${portName}` : childCyId;
+          if (portName && signalRef) {
+            pushNode(pinId, {
+              nodeRole: 'pin', symbolId: childCyId, label: portName, direction,
+              side: direction === 'out' ? 'right' : 'left',
+              signalName: signalRef.name, liveName: signalRef.liveName,
+              valueKey: signalRef.valueKey, width: signalRef.width
+            }, signalRef.width > 1 ? 'schem-pin schem-bus' : 'schem-pin');
+          }
+          addPortEdge(netId, pinId, signalRef, direction, 'child-port');
         }
       }
     }
@@ -676,9 +691,8 @@ export function createSchematicElementBuilder({
     };
 
     const addAssignEdges = (): void => {
-      const assigns = Array.isArray(raw.assigns) ? raw.assigns : [];
-      const maxAssigns = showChildren && focusNode.children.length > 0 ? 48 : 220;
-      for (let idx = 0; idx < Math.min(assigns.length, maxAssigns); idx += 1) {
+      const assigns = irAssignments.length ? irAssignments : hdl.assignments;
+      for (let idx = 0; idx < assigns.length; idx += 1) {
         const assign = asRecord(assigns[idx]);
         const targetName = String(assign?.target || '').trim();
         if (!targetName) {
@@ -686,7 +700,7 @@ export function createSchematicElementBuilder({
         }
         const opId = `op:${focusNode.id}:assign:${idx}`;
         pushNode(opId, {
-          label: `= ${targetName}`,
+          label: `${hdl.assignments[idx]?.mux ? 'MUX' : '='} ${targetName}`,
           nodeRole: 'op'
         }, 'schem-op');
 
@@ -702,7 +716,8 @@ export function createSchematicElementBuilder({
           }, 'schem-wire');
         }
 
-        const sourceSignals = Array.from(collectExprSignalNames(assign?.expr, new Set<string>(), 14));
+        const sourceSignals = hdl.assignments[idx]?.inputs ??
+          Array.from(collectExprSignalNames(assign?.expr, new Set<string>(), Infinity));
         for (const sourceName of sourceSignals) {
           const sourceRef = resolveNodeSignalRef(focusNode, lookup, sourceName, 1, liveSignalSet);
           const sourceNetId = ensureNet(sourceRef?.name || sourceName, sourceRef?.width || 1);
@@ -788,7 +803,7 @@ export function createSchematicElementBuilder({
     // Derived scopes can have only sampled nets, without port declarations
     // or assignment edges. Show the values without inventing connections.
     if (model.mode === 'flat-derived' || focusNode.kind === 'signal-group') {
-      for (const signal of focusNode.signals.slice(0, maxIoPorts)) ensureNet(signal.name, signal.width);
+      for (const signal of focusNode.signals) ensureNet(signal.name, signal.width);
     }
 
     return elements;

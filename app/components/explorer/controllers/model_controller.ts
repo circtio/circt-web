@@ -6,7 +6,7 @@ interface ModelControllerOptions {
   state: ExplorerStateLike;
   runtime: ExplorerRuntimeLike;
   currentComponentSourceText: () => string;
-  renderComponentTreeRows: (
+  renderComponentTreeRows?: (
     dom: ExplorerDomRefs,
     treeRows: TreeRow[],
     parseError: string
@@ -35,7 +35,6 @@ export function createExplorerModelController({
     throw new Error('createExplorerModelController requires dom/state/runtime');
   }
   requireFn('currentComponentSourceText', currentComponentSourceText);
-  requireFn('renderComponentTreeRows', renderComponentTreeRows);
 
   const runtimeService = createExplorerModelRuntimeService({
     state,
@@ -44,7 +43,7 @@ export function createExplorerModelController({
   });
 
   function renderComponentTree(): void {
-    if (!dom.componentTree) {
+    if (!dom.componentTree || !renderComponentTreeRows) {
       return;
     }
     if (!hasModel(state) || state.components.parseError) {

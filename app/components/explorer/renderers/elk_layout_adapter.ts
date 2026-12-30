@@ -4,6 +4,8 @@
 import ELK, { type ElkNode, type ElkPort, type ElkExtendedEdge } from 'elkjs/lib/elk-api';
 import type { RenderList, RenderPin, RenderWire } from '@circt/visualizer';
 import { asRecord } from '../lib/types';
+import { packSchematic } from './schematic_packing';
+import type { SchematicBoard } from '../lib/schematic_board';
 
 interface ElkSectionPoint {
   x: number;
@@ -248,6 +250,65 @@ export function applyElkResult(renderList: RenderList, elkResult: ElkResult): vo
   }
 }
 
+// Route each actual module independently in one worker request. Parent
+// terminals move to the right edge of the local circuit, child terminals
+// enter from the left. Nesting the routed rectangles after this pass avoids
+// forcing every smaller sibling to span the height of an entire CPU.
+export function buildBoardGraph(board: SchematicBoard): ElkNode {
+  const children: ElkNode[] = [];
+  for (const group of board.groups.values()) {
+    const graph = buildElkGraph(group.local);
+    const boxes = new Set(group.children.map(c => c.boxId));
+    const ports: ElkPort[] = [];
+    const terminal = (id: string, side: 'WEST' | 'EAST') => {
+      ports.push({
+        id, width: 14, height: 10,
+        layoutOptions: { 'elk.port.side': side, 'elk.port.index': String(ports.length) }
+      });
+    };
+    for (const symbol of graph.children) {
+      if (boxes.has(symbol.id)) for (const p of symbol.ports || []) terminal(p.id, 'EAST');
+    }
+    for (const edge of graph.edges) {
+      const wire = group.local.byId.get(edge.id) as RenderWire;
+      if (wire.kind !== 'module-port') continue;
+      const endpoint = wire.direction === 'out' ? edge.targets : edge.sources;
+      endpoint[0] = 'entry:' + endpoint[0];
+      terminal(endpoint[0], 'WEST');
+    }
+    children.push({
+      ...graph, id: group.boxId, ports,
+      children: graph.children.filter(n => !boxes.has(n.id)),
+      layoutOptions: {
+        ...graph.layoutOptions,
+        'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
+        'elk.layered.considerModelOrder.strategy': 'NONE',
+        'elk.layered.thoroughness': '1',
+        'elk.spacing.nodeNode': '22', 'elk.spacing.edgeNode': '14',
+        'elk.spacing.edgeEdge': '6', 'elk.spacing.edgeEdgeBetweenLayers': '5',
+        'elk.portConstraints': 'FIXED_SIDE'
+      }
+    });
+  }
+  return { id: 'board', layoutOptions: { algorithm: 'rectpacking' }, children };
+}
+
+export function applyBoardLayout(board: SchematicBoard, result: ElkNode) {
+  const circuits = mapChildren(result);
+  packSchematic(board, group => {
+    const layout = circuits.get(group.boxId);
+    if (!layout) throw new Error('Missing module layout: ' + group.id);
+    applyElkResult(group.local, layout);
+    for (const port of layout.ports || []) {
+      const pin = group.local.byId.get(port.id);
+      if (!isRenderPin(pin)) continue;
+      pin.x = (port.x || 0) + (port.width || 14) / 2;
+      pin.y = (port.y || 0) + (port.height || 10) / 2;
+    }
+    return { width: layout.width || 0, height: layout.height || 0 };
+  });
+}
+
 async function layoutInWorker(url: string, graph: ElkNode, signal: AbortSignal) {
   let worker: Worker;
   try {
@@ -274,10 +335,10 @@ async function layoutInWorker(url: string, graph: ElkNode, signal: AbortSignal) 
   }
 }
 
-export async function runElkLayout(renderList: RenderList, signal: AbortSignal) {
+export async function runElkLayout(renderList: RenderList, signal: AbortSignal, board?: SchematicBoard) {
   if (signal.aborted) return;
   const url = new URL('./assets/pkg/elk-worker.min.js', document.baseURI).href;
-  const graph = buildElkGraph(renderList);
+  const graph = board ? buildBoardGraph(board) : buildElkGraph(renderList);
   let result = await layoutInWorker(url, graph, signal);
   if (!result && !signal.aborted) {
     const { default: local } = await import(url) as { default: { Worker: new () => Worker } };
@@ -287,5 +348,6 @@ export async function runElkLayout(renderList: RenderList, signal: AbortSignal) 
   }
   if (signal.aborted) return;
   if (!result?.children) throw new Error('ELK returned no nodes');
-  applyElkResult(renderList, result);
+  if (board) applyBoardLayout(board, result);
+  else applyElkResult(renderList, result);
 }

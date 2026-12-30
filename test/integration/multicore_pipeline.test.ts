@@ -70,7 +70,7 @@ test('both W1 cores draw alternating rows and stop on the final mailbox write',
     await page.waitForFunction(() => document.querySelector('#cycleCount')!.textContent === '0');
     assert.deepEqual(await board.locator('.sp-core strong').allTextContents(), ['0/64', '0/64']);
     await page.click('.map-node[data-block=cpu1]');
-    await page.click('#exploreBlock');
+    await page.locator('#systemDiagram').getByLabel('Focus in schematic').click();
     await page.waitForSelector('#componentGraphTab.active #componentVisual canvas');
     assert.match((await page.innerText('#componentGraphTitle')), /sparc_1/);
     await page.goto(session.baseUrl + '/?runner=sparc64&demo=squares');
@@ -120,6 +120,13 @@ test('the five RV32 stages follow clocked fetches, stalls and flushes, and the U
     await page.waitForSelector('#componentGraphTab.active #componentVisual canvas');
     assert.match(await page.innerText('#componentGraphTitle'), /pc_reg/);
     assert.equal(await page.isVisible('#pipelineDisplay'), false);
+    await page.click('#componentGraphTab [data-source]');
+    const tree = page.locator('#componentTree');
+    await tree.getByRole('region', { name: 'Ruby source' }).waitFor();
+    assert.match(await tree.locator('.fileinfo').innerText(), /program_counter\.rb/);
+    await tree.getByRole('button', { name: 'Verilog', exact: true }).click();
+    await tree.getByRole('region', { name: 'Verilog source' }).waitFor();
+    assert.match(await tree.locator('.fileinfo').innerText(), /riscv_program_counter\.v/);
     assert.deepEqual(errors, []);
     await page.close();
   });

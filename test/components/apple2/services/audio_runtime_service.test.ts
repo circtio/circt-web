@@ -10,7 +10,7 @@ test('apple2 audio runtime service updates oscillator when speaker toggles are p
       soundEnabled: true,
       audioCtx: { currentTime: 1.25 },
       audioOsc: { frequency: { setTargetAtTime: (...args: unknown[]) => freqCalls.push(args) } },
-      audioGain: { gain: { setTargetAtTime: (...args: unknown[]) => gainCalls.push(args) } }
+      audioGain: { gain: { cancelScheduledValues() {}, setTargetAtTime: (...args: unknown[]) => gainCalls.push(args) } }
     }
   };
   const service = createApple2AudioRuntimeService({
@@ -22,7 +22,8 @@ test('apple2 audio runtime service updates oscillator when speaker toggles are p
 
   service.updateApple2SpeakerAudio(50, 1000);
   assert.equal(freqCalls.length, 1);
-  assert.equal(gainCalls.length, 1);
+  assert.equal(gainCalls.length, 2);
+  assert.equal(gainCalls[1][0], 0);
 });
 
 test('apple2 audio runtime service disables sound when web audio is unavailable', async () => {

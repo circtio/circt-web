@@ -1,5 +1,5 @@
 export const exerciseStyle = `
-#editorTab[data-mode] { grid-template-rows: auto minmax(420px, 1fr) minmax(300px, .8fr); }
+#editorTab[data-mode="workspace"] { grid-template-rows: auto minmax(420px, 1fr) minmax(300px, .8fr); }
 #editorTab[data-mode="exercise"] { grid-template-rows: auto auto; }
 #editorTab > [hidden] { display: none; }
 .editor-modes {

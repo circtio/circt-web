@@ -13,14 +13,14 @@ function publish<Result>({ output, transfer = [] }: Response<Result>) {
 // Commands are processed sequentially. An uncaught exception is delivered
 // to the owning SimulationWorker, which terminates this worker on failure.
 export function installSimulationWorker<Init, Command, Result>(
-  initialize: (sim: WasmIrSimulator, init: Init) => Handler<Command, Result>
+  initialize: (sim: WasmIrSimulator, init: Init, create: () => WasmIrSimulator) => Handler<Command, Result>
 ) {
   let handle: Handler<Command, Result> | undefined;
   globalThis.onmessage = ({ data }: MessageEvent) => {
     if (!handle) {
       const { module, ir, backend, init, plan } = data as WorkerInit<Init>;
-      const sim = new WasmIrSimulator(new WebAssembly.Instance(module, createWasmImportObject()), ir, backend, 14, plan);
-      handle = initialize(sim, init);
+      const create = () => new WasmIrSimulator(new WebAssembly.Instance(module, createWasmImportObject()), ir, backend, 14, plan);
+      handle = initialize(create(), init, create);
       return;
     }
     // Resident machines fetch assets during boot. Their channel waits for

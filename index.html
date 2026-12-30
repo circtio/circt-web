@@ -168,17 +168,18 @@
           <nav class="tabs" role="tablist" aria-label="Runner views">
             <button disabled class="tab-btn active" id="tab-ioTab" role="tab" data-tab="ioTab" aria-controls="ioTab"
               aria-selected="true" tabindex="0"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>System</button>
-            <button disabled class="tab-btn" id="tab-vcdTab" role="tab" data-tab="vcdTab" aria-controls="vcdTab"
-              aria-selected="false" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><path d="M2 17h5V7h10v10h5"/></svg>Waveforms</button>
-            <button disabled class="tab-btn" id="tab-memoryTab" role="tab" data-tab="memoryTab" aria-controls="memoryTab"
-              aria-selected="false" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>Memory</button>
+            <button disabled class="tab-btn" id="tab-componentTab" role="tab" data-tab="componentTab" aria-controls="componentTab"
+              aria-selected="false" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4m-7 4v-4h14v4"/></svg>Hierarchy</button>
             <button disabled class="tab-btn" id="tab-componentGraphTab" role="tab" data-tab="componentGraphTab" aria-controls="componentGraphTab"
               aria-selected="false" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="2" y="3" width="7" height="6" rx="1"/><rect x="15" y="15" width="7" height="6" rx="1"/><path d="M5.5 9v9H15M9 6h9.5v9"/></svg>Schematic</button>
-            <button disabled class="tab-btn" id="tab-componentTab" role="tab" data-tab="componentTab" aria-controls="componentTab"
-              aria-selected="false" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4m-7 4v-4h14v4"/></svg>Components</button>
+            <button disabled class="tab-btn" id="tab-memoryTab" role="tab" data-tab="memoryTab" aria-controls="memoryTab"
+              aria-selected="false" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>Memory</button>
+            <button disabled class="tab-btn" id="tab-vcdTab" role="tab" data-tab="vcdTab" aria-controls="vcdTab"
+              aria-selected="false" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><path d="M2 17h5V7h10v10h5"/></svg>Waveforms</button>
             <button disabled class="tab-btn" id="tab-editorTab" role="tab" data-tab="editorTab" aria-controls="editorTab"
               aria-selected="false" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><path d="m7 6-5 6 5 6M17 6l5 6-5 6M14 4l-4 16"/></svg>Editor</button>
           </nav>
+          <button type="button" id="sourceStop" hidden title="Reveal source breakpoint"></button>
           <div class="view-actions">
             <button disabled id="showDemos" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Demos</button>
             <button disabled id="shareView" aria-label="Copy view link" title="Copy a link to this runner and view"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 .5l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.5l-4 4a5 5 0 0 0 7 7l2-2"/></svg><span>Share</span></button>
@@ -191,39 +192,88 @@
             <button id="returnToSystem">← System</button>
             <button id="hideInset" aria-label="Hide display" title="Hide display">×</button>
           </div>
-          <rhdl-gameboy id="gameboyPanel" hidden></rhdl-gameboy>
-          <section class="io-display-panel board-panel">
-            <div class="board-heading">
-              <h2 id="screenName">Display</h2>
-              <button id="gliderZoom" aria-controls="gliderDetail" hidden>Zoom corners</button>
-              <a id="sparcSource" href="./assets/sparc64/source.tar.gz" download hidden>Model source · GPLv2</a>
-              <div id="dosBoot" role="status" aria-label="Boot progress" hidden></div>
-              <div class="io-toggle-row">
-                <label class="toggle-pill"><input id="toggleHires" type="checkbox" /> Hi-res</label>
-                <label class="toggle-pill"><input id="toggleColor" type="checkbox" /> Color</label>
-                <label class="toggle-pill"><input id="toggleSound" type="checkbox" /> Sound</label>
+          <div id="systemViews" role="group" aria-label="Visible panels">
+            <div role="group" aria-label="Input and output"><span>I/O</span>
+              <label><input type="checkbox" value="controller" aria-controls="systemController" />Controller</label>
+              <label><input type="checkbox" value="display" aria-controls="systemDisplay" />Display</label>
+              <label><input type="checkbox" value="sound" aria-controls="systemSound" />Sound</label>
+            </div>
+            <div role="group" aria-label="Live views"><span>Live views</span>
+              <label><input type="checkbox" value="diagram" aria-controls="systemDiagramPanel" />Diagram</label>
+              <label><input type="checkbox" value="schematic" aria-controls="systemSchematic" />Schematic</label>
+              <label><input type="checkbox" value="memory" aria-controls="systemMemory" />Memory</label>
+              <label><input type="checkbox" value="waveforms" aria-controls="systemWaveforms" />Waveforms</label>
+            </div>
+          </div>
+          <div id="systemIO">
+            <rhdl-gameboy id="gameboyPanel" hidden></rhdl-gameboy>
+            <section id="systemDisplay" data-panel="display" class="io-display-panel board-panel">
+              <div class="board-heading">
+                <h2 id="screenName">Display</h2>
+                <button id="gliderZoom" aria-controls="gliderDetail" hidden>Zoom corners</button>
+                <a id="sparcSource" href="./assets/sparc64/source.tar.gz" download hidden>Model source · GPLv2</a>
+                <div id="dosBoot" role="status" aria-label="Boot progress" hidden></div>
+                <div class="io-toggle-row">
+                  <label class="toggle-pill"><input id="toggleHires" type="checkbox" /> Hi-res</label>
+                  <label class="toggle-pill"><input id="toggleColor" type="checkbox" /> Color</label>
+                </div>
+                <button type="button" class="panel-tool" data-hide="display" aria-label="Hide display panel" title="Hide display panel"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
               </div>
+              <div id="pipelineDisplay" hidden></div>
+              <div class="screen-bezel">
+                <pre id="apple2TextScreen" tabindex="0" aria-label="Text display" class="screen-output">Loading display…</pre>
+                <div id="gliderDetail" aria-hidden="true" hidden></div>
+                <canvas id="apple2HiresCanvas" tabindex="0" aria-label="Graphics display" class="hires-canvas" width="280" height="192" hidden></canvas>
+                <div id="dosStartup" role="status" hidden></div>
+                <div id="sparcDisplay" hidden></div>
+                <div id="portDisplay" hidden></div>
+              </div>
+              <div id="dosHardware" role="group" aria-label="AO486 system activity" hidden></div>
+            </section>
+            <section class="board-panel" id="systemController" data-panel="controller">
+              <header class="panel-heading">
+                <h2>Controller</h2><small id="inputName"></small>
+                <button type="button" class="panel-tool" data-hide="controller" aria-label="Hide controller panel" title="Hide controller panel"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+              </header>
+              <div class="io-keyboard-panel">
+                <svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="1.5" y="5" width="21" height="14" rx="2"/><path d="M5 9h.5m3 0H9m3 0h.5m3 0h.5m3 0h.5M5 12h.5m3 0H9m3 0h.5m3 0h.5m3 0h.5M8 15h8"/></svg>
+                <span class="keyboard-hint">Click the display to type</span>
+                <span id="apple2KeyStatus">Keyboard queue: 0</span>
+                <input id="apple2KeyInput" aria-label="Keyboard input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="1" placeholder="Key" />
+                <button id="apple2SendKeyBtn">Send</button>
+                <button id="apple2ClearKeysBtn">Clear</button>
+              </div>
+            </section>
+            <section id="systemSound" class="board-panel" data-panel="sound" hidden>
+              <label class="toggle-pill"><input id="toggleSound" type="checkbox" /> Sound</label>
+            </section>
+          </div>
+          <div id="systemDiagramPanel" data-panel="diagram">
+            <section class="board-panel" id="systemMap" aria-label="System map"></section>
+            <div id="diagramHeading" class="panel-heading" hidden>
+              <h2>Diagram</h2>
+              <button type="button" class="panel-tool" data-expand="componentTab" aria-label="Open full Hierarchy" title="Open full Hierarchy"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6 M20 4l-7 7 M4 14v6h6 M4 20l7-7"/></svg></button>
+              <button type="button" class="panel-tool" data-hide="diagram" aria-label="Hide diagram panel" title="Hide diagram panel"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             </div>
-            <div id="pipelineDisplay" hidden></div>
-            <div class="screen-bezel">
-              <pre id="apple2TextScreen" tabindex="0" aria-label="Text display" class="screen-output">Loading display…</pre>
-              <div id="gliderDetail" aria-hidden="true" hidden></div>
-              <canvas id="apple2HiresCanvas" tabindex="0" aria-label="Graphics display" class="hires-canvas" width="280" height="192" hidden></canvas>
-              <div id="dosStartup" role="status" hidden></div>
-              <div id="sparcDisplay" hidden></div>
-              <div id="portDisplay" hidden></div>
-            </div>
-            <div id="dosHardware" role="group" aria-label="AO486 system activity" hidden></div>
-            <div class="io-keyboard-panel">
-              <svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="1.5" y="5" width="21" height="14" rx="2"/><path d="M5 9h.5m3 0H9m3 0h.5m3 0h.5m3 0h.5M5 12h.5m3 0H9m3 0h.5m3 0h.5m3 0h.5M8 15h8"/></svg>
-              <span class="keyboard-hint">Click the display to type</span>
-              <span id="apple2KeyStatus">Keyboard queue: 0</span>
-              <input id="apple2KeyInput" aria-label="Keyboard input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="1" placeholder="Key" />
-              <button id="apple2SendKeyBtn">Send</button>
-              <button id="apple2ClearKeysBtn">Clear</button>
-            </div>
+            <rhdl-hierarchy id="systemDiagram" compact hidden></rhdl-hierarchy>
+          </div>
+          <section class="board-panel" id="systemSchematic" data-panel="schematic" hidden>
+            <header class="panel-heading">
+              <h2>Schematic</h2>
+              <button type="button" class="panel-tool" data-expand="componentGraphTab" aria-label="Open full Schematic" title="Open full Schematic"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6 M20 4l-7 7 M4 14v6h6 M4 20l7-7"/></svg></button>
+              <button type="button" class="panel-tool" data-hide="schematic" aria-label="Hide schematic panel" title="Hide schematic panel"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </header>
+            <div data-embedded-schematic></div>
           </section>
-          <section class="board-panel" id="systemMap" aria-label="System map"></section>
+          <div id="systemMonitors" hidden>
+            <section class="board-panel" id="systemMemory" data-panel="memory" hidden></section>
+            <section class="board-panel" id="systemWaveforms" data-panel="waveforms" hidden></section>
+          </div>
+          <div id="systemEmpty" class="board-panel" hidden>
+            <h2>Choose a view above</h2>
+            <span>The machine keeps its state while panels are hidden.</span>
+            <button type="button" id="systemRestore">Restore default panels</button>
+          </div>
           <section class="board-panel" id="systemActivity" aria-label="Sampled activity"></section>
           <details class="io-details">
             <summary>Runner signals and event log</summary>
@@ -299,7 +349,7 @@
               </label>
               <label class="toggle-pill memory-show-source">
                 <input id="memoryShowSource" type="checkbox" />
-                C source
+                Source
               </label>
             </div>
             <div class="memory-split">
@@ -359,30 +409,7 @@
         </section>
 
         <section id="componentTab" role="tabpanel" aria-labelledby="tab-componentTab" class="tab-panel">
-          <div class="component-layout">
-            <div class="component-left">
-              <section class="subpanel component-tree-panel">
-                <h2>Component hierarchy</h2>
-                <rhdl-component-tree id="componentTree" class="component-tree">Load IR to explore components.</rhdl-component-tree>
-              </section>
-            </div>
-
-            <div class="component-right">
-              <section class="subpanel component-detail-panel">
-                <h2 id="componentTitle">Component details</h2>
-                <p id="componentMeta" class="status"></p>
-                <rhdl-component-code-viewer id="componentCode" class="component-code-viewer"></rhdl-component-code-viewer>
-              </section>
-            </div>
-
-            <section class="subpanel component-signal-panel">
-              <h2>Signals</h2>
-              <p id="componentSignalMeta" class="status"></p>
-              <div class="component-signal-scroll" role="region" aria-label="Component signals" tabindex="0">
-                <rhdl-component-signal-table id="componentSignalBody"></rhdl-component-signal-table>
-              </div>
-            </section>
-          </div>
+          <rhdl-hierarchy id="componentTree"></rhdl-hierarchy>
         </section>
 
         <section id="componentGraphTab" role="tabpanel" aria-labelledby="tab-componentGraphTab" class="tab-panel">
@@ -417,9 +444,84 @@
         </section>
 
         <section id="editorTab" role="tabpanel" aria-labelledby="tab-editorTab" class="tab-panel">
-          <div class="editor-modes" role="group" aria-label="Ruby editor mode">
-            <button id="editorWorkspaceBtn" type="button" aria-pressed="true" aria-controls="editorWorkspace editorRunnerTrace">Ruby workspace</button>
+          <div class="editor-modes" role="group" aria-label="Editor mode">
+            <button id="editorProgramBtn" type="button" aria-pressed="true" aria-controls="editorProgram">Program</button>
+            <button id="editorWorkspaceBtn" type="button" aria-pressed="false" aria-controls="editorWorkspace editorRunnerTrace">Ruby workspace</button>
             <button id="editorExerciseBtn" type="button" aria-pressed="false" aria-controls="editorExercise">Half-adder regression</button>
+          </div>
+
+          <div id="editorProgram">
+            <div class="program-actions">
+              <div class="program-id">
+                <svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>
+                <strong id="programMachine"></strong><span id="programArchitecture"></span>
+              </div>
+              <button type="button" id="programSample" title="Restore the starter program">Example</button>
+              <button type="button" id="programBuild" aria-keyshortcuts="Control+Enter Meta+Enter" title="Assemble this program (Ctrl or ⌘ + Enter)">
+                <svg aria-hidden="true" class="ui-icon" viewBox="0 0 24 24"><path d="m14 7-9 9-2 5 5-2 9-9M10 6l3-3 8 8-3 3z"/></svg>Build .bin
+              </button>
+              <button type="button" class="primary" id="programLoad" disabled>
+                <svg aria-hidden="true" class="ui-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 14v6h16v-6"/></svg>
+                <span>Load into memory</span>
+              </button>
+            </div>
+            <div id="programUnavailable" hidden>Choose a machine to write and run an assembly program.</div>
+            <div class="program-grid">
+              <div class="program-work">
+                <section class="program-pane program-source">
+                  <header>
+                    <svg aria-hidden="true" class="ui-icon" viewBox="0 0 24 24"><path d="m7 6-5 6 5 6M17 6l5 6-5 6M14 4l-4 16"/></svg>
+                    <h2><button type="button" id="programFile" title="Download source"></button></h2>
+                    <button type="button" id="programClear" title="Remove all source breakpoints" disabled>Clear stops</button>
+                    <label title="Scroll to the instruction being executed"><input id="programFollow" type="checkbox" checked />Follow source</label>
+                  </header>
+                  <div class="program-buffer">
+                    <div id="programGutter" role="group" aria-label="Line breakpoints"></div>
+                    <div class="program-text">
+                      <pre id="programInk" aria-hidden="true"></pre>
+                      <textarea id="programSource" aria-label="Assembly source" aria-keyshortcuts="F9 F10 Control+Enter Meta+Enter" aria-describedby="programHelp" wrap="off" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" maxlength="262144"></textarea>
+                    </div>
+                  </div>
+                  <footer>
+                    <span id="programStatus" role="status"></span>
+                    <button type="button" id="programNext" aria-keyshortcuts="F10" title="Advance to the next mapped instruction (F10)" hidden>Next instruction</button>
+                    <button type="button" id="programPC" title="Reveal executing line"></button>
+                  </footer>
+                </section>
+                <section class="program-pane program-screen">
+                  <header><svg aria-hidden="true" class="ui-icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg><h2>Display</h2>
+                    <button type="button" id="programSystem">System <svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></button>
+                  </header>
+                  <div id="programDisplay"><canvas hidden id="programLCD" width="160" height="144" aria-label="Game Boy LCD"></canvas></div>
+                </section>
+              </div>
+              <div class="program-output">
+                <section class="program-pane program-bytes">
+                  <header>
+                    <svg aria-hidden="true" class="ui-icon" viewBox="0 0 24 24"><path d="M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>
+                    <h2 id="programBytesTitle">Build output</h2><span id="programBuildState"></span>
+                  </header>
+                  <div class="binary-name"><button type="button" id="programBin" title="Download binary"></button><span id="programSize"></span>
+                    <button type="button" id="programAddress" title="Open Memory"></button>
+                  </div>
+                  <div id="programBytes" class="program-scroll" role="region" tabindex="0" aria-label="Program bytes"></div>
+                </section>
+                <section class="program-pane program-map">
+                  <header>
+                    <svg aria-hidden="true" class="ui-icon" viewBox="0 0 24 24"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></svg>
+                    <h2>Source map</h2><button type="button" id="programDownloadMap" title="Download JSON source map"></button>
+                  </header>
+                  <div class="map-columns"><span>Line</span><span>Address</span><span>Bytes</span></div>
+                  <div id="programMap" class="program-scroll" role="region" tabindex="0" aria-label="Source map"></div>
+                </section>
+              </div>
+            </div>
+            <details class="program-guide">
+              <summary id="programHint">Click a line number to set a breakpoint</summary>
+              <p id="programHelp"></p>
+              <p>Build assembles your source. Load into memory replaces the running program and pauses the machine. In the source, press F9 to toggle a breakpoint or F10 for the next mapped instruction. Run continues to the next stop. Reset restarts your program. Load in the header restores the demo.</p>
+              <p>Click a source map row to go to its line. Select the source, binary or map filename to download it. Edits stay in this tab and are excluded from shared links.</p>
+            </details>
           </div>
 
           <div id="editorExercise" hidden>
@@ -447,7 +549,7 @@
             <p class="exercise-scope">Each run evaluates the Ruby source in a fresh local worker. The simulator controls and VCD trace apply to the selected board.</p>
           </div>
 
-          <div id="editorWorkspace" class="editor-top-layout">
+          <div id="editorWorkspace" hidden class="editor-top-layout">
             <section class="subpanel editor-code-panel">
               <div class="editor-panel-header">
                 <h2>Editor</h2>
@@ -492,7 +594,7 @@
             </section>
           </div>
 
-          <section id="editorRunnerTrace" class="subpanel editor-trace-panel">
+          <section id="editorRunnerTrace" hidden class="subpanel editor-trace-panel">
             <div class="editor-panel-header">
               <h2>VCD trace</h2>
               <p id="editorTraceMeta" class="status">Initialize a runner to trace I/O signals.</p>

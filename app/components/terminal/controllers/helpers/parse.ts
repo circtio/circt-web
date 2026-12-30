@@ -9,6 +9,10 @@ export function parseTabToken(token: unknown, tabPanels: unknown[] = []) {
     return null;
   }
   const map: Record<string, unknown> = {
+    system: 'ioTab',
+    hierarchy: 'componentTab',
+    waveforms: 'vcdTab',
+    editor: 'editorTab',
     io: 'ioTab',
     'i/o': 'ioTab',
     vcd: 'vcdTab',

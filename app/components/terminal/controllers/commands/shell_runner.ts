@@ -80,7 +80,7 @@ export async function handleShellRunnerCommand({ cmd, tokens, context }: unknown
   if (cmd === 'tab') {
     const tabId = helpers.parseTabToken(tokens[0], dom.tabPanels);
     if (!tabId) {
-      throw new Error('Usage: tab <io|vcd|memory|components|schematic>');
+      throw new Error('Usage: tab <system|hierarchy|schematic|memory|waveforms|editor>');
     }
     actions.setActiveTab(tabId);
     return `tab=${tabId}`;

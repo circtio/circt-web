@@ -138,7 +138,8 @@ export function createApple2VisualController({
   }
 
   async function refreshApple2Screen() {
-    if (!dom.apple2TextScreen || (state.activeTab && state.activeTab !== 'ioTab' && !runtime.overview?.inset)) {
+    if (state.activeTab === 'ioTab' && runtime.overview?.views?.displayEnabled === false) return;
+    if (!dom.apple2TextScreen || (state.activeTab && state.activeTab !== 'ioTab' && !runtime.overview?.inset && !runtime.program?.visible)) {
       return;
     }
     const enabled = isApple2UiEnabled();
@@ -215,7 +216,7 @@ export function createApple2VisualController({
       } finally {
         if (pendingScreen === request) pendingScreen = undefined;
       }
-      if (runtime.sim !== sim || sim.closed || (state.activeTab && state.activeTab !== 'ioTab' && !runtime.overview?.inset)) return;
+      if (runtime.sim !== sim || sim.closed || (state.activeTab && state.activeTab !== 'ioTab' && !runtime.overview?.inset && !runtime.program?.visible)) return;
       if (request.again) void refreshApple2Screen();
       if (generation !== sim.generation || hires !== useHires() || vga !== vgaScreen) return;
     } else {

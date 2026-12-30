@@ -1,13 +1,18 @@
+import { schematicVisible } from '../lib/schematic_focus';
+import { buildSchematicBoardAsync, updateBoardActivity } from '../lib/schematic_board';
+import { loadHierarchySources } from './hierarchy_sources';
 import { toBigInt } from '../../../core/lib/numeric_utils';
 import { nodeDisplayPath } from '../lib/model_utils';
 
 import {
-  buildRenderList, buildSpatialIndex, createCanvasRenderer, createWebGLRenderer,
+  buildSpatialIndex, createCanvasRenderer, createWebGLRenderer,
   drawLegend, drawSchematicLabels, getThemePalette, initialViewport, updateRenderActivity,
   type GraphViewport, type RenderList, type SpatialIndex, type ThemePalette
 } from '@circt/visualizer';
 import { attachSchematicControls } from '../ui/schematic_controls';
 import { bindD3Interactions } from '../renderers/interactions';
+import { drawDenseOverview, visibleSchematic } from '../renderers/schematic_visibility';
+import { layoutStructuralBoard } from '../renderers/schematic_packing';
 import { runElkLayout } from '../renderers/elk_layout_adapter';
 import { createSchematicRenderWorkerClient } from './schematic_render_worker_client';
 import type {
@@ -68,6 +73,8 @@ interface LocalGraphHandle extends ExplorerGraphLike {
   spatialIndex: SpatialIndex;
   renderList: RenderList;
   workerGeometry?: RenderList;
+  denseOverview?: boolean;
+  localDrawing?: boolean;
   renderLegendOverlay: (palette: ThemePalette) => void;
   containerCssWidth: number;
   containerCssHeight: number;
@@ -154,7 +161,7 @@ export function createExplorerGraphRuntimeService({
   requireFn('createSchematicElements', createSchematicElements);
   requireFn('signalLiveValueByName', signalLiveValueByName);
 
-  let renderListRef: RenderList | null = null;
+  const outlines = { system: true, micro: true };
   let viewport: GraphViewport = { ...DEFAULT_GRAPH_VIEWPORT };
   let graphBuildVersion = 0;
   let graphBuildInFlight: InFlightGraphBuild | null = null;
@@ -189,7 +196,8 @@ export function createExplorerGraphRuntimeService({
     // changes and dashboard resizing. Recalculate home for the new aspect.
     if (graph.home) {
       const home = graph.home;
-      graph.home = initialViewport(graph.renderList, cssWidth, cssHeight);
+      graph.home = graph.controls?.homeView(cssWidth, cssHeight)
+        ?? initialViewport(graph.renderList, cssWidth, cssHeight);
       if (home.scale === viewport.scale && home.x === viewport.x && home.y === viewport.y) {
         Object.assign(viewport, graph.home);
       } else if (!graph.controls?.refit()) {
@@ -278,7 +286,7 @@ export function createExplorerGraphRuntimeService({
 
   function renderGraphWithViewport(graph: LocalGraphHandle): boolean {
     // An ELK result or an input event can arrive after the user leaves.
-    if (state.activeTab !== 'componentGraphTab' || !hasRenderableGraph(graph)) {
+    if (!schematicVisible(state, dom) || !hasRenderableGraph(graph)) {
       return false;
     }
     syncGraphCanvasSize(graph);
@@ -290,7 +298,16 @@ export function createExplorerGraphRuntimeService({
       return false;
     }
     graph.controls?.centerOnOpen();
-    graph.renderer.render(graph.workerGeometry ?? graph.renderList, viewport, palette);
+    const dense = !!graph.board && !!graph.labelCanvas && graph.renderList.wires.length > 2500 && viewport.scale < .18;
+    if (dense !== !!graph.denseOverview) {
+      graph.denseOverview = dense;
+      graph.canvas.style.opacity = dense ? '0' : '';
+    }
+    if (!dense) {
+      const drawing = graph.localDrawing ? visibleSchematic(graph.renderList, viewport,
+        graph.containerCssWidth, graph.containerCssHeight) : graph.workerGeometry ?? graph.renderList;
+      graph.renderer.render(drawing, viewport, palette);
+    }
     if (typeof graph.renderLegendOverlay === 'function') {
       graph.renderLegendOverlay(palette);
     }
@@ -308,7 +325,8 @@ export function createExplorerGraphRuntimeService({
     }
 
     const prevScale = Number.isFinite(viewport.scale) ? viewport.scale : 1;
-    const nextScale = clamp(prevScale * Number(factor || 1), Math.min(prevScale, MIN_GRAPH_SCALE), MAX_GRAPH_SCALE);
+    const home = (graph as LocalGraphHandle).home?.scale ?? MIN_GRAPH_SCALE;
+    const nextScale = clamp(prevScale * Number(factor || 1), Math.min(prevScale, MIN_GRAPH_SCALE, home), MAX_GRAPH_SCALE);
     if (!Number.isFinite(nextScale) || Math.abs(nextScale - prevScale) < 1e-6) {
       return false;
     }
@@ -330,11 +348,11 @@ export function createExplorerGraphRuntimeService({
   }
 
   function zoomInComponentGraph(): boolean {
-    return zoomComponentGraphByFactor(BUTTON_ZOOM_FACTOR);
+    return zoomComponentGraphByFactor(state.components.graph?.board ? 1.5 : BUTTON_ZOOM_FACTOR);
   }
 
   function zoomOutComponentGraph(): boolean {
-    return zoomComponentGraphByFactor(1 / BUTTON_ZOOM_FACTOR);
+    return zoomComponentGraphByFactor(1 / (state.components.graph?.board ? 1.5 : BUTTON_ZOOM_FACTOR));
   }
 
   function resetComponentGraphViewport(): boolean {
@@ -362,11 +380,11 @@ export function createExplorerGraphRuntimeService({
     state.components.graphLayoutEngine = 'none';
     state.components.graphElkAvailable = false;
     state.components.graphLiveValues = new Map();
-    renderListRef = null;
+
   }
 
   function shouldContinueBuild(token: number, key: string): boolean {
-    if (state.activeTab === 'componentGraphTab') return isBuildCurrent(token, key);
+    if (schematicVisible(state, dom)) return isBuildCurrent(token, key);
     // Let ensureComponentGraph restart a cancelled build when the tab reopens.
     clearBuildInFlightIfCurrent(token, key);
     return false;
@@ -386,14 +404,26 @@ export function createExplorerGraphRuntimeService({
         return;
       }
 
-      const schematicElements = createSchematicElements(model, focusNode, showChildren);
+      if (!state.components.schematicBundle && model.rootId) {
+        await loadHierarchySources(state);
+        if (!shouldContinueBuild(token, graphKey)) return;
+      }
+      let lastYield = performance.now();
+      const resume = async () => {
+        if (performance.now() - lastYield > 24) {
+          await new Promise<void>(resolve => setTimeout(resolve, 0));
+          lastYield = performance.now();
+        }
+        return shouldContinueBuild(token, graphKey);
+      };
+      const board = await buildSchematicBoardAsync(model, focusNode, createSchematicElements, showChildren, resume);
+      if (!board) return;
       await yieldToBrowser();
       if (!shouldContinueBuild(token, graphKey)) {
         return;
       }
 
-      const renderList = buildRenderList(schematicElements);
-      renderListRef = renderList;
+      const renderList = board.list;
 
       if (!dom.componentVisual || !isBuildCurrent(token, graphKey)) {
         clearBuildInFlightIfCurrent(token, graphKey);
@@ -414,7 +444,11 @@ export function createExplorerGraphRuntimeService({
       dom.componentVisual.appendChild(canvas);
 
       let graphHandle: LocalGraphHandle | null = null;
-      const workerRenderer = renderWorkerFailed ? null : createSchematicRenderWorkerClient({
+      // A large structural board already holds its complete routed scene.
+      // Reuse those references on the main thread instead of cloning the
+      // entire board just to show the handful of visible gates at high zoom.
+      const localDrawing = renderList.wires.length > 10000;
+      const workerRenderer = renderWorkerFailed || localDrawing ? null : createSchematicRenderWorkerClient({
         canvas,
         documentRef: globalThis.document,
         globalRef: globalThis,
@@ -422,7 +456,7 @@ export function createExplorerGraphRuntimeService({
           if (token !== graphBuildVersion) return;
           renderWorkerFailed = true;
           destroyComponentGraph();
-          if (state.activeTab === 'componentGraphTab') rerender();
+          if (schematicVisible(state, dom)) rerender();
         },
         onBackend: (backend) => {
           if (backend !== 'webgl' && backend !== 'canvas2d') {
@@ -431,7 +465,7 @@ export function createExplorerGraphRuntimeService({
           state.components.graphRenderBackend = backend;
         }
       });
-      const webglRenderer = workerRenderer ? null : createWebGLRenderer(canvas);
+      const webglRenderer = workerRenderer || localDrawing ? null : createWebGLRenderer(canvas);
       const renderer = workerRenderer || webglRenderer || createCanvasRenderer(canvas, { externalOverlay: true });
       if (!renderer) {
         clearBuildInFlightIfCurrent(token, graphKey);
@@ -462,7 +496,7 @@ export function createExplorerGraphRuntimeService({
       // The offscreen worker can be a frame behind the label canvas. Paint
       // each net's background with its text so rapidly changing values keep
       // their contrast. Both layers share the nodes positioned by ELK.
-      const netRenderer = workerRenderer && labelCtx
+      const netRenderer = (workerRenderer || webglRenderer) && labelCtx
         ? createCanvasRenderer(labelCanvas, { externalOverlay: true }) : null;
       const netLayer: RenderList = { ...renderList, symbols: [], pins: [], wires: [] };
       const legendCanvas = addLayer('legend');
@@ -473,15 +507,23 @@ export function createExplorerGraphRuntimeService({
         const { width, height } = legendCanvas;
         if (labelCtx) {
           labelCtx.setTransform(1, 0, 0, 1, 0, 0);
-          if (netRenderer) {
-            netRenderer.render(netLayer, {
-              x: viewport.x * ratio, y: viewport.y * ratio, scale: viewport.scale * ratio
-            }, palette);
-          } else labelCtx.clearRect(0, 0, width, height);
-          labelCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
-          drawSchematicLabels(labelCtx, renderList, viewport, palette, {
-            selectedComponentId: state.components.graphSelectedId, pixelRatio: ratio
-          });
+          if (graphHandle?.denseOverview) {
+            labelCtx.clearRect(0, 0, width, height);
+            labelCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+            drawDenseOverview(labelCtx, board, viewport, palette, width / ratio, height / ratio);
+          } else {
+            const visible = visibleSchematic(renderList, viewport, width / ratio, height / ratio);
+            if (netRenderer) {
+              netLayer.nets = visible.nets;
+              netRenderer.render(netLayer, {
+                x: viewport.x * ratio, y: viewport.y * ratio, scale: viewport.scale * ratio
+              }, palette);
+            } else labelCtx.clearRect(0, 0, width, height);
+            labelCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+            drawSchematicLabels(labelCtx, visible, viewport, palette, {
+              selectedComponentId: state.components.graphSelectedId, pixelRatio: ratio
+            });
+          }
         }
         const theme = state.theme;
         if (!legendCtx || (drawnLegend?.width === width && drawnLegend.height === height && drawnLegend.theme === theme)) return;
@@ -503,13 +545,28 @@ export function createExplorerGraphRuntimeService({
 
       // The index holds references to the same pins, nets and symbols
       // whose coordinates are updated in place after layout.
-      const spatialIndex = buildSpatialIndex(renderList);
+      let indexed: RenderList | undefined;
+      let parts: SpatialIndex;
+      const spatialIndex: SpatialIndex = {
+        queryPoint(x, y, tolerance) {
+          const group = graphHandle?.controls?.hitGroup(x, y);
+          if (group) return group;
+          const visible = localDrawing ? visibleSchematic(renderList, viewport, canvas.width, canvas.height) : renderList;
+          if (visible !== indexed) {
+            parts = buildSpatialIndex(visible);
+            indexed = visible;
+          }
+          return parts.queryPoint(x, y, tolerance);
+        }
+      };
 
       const interactions = bindD3Interactions({
         canvas,
         state,
         model,
         spatialIndex,
+        signalOwner: id => board.owners.get(id),
+        fitScale: () => graphHandle?.home?.scale ?? MIN_GRAPH_SCALE,
         viewport,
         renderComponentTree,
         renderComponentViews,
@@ -525,14 +582,14 @@ export function createExplorerGraphRuntimeService({
         if (graphHandle && state.components.graph === graphHandle) renderGraphWithViewport(graphHandle);
       };
       const controls = attachSchematicControls({
-        canvas, state, focus: focusNode, list: renderList, viewport, repaint,
+        canvas, state, model, board, outlines, viewport, repaint,
         select: () => { renderComponentTree(); renderComponentViews(); },
         tracing: isTraceEnabled
       });
       const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(repaint) : null;
       resize?.observe(dom.componentVisual);
       graphHandle = {
-        controls,
+        board, controls, localDrawing,
         type: 'd3',
         renderer,
         interactions,
@@ -571,7 +628,7 @@ export function createExplorerGraphRuntimeService({
         graphBuildInFlight = null;
       }
 
-      if (state.activeTab === 'componentGraphTab') {
+      if (schematicVisible(state, dom)) {
         rerender();
       }
 
@@ -580,17 +637,19 @@ export function createExplorerGraphRuntimeService({
         return;
       }
 
-      if (state.activeTab !== 'componentGraphTab') {
+      if (!schematicVisible(state, dom)) {
         // The provisional graph has no layout yet. Restart it on next entry.
         destroyComponentGraph();
         return;
       }
       try {
         const before = { ...viewport };
-        await runElkLayout(renderList, layout.signal);
+        const structural = layoutStructuralBoard(board);
+        if (!structural) await runElkLayout(renderList, layout.signal, board);
         if (layout.signal.aborted || state.components.graph !== graphHandle) return;
         controls?.layoutReady();
-        graphHandle.home = initialViewport(renderList, graphHandle.containerCssWidth, graphHandle.containerCssHeight);
+        graphHandle.home = controls?.homeView(graphHandle.containerCssWidth, graphHandle.containerCssHeight)
+          ?? initialViewport(renderList, graphHandle.containerCssWidth, graphHandle.containerCssHeight);
         if (before.x === viewport.x && before.y === viewport.y && before.scale === viewport.scale) {
           Object.assign(viewport, graphHandle.home);
         }
@@ -598,14 +657,14 @@ export function createExplorerGraphRuntimeService({
         // Samples taken while the loading overlay was visible do not count
         // as visible transitions on the first routed frame.
         state.components.graphLiveValues.clear();
-        state.components.graphLayoutEngine = 'elk';
-        state.components.graphElkAvailable = true;
+        state.components.graphLayoutEngine = structural ? 'structural' : 'elk';
+        if (!structural) state.components.graphElkAvailable = true;
       } catch {
         if (layout.signal.aborted || state.components.graph !== graphHandle) return;
         controls?.layoutError();
         state.components.graphLayoutEngine = 'error';
       }
-      if (state.activeTab === 'componentGraphTab') rerender();
+      if (schematicVisible(state, dom)) rerender();
     } catch {
       if (isBuildCurrent(token, graphKey)) {
         graphBuildInFlight = null;
@@ -622,7 +681,12 @@ export function createExplorerGraphRuntimeService({
       return null;
     }
 
-    const focusNode = currentComponentGraphFocusNode();
+    const requested = currentComponentGraphFocusNode();
+    // Reframe a module inside the existing routed board. Navigating into
+    // a component must not replace the canvas or recompute its geometry.
+    const root = model.rootId ? model.nodes?.get(model.rootId) : null;
+    const focusNode = state.components.graphShowChildren && requested?.kind !== 'signal-group'
+      ? root || requested : requested;
     if (!focusNode) {
       return null;
     }
@@ -692,7 +756,7 @@ export function createExplorerGraphRuntimeService({
     if (dom.componentVisual.clientWidth < 20 || dom.componentVisual.clientHeight < 20) {
       if (!signalsOnly && typeof globalThis.requestAnimationFrame === 'function') {
         globalThis.requestAnimationFrame(() => {
-          if (state.activeTab === 'componentGraphTab') {
+          if (schematicVisible(state, dom)) {
             rerender();
           }
         });
@@ -700,7 +764,7 @@ export function createExplorerGraphRuntimeService({
       return { ok: false, reason: 'small-container' };
     }
 
-    const renderList = renderListRef || graph.renderList;
+    const renderList = graph.renderList;
 
     const cycle = Number(state.cycle) || 0;
     const previous = state.components.graphLiveValues;
@@ -711,16 +775,20 @@ export function createExplorerGraphRuntimeService({
     const snapshot = new Map<string, unknown>();
     const clearTransition = signalsOnly &&
       (renderList.nets.some(n => n.toggled) || renderList.pins.some(p => p.toggled));
-    const nextValues = updateRenderActivity({
+    const sample = {
       renderList,
-      signalLiveValueByName(name) {
+      signalLiveValueByName(name: string) {
         if (!snapshot.has(name)) snapshot.set(name, signalLiveValueByName(name));
         return snapshot.get(name);
       },
       toBigInt,
       highlightedSignal: state.components.graphHighlightedSignal,
       previousValues: previous
-    });
+    };
+    const owner = sample.highlightedSignal?.ownerId || state.components.graphFocusId;
+    const nextValues = graph.board
+      ? updateBoardActivity(graph.board, owner || graph.board.root.id, sample)
+      : updateRenderActivity(sample);
     state.components.graphLiveValues = nextValues;
     // A second identical sample clears the last change highlight. Further
     // identical polls can skip both the drawing worker and label canvas.

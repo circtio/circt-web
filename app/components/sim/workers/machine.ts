@@ -5,15 +5,19 @@ import { Ao486System } from '../../ao486/system';
 import { readMemoryWindow, writeMappedKey } from '../services/machine_io';
 import { Apple2Keyboard, hasApple2Keyboard } from '../services/apple2_keyboard';
 import { initializeTraceCapture } from '../services/trace_control';
+import { programClock } from '../services/program_clock';
+import { loadProgram, validateProgram } from '../services/program_loader';
 import { resetBoard } from '../services/reset_sequence';
 import { initializeApple2Mode } from '../services/initializer_runtime_service';
 import { resolveRunnerIoConfig } from '../../runner/lib/io_config';
 import type { WasmIrSimulator } from '../runtime/wasm_ir_simulator';
 import type {
-  Advance, Execution, MachineCommand, MachineInit, MachineMetadata, MachineResult, Snapshot
+  Advance, Execution, MachineCommand, MachineInit, MachineProgram, MachineMetadata, MachineResult, Snapshot
 } from '../runtime/machine_protocol';
 
-export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
+export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: () => WasmIrSimulator) {
+  let program: MachineProgram | undefined;
+  let probe: ReturnType<typeof programClock> | undefined;
   let pc: Ao486Pc | Ao486System | undefined;
   let sparc: SparcBoard | undefined;
   let keyboard: Apple2Keyboard | undefined;
@@ -28,7 +32,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
   // UI indices are stable slots in the snapshot, independent of the
   // particular backend's internal signal numbering and aliases.
   const names: string[] = [];
-  const indices: number[] = [];
+  let indices: number[] = [];
   for (const name of new Set([...init.names, ...inputs, ...outputs, ...init.clocks])) {
     const index = sim.get_signal_idx(name);
     if (index < 0 && !sim.has_signal(name)) continue;
@@ -90,9 +94,48 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
     };
   }
 
+  const retainsRiscvUart = (init.preset.id === 'riscv' || init.preset.id === 'riscv_linux') &&
+    (sim.backend.id === 'arcilator' || sim.backend.id === 'verilator');
   let uartLength = -1;
 
+  async function install(image: MachineProgram): Promise<MachineResult> {
+    const trace = sim.trace_enabled();
+    let next = sim;
+    try {
+      // These HDL adapters reset the CPU but retain the UART RX queue and
+      // devices. Arcilator's allocator cannot reuse a freed board context.
+      // Only editor installs and resets get a fresh instance of that module.
+      if (retainsRiscvUart) {
+        validateProgram(image, init.preset.id);
+        if (!create) throw new Error('Missing RISC-V worker instance factory');
+        next = create();
+      }
+      const clock = programClock(next, image.id);
+      const board = await loadProgram(next, image, init.preset.id);
+      if (next !== sim) {
+        indices = names.map(name => next.get_signal_idx(name));
+        sim.destroy();
+        sim = next;
+      }
+      program = image;
+      probe = clock;
+      pc = board.pc;
+      sparc = board.sparc;
+      uartLength = -1;
+      // The region reserved for user RV32 images fits in the instruction
+      // store. No Linux fetch mirroring or file-backed startup is needed.
+      syncInstruction = undefined;
+      if (keyboard) keyboard = new Apple2Keyboard(sim);
+      initializeTraceCapture(sim, trace);
+      return { ok: true, snapshot: snapshot() };
+    } catch (error) {
+      if (next !== sim) next.destroy();
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   function captureIo(frame: Snapshot) {
+    if (probe) frame.programPCs = probe.positions();
     if (!io.enabled) return;
     const { sound } = io.ioConfig;
     if (sound.enabled && sound.mode === 'memory_mapped' && sound.addr != null) {
@@ -133,14 +176,18 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
   // single-step command always executes the full requested fragment.
   let runLimit = 4096;
   let debugLimit = 64;
-  function advance({ count, clock, key, breakpoints = [], interactive }: Advance): Execution {
-    const limit = breakpoints.length ? debugLimit : runLimit;
+  function advance({ count, clock, key, breakpoints = [], source, interactive }: Advance): Execution {
+    if (!source) probe?.clear();
+    const check = source && probe?.check(source);
+    const limit = breakpoints.length || check ? debugLimit : runLimit;
     const started = performance.now();
     if (interactive) count = Math.min(count, limit);
     const out: Execution = { cycles_run: 0, key_cleared: false, speaker_toggles: 0, text_dirty: false };
     const stops = breakpoints.map(bp => ({ ...bp, index: sim.get_signal_idx(bp.name) }));
+    const initial = check?.(false);
+    if (initial) return { ...out, sourceHit: initial };
     while (out.cycles_run < count) {
-      const ticks = stops.length || syncInstruction ? 1 : count - out.cycles_run;
+      const ticks = stops.length || check || syncInstruction ? 1 : count - out.cycles_run;
       const runner = io.enabled && !keyboard && !pc && !sparc && sim.runner_run_cycles(ticks, key ?? 0, key != null && !out.key_cleared);
       if (sparc) {
         out.cycles_run += sparc.run(ticks);
@@ -176,6 +223,8 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
         else sim.run_ticks(ticks);
         out.cycles_run += ticks;
       }
+      const sourceHit = check?.(true);
+      if (sourceHit) return { ...out, sourceHit };
       for (const { name, index, value } of stops) {
         const current = index < 0 ? sim.peek(name) : sim.peek_by_idx(index);
         if (BigInt(current) === value) {
@@ -188,7 +237,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
       const elapsed = Math.max(0.01, performance.now() - started);
       if (count === limit || elapsed > 12) {
         const next = Math.max(1, Math.min(65536, limit * 2, Math.floor(12 * out.cycles_run / elapsed)));
-        if (stops.length) debugLimit = next;
+        if (stops.length || check) debugLimit = next;
         else runLimit = next;
       }
     }
@@ -198,6 +247,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
   return async (command: MachineCommand): Promise<MachineResult> => {
     switch (command.type) {
       case 'boot': return { metadata: await boot(), snapshot: snapshot() };
+      case 'program': return install(command.program);
       case 'input': {
         if (pc) {
           for (const key of command.bytes) pc.enqueue(key);
@@ -230,6 +280,9 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
         if (sparc || pc instanceof Ao486System) return { ok: false };
         const ok = pc ? pc.write(command.address, Uint8Array.of(command.value))
           : sim.memory_write_byte(command.address, command.value, { mapped: command.mapped });
+        if (program && ok && command.address >= program.address && command.address < program.address + program.bytes.length) {
+          program = probe = undefined;
+        }
         syncInstruction?.();
         return { ok, snapshot: snapshot() };
       }
@@ -238,11 +291,18 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
         const ok = pc ? !command.rom && pc.write(command.offset, command.bytes)
           : command.rom ? sim.runner_load_rom(command.bytes, command.offset)
           : sim.memory_load(command.bytes, command.offset, { isRom: false });
+        if (ok) program = probe = undefined;
         syncInstruction?.();
         return { ok, snapshot: snapshot() };
       }
-      case 'resetVector':
-        return { ok: !(pc instanceof Ao486System) && sim.runner_set_reset_vector(command.address) };
+      case 'resetVector': {
+        const ok = !(pc instanceof Ao486System) && sim.runner_set_reset_vector(command.address);
+        if (ok && program) {
+          program = probe = undefined;
+          return { ok, snapshot: snapshot() };
+        }
+        return { ok };
+      }
       case 'vcd': return { vcd: sim.trace_to_vcd() };
       case 'trace':
         if (command.action === 'start') {
@@ -252,6 +312,10 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
         else sim.trace_clear();
         return { snapshot: snapshot() };
       case 'reset': {
+        if (program) return install(program);
+        // A normal board reset preserves guest RAM and disk. Match the IR
+        // simulators' empty console without discarding the loaded images.
+        if (retainsRiscvUart) sim.runner_riscv_clear_uart_tx();
         uartLength = -1;
         const enabled = sim.trace_enabled();
         if (sparc) sparc.reset();

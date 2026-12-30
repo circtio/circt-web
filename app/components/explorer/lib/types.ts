@@ -1,3 +1,4 @@
+import type { SchematicBoard } from './schematic_board';
 import type { GraphViewport, HighlightedSignal, RenderList, SpatialIndex, ThemePalette } from '@circt/visualizer';
 import type { SnapshotSource } from '../../sim/runtime/backend_defs';
 
@@ -85,6 +86,7 @@ export interface ExplorerGraphLike extends UnknownRecord {
   viewport?: GraphViewport;
   spatialIndex?: SpatialIndex;
   renderList?: RenderList;
+  board?: SchematicBoard;
   renderLegendOverlay?: (palette: ThemePalette) => void;
 }
 
@@ -99,9 +101,10 @@ export interface ExplorerComponentsState {
   graphKey: string;
   graphSelectedId: string | null;
   graphFocusId: string | null;
+  graphCenterId?: string | null;
   graphShowChildren: boolean;
   graphLastTap: GraphTapState | null;
-  graphHighlightedSignal: (HighlightedSignal & { centerOnOpen?: boolean }) | null;
+  graphHighlightedSignal: (HighlightedSignal & { centerOnOpen?: boolean; ownerId?: string }) | null;
   graphLiveValues: Map<string, string>;
   graphLayoutEngine: string;
   graphElkAvailable: boolean;
@@ -130,8 +133,18 @@ export interface ExplorerRuntimeLike extends UnknownRecord {
   irMeta?: IrMetaLike | null;
 }
 
+export interface HierarchyHost extends EventTarget {
+  readonly clientWidth?: number;
+  readonly clientHeight?: number;
+  readonly hidden?: boolean;
+  setSession?: (state: ExplorerStateLike, read: (signal: ComponentSignal) => unknown, select: (id: string) => void) => void;
+  refreshHierarchy?: () => void;
+  refreshActivity?: () => void;
+}
+
 export interface ExplorerDomRefs extends UnknownRecord {
-  componentTree?: (EventTarget & {
+  systemDiagram?: HierarchyHost | null;
+  componentTree?: (HierarchyHost & {
     setTree?: (rows: unknown, parseError?: string) => void;
     getFilter?: () => string;
   }) | null;

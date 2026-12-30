@@ -109,6 +109,7 @@ export class GameBoyPanel extends LitElement {
 
   private paintLcd() {
     const screen = this.renderRoot?.querySelector('canvas');
+    if (this.hasAttribute('hide-display') && !this.hasAttribute('inset')) return true;
     if (!screen || !this.board) return false;
     const ctx = screen.getContext('2d', { alpha: false });
     if (!ctx) return false;

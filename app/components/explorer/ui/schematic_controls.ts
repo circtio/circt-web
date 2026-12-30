@@ -1,15 +1,18 @@
 import {
-  fitViewport, schematicBounds,
-  type GraphViewport, type RenderList, type RenderNet, type RenderSymbol, type ThemePalette
+  type GraphViewport, type RenderNet, type RenderSymbol, type ThemePalette
 } from '@circt/visualizer';
-import type { ComponentNode, ExplorerStateLike } from '../lib/types';
+import type { ComponentModel, ExplorerStateLike } from '../lib/types';
+import type { SchematicBoard, SchematicGroup } from '../lib/schematic_board';
+import { hasHierarchySource } from '../lib/hierarchy_source';
+import { attachSchematicOverview, type OutlineLayers } from './schematic_overview';
 import { schematicStyle } from './schematic_style';
 
 interface ControlOptions {
   canvas: HTMLCanvasElement;
   state: ExplorerStateLike;
-  focus: ComponentNode;
-  list: RenderList;
+  model: ComponentModel;
+  board: SchematicBoard;
+  outlines: OutlineLayers;
   viewport: GraphViewport;
   repaint: () => void;
   select: () => void;
@@ -22,7 +25,7 @@ const title = (target: Target) => target.signalName || target.label?.split('\n')
 /** Per-layout controls. They read the same model and viewport as the renderer,
  * and never start a simulator or request another ELK layout. */
 export function attachSchematicControls({
-  canvas, state, focus, list, viewport, repaint, select, tracing
+  canvas, state, model, board, outlines, viewport, repaint, select, tracing
 }: ControlOptions) {
   const panel = canvas.closest?.('.component-visual-panel');
   const toolbar = panel?.querySelector<HTMLElement>('.component-graph-controls');
@@ -39,7 +42,11 @@ export function attachSchematicControls({
   }
   panel.classList.add('schematic-ready');
   canvas.tabIndex = 0;
-  canvas.setAttribute('aria-label', 'Schematic for ' + focus.path + '. Arrow keys pan. Plus and minus zoom. F fits the design. Zero resets.');
+  const { list } = board;
+  const currentGroup = () => board.groups.get(state.components.graphFocusId || '') || board.root;
+  const ownerOf = (target?: Target) => target?.type === 'net'
+    ? board.owners.get(target.id) : (target as RenderSymbol | undefined)?.componentId;
+  const selectedGroup = () => board.groups.get(ownerOf(selected) || '') || currentGroup();
   canvas.dataset.schematicLayer = 'drawing';
 
   const search = doc.createElement('form');
@@ -55,16 +62,31 @@ export function attachSchematicControls({
   const actions = doc.createElement('div');
   actions.className = 'schematic-actions';
   actions.innerHTML = `<button type="button" data-fit title="Fit entire design (F)">Fit</button>
-    <span data-scale></span>
+    <span data-scale title="Zoom relative to the full design"></span>
     <button type="button" data-trace title="Record waveforms. Wire colors follow live samples even when recording is off."></button>`;
   toolbar.append(actions);
+  const toggle = doc.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'schematic-toggle';
+  toggle.setAttribute('role', 'switch');
+  toggle.setAttribute('aria-label', 'Group outlines');
+  toggle.innerHTML = '<span class="schematic-track"></span><span><span class="full-label">Group </span>outlines</span>';
+  const heading = panel.querySelector('.panel-header-row #componentGraphTitle');
+  if (heading) heading.after(toggle);
+  else toolbar.append(toggle);
   const scale = actions.querySelector<HTMLElement>('[data-scale]')!;
   const trace = actions.querySelector<HTMLButtonElement>('[data-trace]')!;
   const footer = doc.createElement('div');
   footer.className = 'schematic-probe';
   footer.innerHTML = `<strong data-name></strong><output data-value></output><span data-info></span>
     <button type="button" data-center>Center</button><button type="button" data-open>Open module</button>
-    <button type="button" data-clear aria-label="Clear selection">Clear</button>`;
+    <button type="button" data-clear aria-label="Clear selection">Clear</button>
+    <button type="button" data-source>Source</button>
+    <button type="button" data-locate>Show in hierarchy</button>
+    <div class="schematic-key" role="group" aria-label="Outline layers">
+      <button type="button" data-outline="system">System component</button>
+      <button type="button" data-outline="micro">Microarchitecture</button>
+    </div>`;
   surface.after(footer);
   const label = footer.querySelector<HTMLElement>('[data-name]')!;
   const info = footer.querySelector<HTMLElement>('[data-info]')!;
@@ -73,44 +95,88 @@ export function attachSchematicControls({
   const open = footer.querySelector<HTMLButtonElement>('[data-open]')!;
   const clear = footer.querySelector<HTMLButtonElement>('[data-clear]')!;
 
-  const overview = doc.createElement('canvas');
-  overview.width = 156;
-  overview.height = 106;
-  overview.dataset.schematicLayer = 'overview';
-  overview.setAttribute('aria-label', 'Design overview. Select a point to center the schematic.');
-  overview.title = 'Center on this part of the design';
-  surface.append(overview);
-  const ctx = overview.getContext('2d');
+  const source = footer.querySelector<HTMLButtonElement>('[data-source]')!;
+  const locate = footer.querySelector<HTMLButtonElement>('[data-locate]')!;
+  const overview = attachSchematicOverview(surface, board, outlines, viewport, repaint, abort.signal);
   const size = () => ({ width: surface.clientWidth, height: surface.clientHeight });
-  const symbols = list.symbols.filter(n => n.componentId && (n.type === 'component' || n.type === 'focus'));
-  const targets: Target[] = [...symbols, ...list.nets];
-  for (const target of targets) {
-    const entry = doc.createElement('option');
-    entry.value = title(target);
-    if (entry.value) suggestions.append(entry);
+  const switches = footer.querySelectorAll<HTMLButtonElement>('[data-outline]');
+  function syncOutlines() {
+    toggle.setAttribute('aria-checked', String(outlines.system || outlines.micro));
+    for (const button of switches) {
+      const key = button.dataset.outline as keyof OutlineLayers;
+      button.setAttribute('aria-pressed', String(outlines[key]));
+    }
   }
-  // Large designs may start zoomed into a single block. Make the rest of
-  // this level accessible without knowing module names or panning the canvas.
-  const children = symbols.filter(n => n.componentId !== focus.id);
+  toggle.addEventListener('click', () => {
+    outlines.system = outlines.micro = !(outlines.system || outlines.micro);
+    syncOutlines();
+    repaint();
+  }, options);
+  for (const button of switches) button.addEventListener('click', () => {
+    const key = button.dataset.outline as keyof OutlineLayers;
+    outlines[key] = !outlines[key];
+    syncOutlines();
+    repaint();
+  }, options);
+  syncOutlines();
+
+  const symbols = new Map<string, RenderSymbol>();
+  for (const group of board.groups.values()) {
+    const node = model.nodes.get(group.id);
+    if (!node) continue;
+    symbols.set(group.id, {
+      id: group.boxId, type: 'component', label: node.name, path: node.path, componentId: node.id
+    });
+  }
+  const targets: Target[] = [...symbols.values(), ...list.nets];
+  function names(target: Target) {
+    const group = board.groups.get(ownerOf(target) || '');
+    const node = group && model.nodes.get(group.id);
+    return [title(target), target.liveName, target.type === 'net'
+      ? node?.path + '.' + target.signalName : node?.path, target.type !== 'net' && group?.label]
+      .filter((s): s is string => !!s);
+  }
+  // Avoid mounting thousands of options on a large system. Search itself
+  // is always over the complete design, including qualified signal names.
+  function suggest() {
+    const query = input.value.trim().toLowerCase();
+    const shown = new Set<string>();
+    suggestions.replaceChildren();
+    for (const target of targets) {
+      const name = names(target).find(n => n.toLowerCase().includes(query));
+      if (!name || shown.has(name)) continue;
+      const entry = doc.createElement('option');
+      entry.value = name;
+      suggestions.append(entry);
+      shown.add(name);
+      if (shown.size >= 80) break;
+    }
+  }
+  input.addEventListener('focus', suggest, options);
   const modules = doc.createElement('select');
   modules.className = 'schematic-modules';
   modules.setAttribute('aria-label', 'Open child module');
-  modules.innerHTML = '<option value="" disabled selected>Modules</option>';
-  for (const child of children) {
-    const option = doc.createElement('option');
-    option.value = child.componentId!;
-    option.textContent = title(child);
-    modules.append(option);
+  search.after(modules);
+  let focusId = '';
+  function showFocus(group: SchematicGroup) {
+    focusId = group.id;
+    const path = model.nodes.get(focusId)?.path || 'top';
+    canvas.setAttribute('aria-label', 'Schematic for ' + path + '. Arrow keys pan. Plus and minus zoom. F fits the design. Zero resets.');
+    modules.hidden = !group.children.length;
+    modules.innerHTML = '<option value="" disabled selected>Modules</option>';
+    for (const child of group.children) {
+      const option = doc.createElement('option');
+      option.value = child.id;
+      option.textContent = model.nodes.get(child.id)?.name || child.label;
+      modules.append(option);
+    }
   }
-  if (children.length) search.after(modules);
   modules.addEventListener('change', () => {
-    const child = children.find(n => n.componentId === modules.value);
+    const child = symbols.get(modules.value);
     if (child) choose(child, true);
   }, options);
   let selected: Target | undefined;
-  let bounds: ReturnType<typeof schematicBounds> = null;
-  let overviewView: GraphViewport;
-  let lastView = '';
+  let ready = false;
 
   const status = doc.createElement('div');
   status.className = 'schematic-status';
@@ -124,85 +190,68 @@ export function attachSchematicControls({
     status.textContent = 'Unable to route this schematic. Reopen the module to retry.';
   }
   function layoutReady() {
-    bounds = schematicBounds(list);
-    if (!bounds) {
+    if (!board.root.bounds || !(list.nets.length || list.symbols.length)) {
       status.textContent = 'No schematic elements for this module.';
       return;
     }
+    ready = true;
     fitButton.disabled = findButton.disabled = input.disabled = false;
     status.remove();
-    overviewView = fitViewport(bounds, overview.width, overview.height, 6);
-    lastView = '';
   }
-  function drawOverview(palette: ThemePalette) {
-    if (!ctx || !bounds) return;
-    const { width, height } = size();
-    const { x, y, scale } = viewport;
-    const key = [width, height, x, y, scale, selected?.id, palette.surface].join('/');
-    if (key === lastView) return;
-    lastView = key;
-    overview.hidden = (bounds.right - bounds.left) * scale < width && (bounds.bottom - bounds.top) * scale < height;
-    if (overview.hidden) return;
-    const map = overviewView;
-    ctx.clearRect(0, 0, overview.width, overview.height);
-    for (const symbol of list.symbols) {
-      const w = Math.max(2, (symbol.width || 0) * map.scale);
-      const h = Math.max(2, (symbol.height || 0) * map.scale);
-      ctx.fillStyle = symbol === selected ? palette.selected : symbol.type === 'component' ? palette.componentBorder : palette.netBorder;
-      ctx.fillRect(map.x + (symbol.x || 0) * map.scale - w / 2, map.y + (symbol.y || 0) * map.scale - h / 2, w, h);
-    }
-    const box = [map.x - x / scale * map.scale, map.y - y / scale * map.scale,
-      width / scale * map.scale, height / scale * map.scale] as const;
-    ctx.fillStyle = palette.selected + '28';
-    ctx.strokeStyle = palette.selected;
-    ctx.lineWidth = 1.5;
-    ctx.fillRect(...box);
-    ctx.strokeRect(...box);
-  }
-  function panOverview(event: PointerEvent) {
-    if (!bounds) return;
-    const rect = overview.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) * overview.width / rect.width - overviewView.x) / overviewView.scale;
-    const y = ((event.clientY - rect.top) * overview.height / rect.height - overviewView.y) / overviewView.scale;
-    viewport.x = size().width / 2 - x * viewport.scale;
-    viewport.y = size().height / 2 - y * viewport.scale;
-    repaint();
-  }
-  overview.addEventListener('pointerdown', event => {
-    overview.setPointerCapture(event.pointerId);
-    panOverview(event);
-  }, options);
-  overview.addEventListener('pointermove', event => {
-    if (overview.hasPointerCapture(event.pointerId)) panOverview(event);
-  }, options);
-
   let lastFit: GraphViewport | undefined;
-  function fit() {
+  let fitted = board.root;
+  const homeView = (width: number, height: number) => overview.fit(board.root, width, height);
+  function fit(group = board.root) {
     const { width, height } = size();
-    lastFit = fitViewport(bounds, width, height, 32);
+    fitted = group;
+    lastFit = overview.fit(group, width, height);
     Object.assign(viewport, lastFit);
   }
   function refit(): boolean {
     if (!lastFit || lastFit.x !== viewport.x || lastFit.y !== viewport.y || lastFit.scale !== viewport.scale) return false;
-    fit();
+    fit(fitted);
     return true;
   }
   function centerOn(target: Target, showContext = false) {
+    const group = board.groups.get((target as RenderSymbol).componentId || '');
+    if (group) return fit(group);
     const { width, height } = size();
     // A system link on a phone should show the surrounding logic as well
     // as the selected bus. Manual searches can still zoom all the way in.
-    const span = Math.max(showContext ? 420 : 1, target.width || 1);
-    viewport.scale = Math.max(.65, Math.min(1.25, (width - 36) / span));
-    viewport.x = width / 2 - (target.x || 0) * viewport.scale;
+    const scope = board.groups.get(ownerOf(target) || '')?.local;
+    const drive = scope?.wires.find(w => w.netId === target.id && w.kind === 'assign-target');
+    const op = drive && scope?.byId.get(drive.sourceId!) as RenderSymbol | undefined;
+    const cx = op ? (op.x! + target.x!) / 2 : target.x || 0;
+    const span = Math.max(showContext ? 420 : 1, target.width || 1,
+      op ? Math.abs(op.x! - target.x!) + op.width! + 80 : 0);
+    // The first straight segment may run between distant modules. Keep
+    // enough of it visible to select directly after finding a net.
+    const straight = scope?.wires.find(w => w.netId === target.id && w.bendPoints?.length === 2)?.bendPoints;
+    const edgeScale = straight ? Math.min((width - 72) / Math.max(1, Math.abs(straight[1].x - straight[0].x)),
+      (height - 72) / Math.max(1, Math.abs(straight[1].y - straight[0].y))) : 1.25;
+    viewport.scale = Math.max(.55, Math.min(1.25, (width - 36) / span, edgeScale));
+    viewport.x = width / 2 - cx * viewport.scale;
     viewport.y = height / 2 - (target.y || 0) * viewport.scale;
   }
   // Wait for real route coordinates before centering a system overview link.
   // Consume the request only once, so later polls never move the viewport.
   function centerOnOpen() {
-    const signal = state.components.graphHighlightedSignal;
-    if (!signal?.centerOnOpen || !bounds) return;
+    if (!ready) return;
+    const group = currentGroup();
+    const c = state.components;
+    const signal = c.graphHighlightedSignal;
+    if (focusId !== group.id || c.graphCenterId === group.id) {
+      showFocus(group);
+      if (signal?.ownerId !== group.id || c.graphCenterId) {
+        input.value = '';
+        fit(group);
+      }
+      c.graphCenterId = null;
+    }
+    if (!signal?.centerOnOpen) return;
     delete signal.centerOnOpen;
-    const target = list.nets.find(net => net.signalName === signal.signalName || (!!net.liveName && net.liveName === signal.liveName));
+    const target = group.local.nets.find(net => net.signalName === signal.signalName)
+      || group.local.nets.find(net => net.liveName && net.liveName === signal.liveName);
     if (!target) return;
     input.value = title(target);
     centerOn(target, true);
@@ -211,13 +260,15 @@ export function attachSchematicControls({
     const c = state.components;
     c.graphLastTap = null;
     c.graphHighlightedSignal = target?.type === 'net'
-      ? { signalName: target.signalName || null, liveName: target.liveName || null } : null;
+      ? { signalName: target.signalName || null, liveName: target.liveName || null, ownerId: ownerOf(target) } : null;
+    if (target) c.selectedNodeId = ownerOf(target) || c.selectedNodeId;
+    if (target?.type === 'net' && c.selectedNodeId) c.graphFocusId = c.selectedNodeId;
     c.graphSelectedId = null;
     if (target && 'componentId' in target && target.componentId) {
       c.selectedNodeId = target.componentId;
       c.graphSelectedId = target.componentId;
       if (drill) {
-        c.graphFocusId = target.componentId;
+        c.graphFocusId = c.graphCenterId = target.componentId;
         c.graphShowChildren = true;
       }
     }
@@ -226,18 +277,23 @@ export function attachSchematicControls({
     select();
   }
 
+  const driven = new Set(list.wires.filter(w => w.kind === 'assign-target').map(w => w.netId));
   function find() {
     const query = input.value.trim().toLowerCase();
     if (!query) return choose();
-    const matches = targets.filter(n => title(n).toLowerCase().includes(query) || n.liveName?.toLowerCase() === query);
-    const exact = matches.find(n => title(n).toLowerCase() === query || n.liveName?.toLowerCase() === query);
+    const matches = targets.filter(n => names(n).some(s => s.toLowerCase().includes(query)));
+    const exact = matches.filter(n => names(n).some(s => s.toLowerCase() === query));
+    const results = exact.length ? exact : matches;
+    const owner = currentGroup().id;
+    const rank = (n: Target) => Number(ownerOf(n) === owner) * 2 + Number(driven.has(n.id));
+    results.sort((a, b) => rank(b) - rank(a));
     if (!matches.length) {
       input.setCustomValidity('No matching signal or module in this view.');
       input.reportValidity();
       return;
     }
-    const i = selected ? matches.indexOf(selected) : -1;
-    choose(exact ?? matches[(i + 1) % matches.length]);
+    const i = selected ? results.indexOf(selected) : -1;
+    choose(results[(i + 1) % results.length]);
   }
 
   function refreshValue() {
@@ -255,11 +311,14 @@ export function attachSchematicControls({
   function render(palette: ThemePalette) {
     const selectedId = state.components.graphSelectedId;
     const signal = state.components.graphHighlightedSignal;
+    const group = board.groups.get(signal?.ownerId || '') || currentGroup();
     const target = signal
-      ? list.nets.find(n => !!n.liveName && n.liveName === signal.liveName || !!n.signalName && n.signalName === signal.signalName)
-        || list.nets.find(n => n.selected)
-      : selectedId ? list.symbols.find(n => n.componentId === selectedId && (n.type === 'component' || n.type === 'focus')) : undefined;
-    const percent = Math.round(viewport.scale * 100) + '%';
+      ? group.local.nets.find(n => !!n.signalName && n.signalName === signal.signalName)
+        || group.local.nets.find(n => !!n.liveName && n.liveName === signal.liveName)
+        || group.local.nets.find(n => n.selected)
+      : selectedId ? symbols.get(selectedId) : undefined;
+    const zoom = viewport.scale / homeView(surface!.clientWidth, surface!.clientHeight).scale;
+    const percent = zoom >= 10 ? zoom.toFixed(1) + '×' : Math.round(zoom * 100) + '%';
     if (scale.textContent !== percent) scale.textContent = percent;
     if (selected !== target || !label.textContent) {
       selected = target;
@@ -269,19 +328,24 @@ export function attachSchematicControls({
       label.title = label.textContent;
       info.textContent = !target ? 'Live samples · Select a wire or open a module' : isNet
         ? bits + (bits === 1 ? ' bit' : ' bits') : 'Module';
-      open.hidden = !target || isNet || (target as RenderSymbol).componentId === focus.id;
+
       value.hidden = !isNet;
       center.hidden = clear.hidden = !target;
     }
+    const opened = !target || target.type === 'net' || (target as RenderSymbol).componentId === currentGroup().id;
+    if (open.hidden !== opened) open.hidden = opened;
     refreshValue();
-    drawOverview(palette);
+    const owner = selectedGroup();
+    const hide = !hasHierarchySource(state, model.nodes.get(owner.id) || null);
+    if (source.hidden !== hide) source.hidden = hide;
+    overview.render(palette, owner.id);
   }
 
   // Repaint the same routes when the shell switches light/dark mode.
   doc.getElementById('themeSelect')?.addEventListener('change', repaint, options);
-  panel.closest('#componentGraphTab')?.addEventListener('schematic-probe', event => {
+  doc.getElementById('componentGraphTab')?.addEventListener('schematic-probe', event => {
     const net = list.nets.find(n => n.id === (event as CustomEvent<string>).detail);
-    if (!net || !bounds) return;
+    if (!net || !ready) return;
     input.setCustomValidity('');
     input.value = title(net);
     choose(net);
@@ -304,11 +368,19 @@ export function attachSchematicControls({
     if (event.key === 'Enter' && pendingEnter && !event.isComposing) submitQuery();
   }, options);
   input.addEventListener('input', event => {
+    suggest();
     input.setCustomValidity('');
     if (!input.value) choose();
     // A datalist selection is an atomic replacement, independent of Enter.
     else if ((event as InputEvent).inputType === 'insertReplacementText') submitQuery();
   }, options);
+  function navigate(type: 'hierarchy-open' | 'hierarchy-source') {
+    canvas.dispatchEvent(new CustomEvent(type, {
+      bubbles: true, composed: true, detail: { nodeId: selectedGroup().id, signalName: selected?.signalName }
+    }));
+  }
+  source.addEventListener('click', () => navigate('hierarchy-source'), options);
+  locate.addEventListener('click', () => navigate('hierarchy-open'), options);
   center.addEventListener('click', () => { if (selected) { centerOn(selected); repaint(); } }, options);
   open.addEventListener('click', () => choose(selected, true), options);
   clear.addEventListener('click', () => choose(), options);
@@ -335,11 +407,12 @@ export function attachSchematicControls({
   }, options);
 
   return {
-    render, refreshValue, layoutReady, layoutError, refit, centerOnOpen,
+    render, refreshValue, layoutReady, layoutError, refit, centerOnOpen, homeView, hitGroup: overview.hitGroup,
     destroy() {
       abort.abort();
       panel.classList.remove('schematic-ready');
-      for (const element of [overview, search, modules, footer, actions, status]) element.remove();
+      overview.destroy();
+      for (const element of [toggle, search, modules, footer, actions, status]) element.remove();
     }
   };
 }

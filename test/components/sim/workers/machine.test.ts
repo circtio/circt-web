@@ -1,6 +1,10 @@
 import test from 'node:test';
+import { missingWorkspaceAsset } from '../../../fixtures/workspace_assets';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { assemble } from '../../../../app/components/editor/assembler';
+import { RUNNER_PRESETS } from '../../../../app/components/runner/config/presets';
+import { createWasmImportObject } from '../../../../app/components/sim/controllers/runtime_controller';
 import { WasmIrSimulator } from '../../../../app/components/sim/runtime/wasm_ir_simulator';
 import { createMachine } from '../../../../app/components/sim/workers/machine';
 
@@ -37,3 +41,30 @@ test('a worker-owned manual design stops at the exact clock edge and reports coh
     assert.equal(sim.peek('q'), 12);
   } finally { sim.destroy(); }
 });
+
+for (const [id, backend] of [['riscv', 'arcilator'], ['riscv_linux', 'verilator']] as const) {
+  const preset = RUNNER_PRESETS[id];
+  const skip = missingWorkspaceAsset(preset.simIrPath);
+  test(`${id} ${backend} resets the UART transcript while preserving guest RAM`, { skip }, async t => {
+    const read = (path: string) => readFileSync(new URL('../../../../' + path, import.meta.url));
+    const module = new WebAssembly.Module(read(preset.simulators[backend].path));
+    const instance = new WebAssembly.Instance(module, createWasmImportObject());
+    const sim = new WasmIrSimulator(instance, read(preset.simIrPath).toString(), backend);
+    t.after(() => sim.destroy());
+    const machine = createMachine(sim, {
+      preset: { ...preset, defaultBin: null, defaultAssets: [], defaultDisk: null },
+      names: [], clocks: [], baseURL: 'https://example.test/'
+    });
+    await machine({ type: 'boot' });
+    // Ordinary guest loads retain memory on reset. Editor installs use a separate cold boot.
+    const { address, bytes } = assemble(id, "lui t0, 0x10000\nli t1, 'X'\nsb t1, 0(t0)\nspin: j spin");
+    assert.ok((await machine({ type: 'load', offset: address, bytes, rom: false })).ok);
+    assert.ok((await machine({ type: 'resetVector', address })).ok);
+    for (const releaseCycles of [undefined, 10]) {
+      const reset = await machine({ type: 'reset', releaseCycles });
+      assert.deepEqual(reset.snapshot?.uart, { length: 0, bytes: new Uint8Array() });
+      const run = await machine({ type: 'advance', count: 4, clock: null });
+      assert.deepEqual(run.snapshot?.uart, { length: 1, bytes: Uint8Array.of(88) });
+    }
+  });
+}

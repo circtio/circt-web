@@ -1,3 +1,4 @@
+import { instructionClockLimit, programClock } from './program_clock';
 import { writeMappedKey } from './machine_io';
 import { isDosKeyboard } from '../../runner/lib/io_config';
 import { Apple2Keyboard, apple2KeySupported, hasApple2Keyboard } from './apple2_keyboard';
@@ -320,18 +321,20 @@ export function createSimLoopRunnerService({
     return clock === runtime.sim || clock === runtime.gameboy;
   }
 
-  async function advanceWorker(clock: WorkerClock, count: number, continuous: boolean) {
+  async function advanceWorker(clock: WorkerClock, count: number, continuous: boolean, instruction = false) {
     const generation = clock.generation;
     const queue = state.apple2.keyQueue;
     const result = await clock.advance({
       count, clock: selectedClock(), key: queue[0], interactive: continuous,
-      breakpoints: continuous ? state.breakpoints : undefined
+      breakpoints: continuous ? state.breakpoints : undefined,
+      source: runtime.program?.sourceRun(instruction)
     });
     if (!isCurrent(clock) || clock.generation !== generation || !result) return;
     const accepted = 'keyAccepted' in result ? result.keyAccepted : result.key_cleared;
     if (accepted && queue.length) queue.shift();
     const sampled = 'joystick' in result ? Number(result.joystick) ^ 255 : undefined;
     acceptRunnerResult(result, result.cycles_run, false, false, sampled);
+    runtime.program?.accept(result.sourceHit, instruction);
     return result;
   }
 
@@ -367,13 +370,17 @@ export function createSimLoopRunnerService({
         setRunningState(false);
         log('Guest program ' + result.finished + ' at cycle ' + state.cycle);
       }
+      if (result.sourceHit) {
+        setRunningState(false);
+        log(runtime.program.describeStop());
+      }
       const hit = result.hit;
       if (hit) {
         setRunningState(false);
         log(`Breakpoint hit at cycle ${state.cycle}: ${hit.signal}=${formatValue(hit.value, 64)}`);
       }
       if (!state.running) {
-        finishBatch(hit, result.cycles_run, uiEvery, false, false);
+        finishBatch(hit || result.sourceHit, result.cycles_run, uiEvery, false, false);
         return;
       }
       setUiCyclesPendingState(state.uiCyclesPending + result.cycles_run);
@@ -389,13 +396,17 @@ export function createSimLoopRunnerService({
     if (state.running && isCurrent(clock)) runFrame();
   }
 
-  async function stepSimulation() {
+  async function stepSimulation(mode?: 'instruction') {
     const sim = runtime.sim;
     if (!sim || stepping) {
       return;
     }
 
-    const ticks = parseStepTickCount(dom.stepTicks?.value);
+    // Do not spin forever after a HALT, an unmapped jump or a sleeping CPU.
+    // A bounded request also lets the user reset or send input between tries.
+    const instruction = mode === 'instruction';
+    if (instruction && !runtime.program?.sourceMap) return;
+    const ticks = instruction ? instructionClockLimit : parseStepTickCount(dom.stepTicks?.value);
     const board = runtime.gameboy;
     const generation = board?.generation;
     if (board?.canDebug && !state.running) board.stopPlayback();
@@ -407,7 +418,7 @@ export function createSimLoopRunnerService({
 
     // Large hardware boots can take minutes. Yield between WASM calls so the
     // page can repaint and the user can reset or switch designs.
-    const controls = (board ? [dom.stepBtn] : [dom.stepBtn, dom.runBtn])
+    const controls = (board && !instruction ? [dom.stepBtn] : [dom.stepBtn, dom.runBtn])
       .filter(control => control && !control.disabled);
     stepping = true;
     let remaining = ticks;
@@ -420,13 +431,13 @@ export function createSimLoopRunnerService({
         if (runningWorker?.clock === worker) await runningWorker.pending;
         if (!isCurrent(worker) || worker.generation !== epoch || state.running) return;
         while (remaining > 0) {
-          const result = await advanceWorker(worker, Math.min(4096, remaining), false);
+          const result = await advanceWorker(worker, Math.min(4096, remaining), false, instruction);
           if (!isCurrent(worker) || worker.generation !== epoch || state.running) return;
           if (!result) {
             if (board?.usingFallback) break;
             return;
           }
-          if ('finished' in result && result.finished) {
+          if (result.sourceHit || 'finished' in result && result.finished) {
             remaining = 0;
             break;
           }
@@ -442,16 +453,25 @@ export function createSimLoopRunnerService({
         if (remaining > batch) {
           for (const control of controls) control.disabled = true;
         }
-        while (remaining > 0) {
+        const source = board && runtime.program?.sourceRun(instruction);
+        const check = source && programClock(sim, 'gameboy').check(source);
+        let stop = check?.(false);
+        while (!stop && remaining > 0) {
           const count = Math.min(remaining, batch);
-          runApple2Cycles(count, remaining === count);
+          if (check) {
+            for (let n = 0; !stop && n < count; n++) {
+              runApple2Cycles(1, true);
+              stop = check(true);
+            }
+          } else runApple2Cycles(count, remaining === count);
           remaining -= count;
-          if (!remaining) break;
+          if (stop || !remaining) break;
           const cycle = state.cycle;
           await new Promise<void>(resolve => setTimeout(resolve, 0));
           if (runtime.sim !== sim || state.cycle !== cycle) return;
           if (board && (runtime.gameboy !== board || board.generation !== generation || state.running)) return;
         }
+        if (check) runtime.program?.accept(stop, instruction);
       } else if (remaining > 0) {
         const clk = selectedClock();
         if (clk) sim.run_clock_ticks(clk, remaining);
@@ -502,7 +522,7 @@ export function createSimLoopRunnerService({
     // The native Game Boy worker owns precise LCD pacing. Other speeds
     // use its existing exact-boundary worker, which can run independently
     // of the screen refresh rate and starts from the last published dot.
-    const playback = board?.runWorker && !board.usingFallback && speed === 'normal' && !state.breakpoints?.length;
+    const playback = board?.runWorker && !board.usingFallback && speed === 'normal' && !state.breakpoints?.length && !runtime.program?.hasStops;
     const start = playback ? 0 : nowMs();
     const kind = board ? 'gameboy' : runtime.sim.runner_kind?.() ?? null;
     const batch = playback ? config.batch : pacer.budget(speed, kind, config.batch, start, state.cycle);
@@ -518,6 +538,7 @@ export function createSimLoopRunnerService({
     let hit = null;
     let cyclesRan = 0;
     let present = false;
+    let sourceHit;
 
     try {
       if (isApple2UiEnabled()) {
@@ -548,15 +569,24 @@ export function createSimLoopRunnerService({
           board?.stopClock?.();
         }
         const count = board ? Math.min(board.slice, batch) : batch;
-        if (board && state.breakpoints?.length) {
+        const source = board && runtime.program?.sourceRun();
+        const check = source && programClock(runtime.sim, 'gameboy').check(source);
+        if (board && (state.breakpoints?.length || check)) {
+          sourceHit = check?.(false);
           // A batched call cannot expose an intermediate PC or input level.
-          for (let dot = 0; dot < count; dot++) {
+          for (let dot = 0; !sourceHit && dot < count; dot++) {
             present = !!runApple2Cycles(1, true, true);
+            sourceHit = check?.(true);
             hit = checkBreakpoints();
             if (hit || present) break;
           }
         } else {
           present = !!runApple2Cycles(count, true, !!board);
+        }
+        if (check) runtime.program?.accept(sourceHit);
+        if (sourceHit) {
+          setRunningState(false);
+          log(runtime.program.describeStop());
         }
         cyclesRan = Math.max(0, state.cycle - before);
         if (board && !present && !playback) board.slice = gameBoySlice(cyclesRan, nowMs() - start, batch);
@@ -583,7 +613,7 @@ export function createSimLoopRunnerService({
       log(`Run error: ${err instanceof Error ? err.message : String(err)}`);
     }
 
-    finishBatch(hit, cyclesRan, uiEvery, present, false);
+    finishBatch(hit || sourceHit, cyclesRan, uiEvery, present, false);
   }
 
   function refreshPanels() {
@@ -608,7 +638,7 @@ export function createSimLoopRunnerService({
     updateThroughputSampling();
     const now = nowMs();
     const due = state.uiCyclesPending >= uiEvery;
-    const visible = isComponentTabActive() || (runtime.overview && state.activeTab === 'ioTab');
+    const visible = runtime.program?.visible || isComponentTabActive() || (runtime.overview && state.activeTab === 'ioTab');
     const updateDebug = shouldRefreshUi || ((runtime.gameboy || runtime.sim?.advance || speed === 'slow') && due)
       || (visible && (due || now - lastPanel >= 100));
     if (updateDebug) {

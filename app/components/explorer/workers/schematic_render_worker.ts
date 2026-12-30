@@ -1,3 +1,4 @@
+import { visibleSchematic } from '../renderers/schematic_visibility';
 import {
   createCanvasRenderer, createWebGLRenderer, SchematicActivity,
   type GraphViewport, type RenderList, type ThemePalette
@@ -117,7 +118,8 @@ function handleRender(message: RenderMessage): void {
   if (renderList) scene = new SchematicActivity(renderList);
   if (!scene || !viewport || !palette) throw new Error('Incomplete schematic draw request');
   if (activity) scene.apply(activity);
-  renderer.render(scene.layout, viewport, palette);
+  const visible = visibleSchematic(scene.layout, viewport, renderCanvas.width, renderCanvas.height);
+  renderer.render(visible, viewport, palette);
 }
 
 self.onmessage = (event: MessageEvent<WorkerMessage>) => {

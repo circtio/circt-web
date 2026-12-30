@@ -10,13 +10,13 @@ const decimal = new Intl.NumberFormat('en-US');
 
 // Each set bit in the guest's framebuffer lights one pixel. Even and odd
 // lines come from different writers and may complete at different times.
-export function trianglePixels(screen: SparcScreen | null) {
+export function trianglePixels(screen: SparcScreen | null, program = false) {
   const pixels = new Uint8ClampedArray(guest.width * guest.height * 4);
   let lit = 0;
   if (screen) {
     for (let y = 0; y < guest.height; y++) {
       const core = y % 2;
-      if ((y >> 1) >= screen.cores[core].rows) continue;
+      if (!program && (y >> 1) >= screen.cores[core].rows) continue;
       const [r, g, b] = colors[core];
       for (let x = 0; x < guest.width; x++) {
         const i = y * guest.width + x;
@@ -32,8 +32,8 @@ export function trianglePixels(screen: SparcScreen | null) {
   return { pixels, lit };
 }
 
-export function renderSparcDisplay(container: HTMLElement, screen: SparcScreen | null) {
-  const { pixels, lit } = trianglePixels(screen);
+export function renderSparcDisplay(container: HTMLElement, screen: SparcScreen | null, program = false) {
+  const { pixels, lit } = trianglePixels(screen, program);
   const state = screen?.status ?? 'pending';
   const label = state === 'pending' && !screen?.cycles ? 'Ready' : status[state];
   const corePanel = (id: number) => {
@@ -48,14 +48,14 @@ export function renderSparcDisplay(container: HTMLElement, screen: SparcScreen |
   render(html`<style>${SPARC_STYLE}</style>
     <div class="sp-board" data-status=${state}>
       <header>
-        <span>Rule 90 <small>· ${guest.width} × ${guest.height}</small></span>
-        <b>${decimal.format(lit)} pixels</b><strong role="status">${label}</strong>
+        <span>${program ? 'Shared RAM' : 'Rule 90'} <small>· ${guest.width} × ${guest.height}</small></span>
+        <b>${decimal.format(lit)} pixels</b><strong role="status">${program ? '0x2000' : label}</strong>
       </header>
       <div class="sp-raster">
         <canvas width=${guest.width} height=${guest.height} role="img"
-          aria-label="Sierpiński triangle drawn from shared RAM. Cyan pixels are even rows and purple pixels are odd rows."></canvas>
+          aria-label=${program ? 'One-bit framebuffer in shared RAM' : 'Sierpiński triangle drawn from shared RAM. Cyan pixels are even rows and purple pixels are odd rows.'}></canvas>
       </div>
-      <footer>${corePanel(0)}${corePanel(1)}</footer>
+      ${program ? '' : html`<footer>${corePanel(0)}${corePanel(1)}</footer>`}
     </div>`, container);
   const canvas = container.querySelector('canvas')!;
   canvas.getContext('2d')!.putImageData(new ImageData(pixels, guest.width, guest.height), 0, 0);

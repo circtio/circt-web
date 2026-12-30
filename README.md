@@ -19,10 +19,14 @@ internal register when the model exposes one.
   clock. **Normal** paces execution using the board and run batch. **Max**
   removes the pacing limit. The header reports the measured rate. Speed
   changes preserve the step size.
-- Select a block to learn what it does. **Explore** opens its schematic,
-  or highlights the hardware interface for a host-provided device. A live
-  inset keeps the display visible. Use **← System** to return or **×** to
-  dismiss the inset.
+- Mix **Diagram**, **Schematic**, **Memory** and **Waveforms** in **System**.
+  Show or hide **Controller**, **Display** and **Sound** separately. The
+  available controls depend on the board. All panels share the same clock.
+  The compact waveforms sample live values without starting a VCD recording.
+- Select a device in the diagram to see the blocks inside it or the pins
+  for a host-provided interface. Expand the diagram into **Hierarchy** or
+  open its wiring in **Schematic**. Use **← System** on the pinned display
+  to return, or **×** to dismiss the inset.
 - **Activity** samples values at batch boundaries without starting a trace.
   Bright connections mark recent changes. **Recent activity** retains
   six seconds of change counts. The memory strip shows changes to the
@@ -31,8 +35,8 @@ internal register when the model exposes one.
   Turn off **Activity** to stop sampling the map. Reduced motion disables
   the transitions.
 - **Share** copies a link to a fresh simulation with the runner, view,
-  speed, selected demo or block and the display inset state. The link
-  excludes files, inputs, memory and recorded traces. **Presentation mode**
+  speed, selected demo or block, visible System panels and display inset
+  state. The link excludes code, stops, inputs, memory and recorded traces. **Presentation mode**
   hides side panels and requests fullscreen where available. Press
   **Escape** to exit.
 - Open **Settings** to choose a backend, clock, step size and theme.
@@ -62,6 +66,12 @@ local build. Choosing a demo starts a new run in the same tab.
 For example, `?runner=apple2&demo=video&view=schematic&focus=display`
 opens the video module. Use `?runner=generic&view=system` for the bundled
 IR sample. A local IR file remains on the original machine.
+
+To open the full 486 with only its display, diagram and memory, use
+`?runner=ao486&demo=dos&panels=display,diagram,memory`. The other panel
+names are `controller`, `sound`, `schematic` and `waveforms`. Use
+`?runner=ao486&view=hierarchy` for a block diagram without the board
+controls. Earlier `view=components` links still work.
 
 Two board-specific details can affect what you see.
 
@@ -187,8 +197,9 @@ describes how to edit and recompile the Ruby using the workspace.
 Each modified reference file has a dated comment. See `BUILD.txt` to
 verify the staged bytes against the original import manifest.
 
-The hierarchy shows two levels of hardware interfaces. The activity strip
-follows the framebuffer and counts acknowledged Wishbone transfers.
+The hierarchy includes both cores down to the integer register file and
+its multiplexers. Repeated instances share their module source. The activity
+strip follows the framebuffer and counts acknowledged Wishbone transfers.
 
 **Inside a five-stage CPU** uses the RV32 pipeline design with the IR
 interpreter. Choose **Slow** to follow instructions through the five stages,
@@ -200,7 +211,8 @@ The checked-in RV32 model uses the FIRRTL compiler in
 [circt-rb 1c8c5ac](https://github.com/circtio/circt-rb/tree/1c8c5ac1cb3855ac1a6798700a604b204e39dab7)
 and [circt-rb-examples 7e6f88e](https://github.com/circtio/circt-rb-examples/tree/7e6f88e45bcf22be7c793330b0693a63df1a6394).
 The workspace's `bundle exec rake web:verify` checks the model, hierarchy,
-schematic and simulator ID against a fresh compilation. You can run just
+schematic, Ruby and Verilog source bundle and simulator ID against a fresh
+compilation. You can run just
 that check with `ruby tools/rv32_pipeline/generate.rb "$CIRCT_WORKSPACE_ROOT" --check`
 from the web checkout. It leaves the UART guest unchanged.
 
@@ -230,16 +242,54 @@ build settings and compatibility code as well as the RTL. Omit `--fresh`
 to compare just the source files, build inputs and shipped pin tables
 without invoking CIRCT. Rebuild the affected board after an ABI change.
 
+### Run your own program
+
+1. Open `?runner=apple2&view=editor`. **Program** starts with a 6502
+   example. Change the message, choose **Build .bin** or press Ctrl/⌘+Enter,
+   then choose **Load into memory**. The machine starts paused.
+2. Click the line number for `sta $0400,x` or press **F9** on that line.
+   Choose **Run**. Run again to reach the next write. Open **System**
+   between stops to watch the text page change. Select the stop notice
+   to return to the matching line.
+3. Toggle **Follow source** to scroll with the instruction address. It
+   leaves the insertion point and **Memory → Follow PC** alone. Click
+   the current address to reveal the line once. Use **Clear stops** to
+   run freely.
+4. Choose **Next instruction** or press **F10** in the source to advance
+   to the next mapped instruction. The main **Step** button still advances
+   the clock. In **Memory**, turn on **Source** to compare a line with the
+   bytes in memory.
+5. The source filename, binary and JSON line map are downloadable. After
+   editing, build and load again to bind source stops to the new bytes.
+   Switching boards retains drafts in this page. Reloading the page loses them.
+
+See [assembly syntax and origins](app/components/editor/assembler/README.md).
+Each built-in machine has a starter program. The assembler supports a
+single file of up to 64 KiB of **output**, subject to board limits. Loading
+replaces the running software on that machine. The 486 runs 16-bit code
+without DOS and both W1 cores run the same image. Use **Load** in the
+header to return to the bundled software. Generic IR has no target CPU.
+The **Ruby workspace** and **Half-adder regression** remain separate
+modes of **Editor**.
+
 ### Other views
 
 With the tab bar focused, use **Left** or **Right** to switch views.
 **Home** selects **System** and **End** selects **Editor**. Under
 **Waveforms**, type part of a signal name to filter the suggestions.
 Press **Enter** to add a watch or a value breakpoint. Open **Trace settings**
-to start a recording and save VCD. **Components** shows the hierarchy
-and available source files.
+to start a recording and save VCD.
 
-In **Schematic**, search for a signal or module, then choose **Find**.
+Open **Hierarchy** to browse blocks, ports and signals. On the full 486,
+try **AO486 CPU → Pipeline → Execute → Shift**. **Source** opens a
+definition or instantiation where a file exists. See
+[hardware hierarchy](app/components/explorer/HIERARCHY.md) for source
+languages, search and navigation.
+
+In **Schematic**, **Group outlines** reveals the **System component** and
+**Microarchitecture** boundaries around the circuits. Toggle each layer
+separately. The wires, layout, selection, zoom and minimap stay in place.
+Search for a signal or module, then choose **Find**.
 Select a wire or a routed name in **Live Signals** to inspect its width
 and current value. Wire activity updates even with tracing off. With
 the canvas focused, arrows pan, `+` and `-` zoom, `F` fits the diagram
@@ -266,7 +316,7 @@ bun run build:prod
 These commands exercise the browser code, check the shipped simulator
 binaries in unit tests and bundle the app and workers. Repeat the frozen
 install after editing the visualizer. The AO486, SPARC64 and RV32 pipeline demos
-run directly in this build. The other runners
+run directly in this build, with their source files. The other runners
 require the workspace’s generated hardware plans, source bundles and software assets.
 When default media are missing at build time, the Apple II, MOS 6502 and
 Game Boy runners use the built-in video, counter and LCD programs respectively.
@@ -305,7 +355,9 @@ bundle verifier checks the entry point, workers, default inputs, execution
 plans, checkpoints and WASM. To package the Ruby terminal for the
 [desktop app](https://github.com/circtio/circt-desktop), activate Emscripten
 and run `bundle exec rake web:mruby web:check` before `bun run verify:bundle --desktop`
-in the web directory.
+in the web directory. Rebuild with `web:mruby` after changing the Ruby
+runtime or bundled Ruby files. The terminal and half-adder worker use the
+Ruby sources embedded in that build.
 
 ### Refresh models after changing the compiler
 

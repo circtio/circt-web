@@ -73,12 +73,17 @@ export function bindHalfAdderExercise(tab: HTMLElement, search: string) {
     numberLines();
   }
 
-  const switchMode = (active: boolean) => {
-    tab.dataset.mode = active ? 'exercise' : 'workspace';
-    exercise.hidden = !active;
-    workspace.hidden = trace.hidden = active;
-    exerciseButton.setAttribute('aria-pressed', String(active));
-    workspaceButton.setAttribute('aria-pressed', String(!active));
+  const program = tab.querySelector<HTMLElement>('#editorProgram');
+  const programButton = tab.querySelector<HTMLButtonElement>('#editorProgramBtn');
+  const switchMode = (mode: string) => {
+    tab.dataset.mode = mode;
+    exercise.hidden = mode !== 'exercise';
+    workspace.hidden = trace.hidden = mode !== 'workspace';
+    if (program) program.hidden = mode !== 'program';
+    programButton?.setAttribute('aria-pressed', String(mode === 'program'));
+    exerciseButton.setAttribute('aria-pressed', String(mode === 'exercise'));
+    workspaceButton.setAttribute('aria-pressed', String(mode === 'workspace'));
+    tab.dispatchEvent(new Event('editor-mode'));
     tab.scrollTo(0, 0);
   };
 
@@ -93,8 +98,9 @@ export function bindHalfAdderExercise(tab: HTMLElement, search: string) {
     event.preventDefault();
     void runTests();
   }, options);
-  workspaceButton.addEventListener('click', () => switchMode(false), options);
-  exerciseButton.addEventListener('click', () => switchMode(true), options);
+  programButton?.addEventListener('click', () => switchMode('program'), options);
+  workspaceButton.addEventListener('click', () => switchMode('workspace'), options);
+  exerciseButton.addEventListener('click', () => switchMode('exercise'), options);
   run.addEventListener('click', () => { void runTests(); }, options);
   reset.addEventListener('click', () => {
     resetSource();
@@ -102,7 +108,7 @@ export function bindHalfAdderExercise(tab: HTMLElement, search: string) {
   }, options);
 
   resetSource();
-  switchMode(requestsHalfAdder(search));
+  switchMode(requestsHalfAdder(search) ? 'exercise' : program ? 'program' : 'workspace');
   // Only auto-run the packaged example, once, when the editor first opens.
   // Edits always need an explicit Run tests or the keyboard shortcut.
   const firstView = new ResizeObserver(() => {

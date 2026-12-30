@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { COMPACT_WORKSPACE, SIDEBAR_COLLAPSED_KEY } from '../config/constants';
 import { supportsRunnerBackend } from '../../sim/runtime/backend_defs';
+import { setRunnerBusy } from '../services/runner_availability';
 import { createListenerGroup } from '../../../core/bindings/listener_group';
 
 const TERMINAL_MIN_HEIGHT_PX = 260;
@@ -65,6 +66,7 @@ export function bindCoreBindings({
 
   function setRunnerLoading(loading: boolean) {
     runnerLoadInProgress = loading;
+    setRunnerBusy(dom, loading);
     if (dom.loadRunnerBtn) dom.loadRunnerBtn.textContent = loading ? 'Loading…' : 'Load';
     // Both selectors describe the worker being started. A second
     // selection during startup would change the UI without reloading it.

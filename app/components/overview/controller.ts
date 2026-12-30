@@ -1,3 +1,4 @@
+import { ViewControls } from './ui/view_controls';
 import { renderPipeline } from '../rv32_pipeline/display';
 import { renderSparcDisplay } from '../sparc64/display';
 import { decodeSparcScreen } from '../sparc64/screen';
@@ -11,7 +12,10 @@ import { bootFiles, reachedPrompt } from '../ao486/boot_progress';
 import { isAo486Runner } from '../ao486/preset';
 import { boardStatus, renderBoardStatus } from '../ao486/board_status';
 import { requestsHalfAdder } from '../editor/lib/half_adder';
-import { focusSystemComponent, resolveSystemFocus } from '../explorer/lib/system_focus';
+import type { RhdlHierarchy } from '../explorer/ui/outline_panel';
+import type { ExplorerStateLike } from '../explorer/lib/types';
+import { focusSchematic } from '../explorer/lib/schematic_focus';
+import { focusSystemComponent, resolveSystemFocus, systemDestination } from '../explorer/lib/system_focus';
 import { getRunSpeed, setRunSpeed, type RunSpeed } from '../sim/services/speed';
 import { ActivitySampler, type ActivityBatch, type ActivitySnapshot } from './lib/activity';
 import { boards, demos, isSerial, knownRunner, linkedDemo, mapTarget, viewLink, views, type Block, type Demo, type MapTarget, type Runner } from './lib/catalog';
@@ -45,6 +49,8 @@ export class SystemOverview {
   private bootFile = -1;
   private promptReached = false;
   private readonly map = byId('systemMap');
+  private readonly hierarchy = byId<RhdlHierarchy>('componentTree');
+  private readonly diagram = byId<RhdlHierarchy>('systemDiagram');
   private readonly metrics = byId('systemActivity');
   private readonly ports = byId('portDisplay');
   private readonly details = this.root.querySelector('details')!;
@@ -70,7 +76,11 @@ export class SystemOverview {
   private activityTime = new ActivityTime();
   inset = false;
 
-  constructor(private runtime: RuntimeContext, private state: AppState, private app: ControllerRegistry) {}
+  readonly views: ViewControls;
+
+  constructor(private runtime: RuntimeContext, private state: AppState, private app: ControllerRegistry) {
+    this.views = new ViewControls(runtime, state, app);
+  }
 
   initialize() {
     const { signal } = this.events;
@@ -79,6 +89,21 @@ export class SystemOverview {
       el.disabled = false;
       el.addEventListener('click', action, { signal });
     };
+    for (const name of ['hierarchy-schematic', 'hierarchy-source', 'hierarchy-open']) {
+      document.addEventListener(name, e => {
+        const { nodeId, signalName, liveName, pins } = (e as CustomEvent).detail;
+        if (this.state.activeTab === 'ioTab') this.setInset(this.views.displayEnabled);
+        if (name === 'hierarchy-schematic') {
+          focusSchematic(this.state as unknown as ExplorerStateLike, nodeId, signalName, liveName);
+          this.app.shell.setActiveTab('componentGraphTab');
+        } else {
+          this.app.shell.setActiveTab('componentTab');
+          if (name === 'hierarchy-source') this.hierarchy.showSource(nodeId, signalName);
+          else this.hierarchy.showNode(nodeId, signalName, pins);
+        }
+      }, { signal });
+    }
+    this.diagram.addEventListener('hierarchy-root', () => this.showBoard(), { signal });
     const speed = this.params.get('speed') ?? (this.demo && 'speed' in this.demo ? this.demo.speed : null);
     if (speed === 'slow' || speed === 'max') setRunSpeed(this.runtime, speed);
     this.speed.disabled = false;
@@ -92,6 +117,7 @@ export class SystemOverview {
     button('gliderZoom', () => this.showGliderDetail(this.gliderView.hidden));
     button('presentView', () => this.presentation(!this.shell.classList.contains('presenting')));
     button('returnToSystem', () => {
+      this.showBoard();
       this.app.shell.setActiveTab('ioTab');
       byId('exploreBlock')?.focus();
     });
@@ -126,7 +152,22 @@ export class SystemOverview {
     resize.observe(byId('apple2TextScreen'));
     signal.addEventListener('abort', () => resize.disconnect(), { once: true });
 
+    const inset = new ResizeObserver(() => {
+      if (this.inset) this.hierarchy.style.setProperty('--inset-height', this.root.offsetHeight + 'px');
+    });
+    inset.observe(this.root);
+    signal.addEventListener('abort', () => inset.disconnect(), { once: true });
+
     this.ready = true;
+    this.views.initialize(this.params, signal, tab => {
+      if (tab === 'componentTab') {
+        if (this.diagram.hidden) this.openExplorer(tab, this.views.displayEnabled);
+        else this.diagram.openHierarchy();
+      } else {
+        if (tab === 'componentGraphTab') this.setInset(this.views.displayEnabled);
+        this.app.shell.setActiveTab(tab);
+      }
+    });
     if (!this.runtime.sim) {
       this.unavailable();
       return;
@@ -134,10 +175,12 @@ export class SystemOverview {
     const focus = this.params.get('focus');
     if (focus === 'none') this.focus = undefined;
     else if (focus) this.focus = mapTarget(this.runner, focus) ?? this.focus;
-    const view = this.params.get('view');
+    const requested = this.params.get('view');
+    const view = requested === 'components' ? 'hierarchy' : requested;
     const exercise = requestsHalfAdder(location.search);
     if (view && Object.hasOwn(views, view) && !exercise) {
-      if (view === 'schematic' || view === 'components') {
+      if (view === 'schematic' || view === 'hierarchy') {
+        if (!focus) this.focus = undefined;
         const inset = this.params.get('inset');
         this.openExplorer(views[view], inset === '1' || (inset !== '0' && !!this.focus));
       } else this.app.shell.setActiveTab(views[view as keyof typeof views]);
@@ -150,6 +193,7 @@ export class SystemOverview {
 
   dispose() {
     this.events.abort();
+    this.views.dispose();
     clearTimeout(this.paintTimer);
     clearTimeout(this.toastTimer);
   }
@@ -157,6 +201,8 @@ export class SystemOverview {
   // Bind to a committed machine, never a pending selection in the runner picker.
   loaded(id: string, demo?: string) {
     this.runner = knownRunner(id);
+    this.views.loaded(this.runner);
+    this.showBoard();
     this.demo = demos.find(d => d.runner === this.runner && d.id === demo);
     this.focus = this.demo?.block;
     this.pins = this.runtime.sim as Pins;
@@ -199,13 +245,27 @@ export class SystemOverview {
     this.resetActivity();
   }
 
+  programLoaded() {
+    this.focus = undefined;
+    this.demo = undefined;
+    this.glider = undefined;
+    this.gliderView.hidden = this.gliderZoom.hidden = this.boot.hidden = this.startup.hidden = true;
+    byId('screenName').textContent = isAo486Runner(this.runner) ? 'VGA text'
+      : isSerial(this.runner) ? 'Serial console' : this.runner === 'sparc64' ? 'Framebuffer' : boards[this.runner].screen;
+    if (isAo486Runner(this.runner)) byId<HTMLInputElement>('apple2KeyInput').placeholder = 'Keyboard input';
+    this.resetActivity();
+  }
+
   resetActivity() {
     if (isAo486Runner(this.runner) && !this.state.cycle) this.updateBoot(true);
-    if (!this.sparc.hidden && !this.state.cycle) renderSparcDisplay(this.sparc, null);
+    if (!this.sparc.hidden && !this.state.cycle) renderSparcDisplay(this.sparc, null, !!this.runtime.program?.image);
     this.activityTime = new ActivityTime();
     this.snapshot = undefined;
     this.sampler = this.pins && this.enabled ? new ActivitySampler(this.runner, this.pins, this.runtime.irMeta) : undefined;
     this.board = this.pins && this.enabled && this.runner === 'ao486' ? new BoardHistory(this.pins) : undefined;
+    const shared = { runner: this.runner, board: this.board, snapshot: this.snapshot };
+    this.diagram.setActivity(shared);
+    this.hierarchy.setActivity(shared);
     const sources: Block[] = this.runner === 'generic' ? ['input', 'cpu', 'display']
       : this.runner === 'sparc64' ? ['cpu', 'cpu1', 'bus']
       : isAo486Runner(this.runner) ? ['cpu', 'memory', 'floppy']
@@ -245,6 +305,7 @@ export class SystemOverview {
   sentInput() { this.sample(this.state.cycle, { inputSent: true }); }
 
   private updateBoot(reset: boolean) {
+    if (this.runtime.program?.image) return;
     const file = reset ? 0 : this.pins?.peek('floppy_boot_file') ?? 0;
     const prompt = !reset && (this.promptReached || reachedPrompt(byId('apple2TextScreen').textContent || ''));
     if (this.bootFile === file && this.promptReached === prompt) return;
@@ -262,7 +323,7 @@ export class SystemOverview {
     if (this.runner !== 'sparc64' || this.pins !== this.runtime.sim) return;
     const screen = decodeSparcScreen(packet);
     if (!screen) return;
-    renderSparcDisplay(this.sparc, screen);
+    renderSparcDisplay(this.sparc, screen, !!this.runtime.program?.image);
     this.screenBytes(guest.frameBase, screen.frame);
   }
 
@@ -286,6 +347,7 @@ export class SystemOverview {
   }
 
   onTab(tab: string) {
+    this.views.onTab(tab);
     if (tab !== 'componentGraphTab' && tab !== 'componentTab') this.setInset(false);
     if (!this.board) this.activityTime.pause();
     else if (tab !== 'ioTab' && !this.inset) this.memory.forgetScreen();
@@ -306,6 +368,7 @@ export class SystemOverview {
       if (this.state.running) this.schedulePaint(performance.now());
       else this.renderPorts();
     }
+    this.views.sync();
     if (!this.visible) return;
     // Paint the stage strip and fetch PC from the same worker snapshot.
     // Stages remain visible when history sampling is turned off.
@@ -357,25 +420,47 @@ export class SystemOverview {
     if (!this.hardware.hidden) {
       renderBoardStatus(this.hardware, this.startup,
         boardStatus(this.pins, this.state.cycle, byId('apple2TextScreen').textContent || ''));
+      if (this.runtime.program?.image) this.startup.hidden = true;
     }
     if (this.inset) return;
     if (!this.pipeline.hidden) renderPipeline(this.pipeline, this.pins);
-    render(systemMap({
-      runner: this.runner, snapshot: this.snapshot, focus: this.focus,
+    if (this.views.diagramEnabled && !this.map.hidden) render(systemMap({
+      runner: this.runner, snapshot: this.snapshot, focus: this.focus, program: this.runtime.program?.image?.target.fileName,
       demo: this.runtime.gameboy?.isDefault === false ? undefined : this.demo, sampling: this.enabled,
       complete: this.runner === 'sparc64' && !!(this.runtime.sim as { finished?: string }).finished,
       bootFile: bootFiles[this.bootFile], promptReached: this.promptReached,
       board: this.board,
       startupKey: isAo486Runner(this.runner) && this.pins.has_signal('startup_key_sent') && !!this.pins.peek('startup_key_sent'),
-      select: this.select, toggle: this.toggle, explore: this.explore
+      select: this.select, clear: this.clearFocus, toggle: this.toggle, explore: this.explore
     }), this.map);
-    this.metrics.hidden = !this.enabled || !this.snapshot;
-    if (this.snapshot) render(activityPanel(this.snapshot, this.histories, this.memory), this.metrics);
+    this.metrics.hidden = !this.views.diagramEnabled || !this.enabled || !this.snapshot;
+    if (!this.metrics.hidden && this.snapshot) render(activityPanel(this.snapshot, this.histories, this.memory), this.metrics);
   }
 
-  private select = (block: MapTarget) => {
-    this.focus = this.focus === block ? undefined : block;
+  private showBoard() {
+    byId('diagramHeading').hidden = this.diagram.hidden = true;
+    this.map.hidden = false;
+    this.lastPaint = -Infinity;
+    if (this.ready) this.paint();
+  }
+
+  private clearFocus = () => {
+    this.focus = undefined;
     this.paint();
+    byId('exploreBlock')?.focus();
+  };
+
+  private select = (block: MapTarget) => {
+    this.focus = block;
+    this.paint();
+    this.app.components.refreshExplorer();
+    const result = systemDestination(this.state.components.model, this.runner, block, this.focusSample);
+    if (!result) return;
+    byId('diagramHeading').hidden = this.diagram.hidden = false;
+    this.map.hidden = true;
+    this.app.components.refreshExplorer();
+    const { node, signal } = result;
+    this.diagram.showDevice(node.id, signal ? signal.name : undefined, block === 'cpu');
   };
 
   private toggle = () => {
@@ -390,7 +475,7 @@ export class SystemOverview {
     return { label: this.snapshot[this.focus as Block].label, operation: this.snapshot.operation };
   }
 
-  private explore = () => this.openExplorer('componentGraphTab', true);
+  private explore = () => this.openExplorer('componentGraphTab', this.views.displayEnabled);
 
   private openExplorer(tab: 'componentGraphTab' | 'componentTab', inset: boolean) {
     this.app.components.refreshExplorer();
@@ -401,12 +486,17 @@ export class SystemOverview {
     }
     this.setInset(inset);
     this.app.shell.setActiveTab(tab);
+    if (tab === 'componentTab') {
+      const { selectedNodeId, graphHighlightedSignal } = (this.state as unknown as ExplorerStateLike).components;
+      if (selectedNodeId) this.hierarchy.showDevice(selectedNodeId, graphHighlightedSignal?.signalName || undefined, this.focus === 'cpu');
+    }
     byId(`tab-${tab}`).focus();
   }
 
   private setInset(active: boolean) {
     this.inset = active;
     this.root.classList.toggle('is-inset', active);
+    this.hierarchy.toggleAttribute('inset', active);
     byId('gameboyPanel').toggleAttribute('inset', active);
   }
 
@@ -436,8 +526,9 @@ export class SystemOverview {
     if (explorer && focus && resolveSystemFocus(components.model, this.runner, focus, this.focusSample) !== target) {
       focus = null;
     }
-    const url = viewLink(location.href, this.runner, activeTab, getRunSpeed(this.runtime),
+    const view = viewLink(location.href, this.runner, activeTab, getRunSpeed(this.runtime),
       { focus, demo: this.demo?.id, inset: this.inset });
+    const url = activeTab === 'ioTab' ? this.views.share(view) : view;
     try {
       await navigator.clipboard.writeText(url);
       const status = byId('shareStatus');

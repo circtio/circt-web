@@ -59,6 +59,7 @@ export function createSimStatusController({
     if (snapshot.updateIoToggles) {
       updateIoToggleUi();
     }
+    runtime.program?.sync();
     runtime.overview?.sync();
     scheduleReduxUxSync(snapshot.syncReason);
   }

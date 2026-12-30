@@ -119,7 +119,7 @@ interface Apple2MemoryControllerLike {
 interface SimLoopControllerLike {
   queueApple2Key(value: unknown): void;
   runApple2Cycles(cycles: number): void;
-  stepSimulation(): Promise<void>;
+  stepSimulation(mode?: 'instruction'): Promise<void>;
   runFrame(): void;
   resetThroughputSampling?: () => void;
 }
@@ -481,6 +481,7 @@ export function createControllerRegistry(
   function setActiveTab(tabId: string) {
     runtime.overview?.onTab(tabId);
     lazy.getShellStateController().setActiveTab(tabId);
+    runtime.program?.onTab();
     // Refresh on entry even when paused or when trace-follow is disabled.
     if (tabId === 'vcdTab' || tabId === 'editorTab') refreshWatchTable();
     if (tabId === 'memoryTab') refreshMemoryView();
@@ -701,7 +702,9 @@ export function createControllerRegistry(
   }
 
   function refreshApple2Screen() {
-    if (state.activeTab === 'ioTab' || runtime.overview?.inset) lazy.getApple2VisualController().refreshApple2Screen();
+    if (state.activeTab === 'ioTab' || runtime.overview?.inset || runtime.program?.visible) {
+      lazy.getApple2VisualController().refreshApple2Screen();
+    }
   }
 
   function refreshApple2Debug() {
@@ -730,8 +733,8 @@ export function createControllerRegistry(
     lazy.getSimLoopController().runApple2Cycles(cycles);
   }
 
-  function stepSimulation() {
-    return lazy.getSimLoopController().stepSimulation();
+  function stepSimulation(mode?: 'instruction') {
+    return lazy.getSimLoopController().stepSimulation(mode);
   }
 
   function runFrame() {

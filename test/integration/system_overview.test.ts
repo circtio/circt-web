@@ -63,7 +63,7 @@ test('the overview follows screen RAM, pauses, and keeps the running screen whil
     assert.equal(await page.isVisible('#systemActivity'), true);
     await page.click('.map-node[data-block="cpu"]');
     assert.equal(await page.getAttribute('.map-node[data-block="cpu"]', 'aria-pressed'), 'true');
-    await page.click('#exploreBlock');
+    await page.locator('#systemDiagram').getByLabel('Focus in schematic').click();
     await page.waitForSelector('#componentGraphTab.active #componentVisual canvas');
     await page.waitForSelector('#ioTab.is-inset #apple2HiresCanvas');
     await page.waitForFunction(() => /cpu/i.test(document.querySelector('#componentGraphTitle')!.textContent!));
@@ -238,7 +238,7 @@ test('shared links preserve a dismissed inset, a cleared demo selection and Comp
     await follow();
     await page.waitForSelector('#componentTab.active');
     await page.waitForSelector('#ioTab.is-inset #apple2TextScreen');
-    assert.match(await page.innerText('#componentTitle'), /keyboard/i);
+    assert.match(await page.innerText('#componentTree .selected-detail'), /keyboard/i);
     await page.click('#tab-componentGraphTab');
     await page.waitForSelector('#componentGraphTab.active #componentVisual canvas');
     await page.click('#hideInset');
@@ -247,7 +247,8 @@ test('shared links preserve a dismissed inset, a cleared demo selection and Comp
     assert.equal(await page.isVisible('#ioTab'), false);
     assert.match(await page.innerText('#componentGraphTitle'), /keyboard/i);
     await page.click('#tab-ioTab');
-    await page.click('.map-node[data-block="input"][aria-pressed="true"]');
+    await page.waitForSelector('.map-node[data-block="input"][aria-pressed="true"]');
+    await page.click('#clearBlock');
     await follow();
     await page.waitForSelector('#ioTab.active .map-node');
     assert.equal(await page.locator('.map-node[aria-pressed="true"]').count(), 0);

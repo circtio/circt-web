@@ -9,6 +9,7 @@ function makeTarget(extra: Record<string, unknown> = {}) {
 
 function makeDom() {
   return {
+    viewer: makeTarget({ inert: false }),
     loadRunnerBtn: makeTarget({ disabled: false }),
     runnerStatus: { textContent: 'Runner not initialized' },
     sidebarToggleBtn: makeTarget(),
@@ -129,6 +130,7 @@ test('loading a preset locks both selectors until its worker has started', async
   assert.equal(dom.runnerSelect.disabled, true);
   assert.equal(dom.backendSelect.disabled, true);
   assert.equal(dom.runnerStatus.textContent, 'Loading...');
+  assert.equal(dom.viewer.inert, true, 'a new program cannot be sent to a worker during a reload');
 
   assert.ok(resolveLoad);
   resolveLoad();
@@ -136,6 +138,7 @@ test('loading a preset locks both selectors until its worker has started', async
   await Promise.resolve();
 
   assert.equal(dom.loadRunnerBtn.disabled, false);
+  assert.equal(dom.viewer.inert, false);
   assert.equal(dom.runnerSelect.disabled, false);
   assert.equal(dom.backendSelect.disabled, false);
 });

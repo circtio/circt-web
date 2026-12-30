@@ -3,8 +3,8 @@ import { createMachine } from './machine';
 import type { Request, Reply } from '../runtime/worker_channel';
 import type { MachineCommand, MachineInit, MachineResult } from '../runtime/machine_protocol';
 
-installSimulationWorker<MachineInit, Request<MachineCommand>, Reply<MachineResult>>((sim, init) => {
-  const execute = createMachine(sim, init);
+installSimulationWorker<MachineInit, Request<MachineCommand>, Reply<MachineResult>>((sim, init, create) => {
+  const execute = createMachine(sim, init, create);
   return async ({ id, command }) => {
     const result = await execute(command);
     const transfer: Transferable[] = [];

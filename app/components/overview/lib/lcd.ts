@@ -74,12 +74,17 @@ function skyline() {
   return { bytes, map };
 }
 
-export function lcdProgram(ir: string) {
-  const boot = new Uint8Array(256), cartridge = new Uint8Array(32768);
+export function homebrewBoot() {
+  const boot = new Uint8Array(256);
   // Minimal boot firmware for the demo and local homebrew. Set up the
   // stack and jump through the boot-disable register to cartridge $0100.
   boot.set([0x31, 0xfe, 0xff, 0x01, 0x13, 0, 0x11, 0xd8, 0, 0x21, 0x4d, 1, 0xc3, 0xfc, 0]);
   boot.set([0x3e, 1, 0xe0, 0x50], 0xfc);
+  return boot;
+}
+
+export function lcdProgram(ir: string) {
+  const boot = homebrewBoot(), cartridge = new Uint8Array(32768);
   cartridge.set([0xc3, 0x50, 1], 0x100);
   const { bytes, map } = skyline();
   cartridge.set(bytes, 0x200);
