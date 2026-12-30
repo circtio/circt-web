@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import test from 'node:test';
 import { verifyDigest } from '../../../app/components/sim/runtime/execution_plan';
 import { webRoot } from '../../../tools/paths';
@@ -26,7 +26,7 @@ test('the GPL archive contains the editable SPARC64 tree and its exact compilati
     verifyDigest(await read(name), sha, 'SPARC64 ' + name);
   }
   for (const [name, sha] of Object.entries<string>(source.abi.web)) {
-    verifyDigest(await read('tools/sparc64/' + name), sha, 'SPARC64 build input ' + name);
+    verifyDigest(await read(posix.join('tools/sparc64', name)), sha, 'SPARC64 build input ' + name);
   }
   verifyDigest(load('ports.json'), source.abi.ports, 'SPARC64 generated pins');
   const hashes: Record<string, string> = {};

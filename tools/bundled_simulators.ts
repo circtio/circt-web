@@ -156,11 +156,11 @@ function checkFixedBoard(web: string, dist: string, preset: typeof ao486Preset |
   verifyDigest(pinFile, record.abi.ports, id + " generated pins");
   // A standalone checkout lacks the native runner sources. Its board
   // adapters and build recipes must still match the shipped WebAssembly.
-  const inputs = system ? ["raised_cpu.rb", ...[
+  const inputs = system ? ["../verilator_hierarchy.py", "raised_cpu.rb", ...[
     "build.py", "metadata.py", "source.py", "rtl/prepare.py", "rtl/memories.sv", "board.hpp", "devices.hpp",
     "activity.hpp", "compat.cpp", "wasm.cpp", "pins.def", "probes.vlt"
   ].map(name => "system/" + name)] : ["adapter.cpp", "build.rb", id === "sparc64" ? "rebuild.sh" : "raised_cpu.rb"];
-  for (const file of inputs) {
+  for (const file of ["../verilator.version", ...inputs]) {
     verifyDigest(readFileSync(resolve(web, "tools", board, file)), record.abi.web[file], id + " " + file);
   }
   if (record.top !== pins.name || !sameFiles(web, dist, [path, explorerIrPath, simIrPath])) return false;

@@ -15,24 +15,35 @@ const route = '/?runner=ao486&demo=dos';
 const stage = '#dosBoot [aria-current=step]';
 const devices = '#systemMap .device';
 
-async function waitForDosPrompt(page: Page, limit: number) {
-  // Match the board's native cycle limit. A busy CI worker can take
-  // longer to simulate the same cycles, but a stopped clock fails promptly.
+// Keep the simulated cycle limit independent of CI load. Check progress
+// every 100,000 clocks so a stopped worker fails within a minute.
+async function waitForDos(page: Page, limit: number, screen?: RegExp) {
   let cycle = 0;
   while (cycle < limit) {
     const checkpoint = Math.min(cycle + 100_000, limit);
-    const result = await page.waitForFunction(({ selector, checkpoint }) => {
-      const step = document.querySelector(selector)?.textContent?.trim();
+    const result = await page.waitForFunction(({ selector, checkpoint, pattern }) => {
+      const ready = pattern
+        ? new RegExp(pattern).test(document.getElementById('apple2TextScreen')!.textContent!)
+        : document.querySelector(selector)?.textContent?.trim() === 'Prompt';
       const cycles = Number(document.querySelector('#cycleCount')?.textContent);
-      return step === 'Prompt' || cycles >= checkpoint ? { step, cycles } : false;
-    }, { selector: stage, checkpoint }, { timeout: 60_000, polling: 250 });
+      return ready || cycles >= checkpoint ? { ready, cycles } : false;
+    }, { selector: stage, checkpoint, pattern: screen?.source }, { timeout: 60_000, polling: 250 });
     const sample = await result.jsonValue();
     await result.dispose();
     assert.ok(sample && Number.isFinite(sample.cycles));
-    if (sample.step === 'Prompt' && sample.cycles <= limit) return;
+    if (sample.ready && sample.cycles <= limit) return;
     cycle = sample.cycles;
   }
-  assert.fail(`DOS missed its ${limit} cycle budget at cycle ${cycle}. ${await page.innerText('.drive-stats')}`);
+  const text = await page.textContent('#apple2TextScreen');
+  assert.fail(`DOS missed ${screen ?? 'Prompt'} by cycle ${limit} at ${cycle}. VGA text\n${text}`);
+}
+
+async function waitForCommand(page: Page, command: 'VER' | 'ECHO') {
+  // The full board takes around 810,000 clocks for VER and 2,090,000
+  // for ECHO CIRCT, including the emulated PS/2 key events.
+  const start = Number(await page.textContent('#cycleCount'));
+  const output = command === 'VER' ? /MS-DOS Version 6\.22\s+A:\\>\s*$/ : /\nCIRCT\s+A:\\>\s*$/;
+  await waitForDos(page, start + 4_000_000, output);
 }
 
 // The accessible text mirror locates the row. Check the pixels the user
@@ -72,9 +83,10 @@ test('the packaged AO486 requires the verified model and disk', { skip: process.
   }
   const verify = () => hasBundledAo486(webRoot, dist);
   assert.equal(verify(), true);
-  cpSync(join(webRoot, 'tools/ao486'), join(dist, 'tools/ao486'), { recursive: true });
+  const shared = ['tools/verilator.version', 'tools/verilator_hierarchy.py'];
+  for (const path of ['tools/ao486', ...shared]) cpSync(join(webRoot, path), join(dist, path), { recursive: true });
   assert.equal(hasBundledAo486(dist, dist), true);
-  for (const path of ['tools/ao486/adapter.cpp', 'tools/ao486/build.rb', 'tools/ao486/raised_cpu.rb',
+  for (const path of [...shared, 'tools/ao486/adapter.cpp', 'tools/ao486/build.rb', 'tools/ao486/raised_cpu.rb',
     'tools/ao486/system/board.hpp', 'tools/ao486/system/pins.def', 'tools/ao486/system/rtl/prepare.py']) {
     writeFileSync(join(dist, path), 'stale');
     assert.equal(hasBundledAo486(dist, dist), false, path);
@@ -224,18 +236,16 @@ test('the CPU-only DOS demo honors the startup key setting and runs VER and ECHO
     const autoStartup = process.env.CIRCT_DOS_STARTUP_KEY !== 'off';
     await page.goto(session.baseUrl + '/?runner=ao486_cpu&demo=dos-cpu' + (autoStartup ? '' : '&startupKey=off'));
     await page.waitForSelector('#ioTab.active[data-runner=ao486_cpu] .map-node[data-block=input]');
-    await waitForDosPrompt(page, 12_000_000);
+    await waitForDos(page, 12_000_000);
     const keyboard = page.locator('.map-node[data-block=input]');
     assert.equal((await keyboard.getAttribute('title'))?.includes('automatic Backspace'), autoStartup);
     assert.match((await page.textContent('#apple2TextScreen'))!.trim(), /PROMPT \$P\$G\s+A:\\>$/);
     await page.fill('#apple2KeyInput', 'VER');
     await page.click('#apple2SendKeyBtn');
-    await page.waitForFunction(() => /MS-DOS Version 6\.22\s+A:\\>\s*$/.test(
-      document.getElementById('apple2TextScreen')!.textContent!), null, { timeout: 120000 });
+    await waitForCommand(page, 'VER');
     await page.fill('#apple2KeyInput', 'ECHO CIRCT');
     await page.click('#apple2SendKeyBtn');
-    await page.waitForFunction(() => /\nCIRCT\s+A:\\>\s*$/.test(
-      document.getElementById('apple2TextScreen')!.textContent!), null, { timeout: 120000 });
+    await waitForCommand(page, 'ECHO');
     await page.close();
   });
 
@@ -272,15 +282,14 @@ test('the AO486 boots the workspace floppy and runs VER and ECHO through the VGA
     assert.equal(await page.inputValue('#runSpeed'), 'max');
     const display = page.locator('#apple2HiresCanvas');
     assert.ok(await display.isVisible());
-    await page.waitForFunction(() => document.getElementById('apple2TextScreen')!.textContent!.includes('Starting MS-DOS'),
-      null, { timeout: 1200000 });
+    await waitForDos(page, 20_000_000, /Starting MS-DOS/);
     assert.equal(await page.locator('#dosStartup').isVisible(), false);
     assert.ok(Number(await page.textContent('#dmaBytes')) > 0);
     assert.ok(Number(await page.getAttribute('#dosHardware [data-floppy]', 'data-floppy')) > 0);
     const wait = page.locator('#dosWait');
     await wait.waitFor({ timeout: 600000 });
     assert.match(await wait.innerText(), autoStartup ? /Backspace over PS\/2/ : /simulated time remain/);
-    await waitForDosPrompt(page, 100_000_000);
+    await waitForDos(page, 100_000_000);
     assert.equal(await page.locator('#dosWait').count(), 0);
     const keyboardIrqs = async () => Number(await page.getAttribute('#dosHardware [data-keyboard]', 'data-keyboard'));
     const initialIrqs = await keyboardIrqs();
@@ -303,8 +312,7 @@ test('the AO486 boots the workspace floppy and runs VER and ECHO through the VGA
     await display.click();
     await page.keyboard.type('VER');
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => /MS-DOS Version 6\.22\s+A:\\>\s*$/.test(
-      document.getElementById('apple2TextScreen')!.textContent!), null, { timeout: 180000 });
+    await waitForCommand(page, 'VER');
     await page.waitForFunction(({ initialIrqs, previous }) => {
       const irqDelta = Number(document.querySelector('#dosHardware [data-keyboard]')?.getAttribute('data-keyboard')) - initialIrqs;
       const events = Number(document.querySelector('.device[data-block=ps2]')?.getAttribute('data-count')) - previous;
@@ -312,8 +320,7 @@ test('the AO486 boots the workspace floppy and runs VER and ECHO through the VGA
     }, { initialIrqs, previous }, { timeout: 5000 });
     await page.fill('#apple2KeyInput', 'ECHO CIRCT');
     await page.click('#apple2SendKeyBtn');
-    await page.waitForFunction(() => /\nCIRCT\s+A:\\>\s*$/.test(
-      document.getElementById('apple2TextScreen')!.textContent!), null, { timeout: 180000 });
+    await waitForCommand(page, 'ECHO');
     await checkVgaLine(page, videoBios, 'CIRCT');
     await page.click('#pauseBtn');
     await page.waitForSelector('#executionState[data-state=Paused]');

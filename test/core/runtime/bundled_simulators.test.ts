@@ -212,8 +212,10 @@ test('the W1 bundle requires the matching GPL source and the RV32 pipeline requi
   assert.equal(w1(), true);
   assert.equal(pipeline(), true);
   copy('tools/sparc64');
+  copy('tools/verilator.version');
   assert.equal(hasBundledSparc64(dist, dist), true);
-  for (const file of ['tools/sparc64/adapter.cpp', 'tools/sparc64/rebuild.sh', 'tools/sparc64/build.rb']) {
+  for (const file of ['tools/sparc64/adapter.cpp', 'tools/sparc64/rebuild.sh', 'tools/sparc64/build.rb',
+    'tools/verilator.version']) {
     writeFileSync(join(dist, file), 'stale');
     assert.equal(hasBundledSparc64(dist, dist), false, file);
     copy(file);
