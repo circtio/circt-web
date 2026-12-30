@@ -52,7 +52,7 @@ local build. Choosing a demo starts a new run in the same tab.
 | `?runner=cpu&demo=mandelbrot&speed=max` | Watch the CPU8 compute a fractal one character at a time. |
 | `?runner=mos6502&demo=cycles` | Follow the 6502 as it writes successive letters. |
 | `?runner=gameboy&demo=lcd` | Hold Right to invert the scrolling skyline's palette. |
-| `?runner=sparc64&demo=squares` | Follow the two cores as they exchange partial sums and verify the result in RAM. |
+| `?runner=sparc64&demo=triangle` | Watch both cores draw a Sierpiński triangle in shared RAM. |
 | `?runner=ao486&demo=dos` | Boot MS-DOS 6.22 on the full AO486 board. At `A:\>`, type `VER` and press Enter. |
 | `?runner=ao486_cpu&demo=dos-cpu` | Boot the same DOS floppy on the AO486 CPU with host peripherals. |
 | `?runner=riscv_pipeline&demo=pipeline` | Watch the five pipeline stages. At `Echo >`, send a line through the serial port. |
@@ -137,20 +137,21 @@ ruby tools/ao486/generate_bootstrap.rb "$CIRCT_WORKSPACE_ROOT" > app/components/
 
 ### SPARC64 and five-stage RISC-V
 
-**Two cores, one result** runs the W1 dual-core sum-of-squares guest. Each
-core reads four operands, writes its partial sum to shared RAM and reads the
-other core’s sum. **From reads** shows a running calculation from observed
-inputs. **Partial** appears when the store is acknowledged. The simulation
-stops when the guest reports the outcome. The bundled program verifies
-87 + 940 = 1,027 at cycle 3,663. Choose **Run** to replay or **Reset** to
-inspect the starting state. The memory view is read-only for this guest.
+**Two cores, one triangle** runs a bare-metal SPARCV9 program. Each bit at
+`$2000–$2FFF` represents one pixel in a 256 × 128 Sierpiński triangle. Core 0
+writes even rows and core 1 writes odd rows. A row appears only after all
+four words are written and the guest publishes its count. The display
+colors the two cores' pixels cyan and purple. Both verify their row checksums
+before core 0 writes 128 to the mailbox and signals completion on clock
+94,039. Choose **Run** to replay or **Reset** to clear the framebuffer.
+Older `demo=squares` links start this program too.
 
 The [W1 model](assets/sparc64/NOTICE) is distributed under
 [GPLv2](assets/sparc64/COPYING). **Model source** in the display header
 downloads its [complete source archive](assets/sparc64/source.tar.gz).
 Extract it and follow `BUILD.txt` to rebuild the standalone WebAssembly module.
 The hierarchy shows two levels of hardware interfaces. The activity strip
-follows the mailbox at `$1000` and counts acknowledged Wishbone transfers.
+follows the framebuffer and counts acknowledged Wishbone transfers.
 
 **Inside a five-stage CPU** uses the RV32 pipeline design with the IR
 interpreter. Choose **Slow** to follow instructions through the five stages,

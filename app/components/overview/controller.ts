@@ -260,8 +260,10 @@ export class SystemOverview {
 
   sparcScreen(packet: Uint8Array) {
     if (this.runner !== 'sparc64' || this.pins !== this.runtime.sim) return;
-    renderSparcDisplay(this.sparc, decodeSparcScreen(packet));
-    this.screenBytes(guest.mailboxBase, packet.subarray(0, guest.mailboxSize));
+    const screen = decodeSparcScreen(packet);
+    if (!screen) return;
+    renderSparcDisplay(this.sparc, screen);
+    this.screenBytes(guest.frameBase, screen.frame);
   }
 
   private showGliderDetail(show: boolean) {

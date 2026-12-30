@@ -63,8 +63,8 @@ async function prepare(id: Board, previous: boolean) {
       if (dos || id === 'sparc64') {
         const screen = (await machine({ type: 'screen', offset: 0xb8000, length: 4000, mapped: true })).bytes!;
         state.output = hash(screen);
-        if (id === 'sparc64' && (execution.finished !== 'passed' || sim.peek('mailbox_result') !== 1027 ||
-            sim.peek('wb_count') !== 835)) throw Error('W1 guest failed');
+        if (id === 'sparc64' && (execution.finished !== 'passed' || sim.peek('mailbox_result') !== 128 ||
+            sim.peek('wb_count') !== 22859)) throw Error('W1 guest failed');
         if (command) {
           const text = Array.from({ length: 25 }, (_, row) => {
             let line = '';
@@ -90,8 +90,8 @@ async function compare(id: Board, repeats: number, full: boolean) {
   const runs: Awaited<ReturnType<typeof prepare>>[] = [];
   const cpu = id === 'ao486_cpu';
   const dos = cpu || id === 'ao486';
-  const samples = id === 'sparc64' ? 24 : id === 'gameboy' ? 36 : 12;
-  const batch = id === 'sparc64' ? 3663 : id === 'gameboy' ? 70224 : id === 'apple2' ? 10000
+  const samples = id === 'sparc64' ? 1 : id === 'gameboy' ? 36 : 12;
+  const batch = id === 'sparc64' ? 94039 : id === 'gameboy' ? 70224 : id === 'apple2' ? 10000
     : id === 'riscv_linux' ? 10000 : 100000;
   const boot = cpu ? [7360000, 7970000, 8550000] : [18750000, 19560000, 21650000];
   const endpoints = full && dos ? boot : [samples * batch];
