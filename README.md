@@ -163,8 +163,8 @@ UART program uses 32-bit instructions. The Memory and Writeback addresses
 are recovered from its saved next addresses by subtracting four bytes.
 
 The checked-in RV32 model uses the FIRRTL compiler in
-[circt-rb 56477ca](https://github.com/circtio/circt-rb/tree/56477ca01d72975ed6da0b2fa9ab6a6fd911e3af)
-and [circt-rb-examples d261c89](https://github.com/circtio/circt-rb-examples/tree/d261c894c4e4cd1dc7aa35a2418a97d6703cbf5b).
+[circt-rb c490087](https://github.com/circtio/circt-rb/tree/c49008759526f12d55f69fce2badeb71bf0d01ea)
+and [circt-rb-examples 7e6f88e](https://github.com/circtio/circt-rb-examples/tree/7e6f88e45bcf22be7c793330b0693a63df1a6394).
 The workspace's `bundle exec rake web:verify` checks the model, hierarchy,
 schematic and simulator ID against a fresh compilation. You can run just
 that check with `ruby tools/rv32_pipeline/generate.rb "$CIRCT_WORKSPACE_ROOT" --check`
