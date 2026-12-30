@@ -75,7 +75,7 @@
     "lib/rhdl/cli/tasks/utilities/web_apple2_arcilator_build.rb": "c2058c09563da79c816064f7e06e5160d564752117d4f5e49c77c416c85eb4ee",
     "lib/rhdl/cli/tasks/utilities/web_apple2_verilator_build.rb": "94186d539c2bf3671b7fb34425aaa225ecad6c3224bfda236bbc6834521c4d76",
     "lib/rhdl/cli/tasks/utilities/web_arcilator_build.rb": "d0a89e49b6daa4fb7d771cb7fd41b87e51fa7e7645250d7c4ccdb05dcda3c574",
-    "lib/rhdl/cli/tasks/utilities/web_compiler_build.rb": "6862eafe14b5bac060170234b9b705870ff0f6cb0c711f0f1bd5bc3c837772af",
+    "lib/rhdl/cli/tasks/utilities/web_compiler_build.rb": "d3805c88853cefb0ba8a3f52276e6a9da224e83a67f543713717724fec13adc7",
     "lib/rhdl/cli/tasks/utilities/web_gameboy_build.rb": "86843301752adf7d8752a1f2eafcad11d0e6b6e212e55f894e8db9563ab46238",
     "lib/rhdl/cli/tasks/utilities/web_riscv_arcilator_build.rb": "5bd30961eb1cc1e518fdbd1728d9bed2c2299e15e953204622ef898c27cd34fc",
     "lib/rhdl/cli/tasks/utilities/web_riscv_verilator_build.rb": "666edf05817f885def6f123078dd5b957dd0f9d92aa25d1e03920294fb221ed4",
