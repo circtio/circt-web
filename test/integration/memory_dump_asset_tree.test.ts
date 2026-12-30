@@ -45,7 +45,7 @@ test('memory dump asset tree selection populates path and loads selected asset',
   });
 
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#simStatus', { timeout: 20000 });
+  await page.waitForSelector('#executionState', { timeout: 20000 });
 
   await loadCpuRunner(page);
   await page.click('[data-tab="memoryTab"]');

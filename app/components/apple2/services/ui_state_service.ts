@@ -29,15 +29,18 @@ export function createApple2UiStateService({
   requireFn('refreshWatchTable', refreshWatchTable);
   requireFn('refreshStatus', refreshStatus);
 
-  // The Game Boy debugger supports mapped RAM inspection and direct writes.
-  // Its cartridge and boot ROM are managed by the I/O panel.
+  // Restore only controls we disabled when switching between boards.
+  // The W1 display must show the same inputs that the two cores read.
   const dumpControls = [
     dom.memoryDumpFile, dom.memoryDumpAssetPath, dom.memoryDumpOffset, dom.memoryDumpLoadBtn,
     dom.memoryDumpSaveBtn, dom.memorySnapshotSaveBtn, dom.memoryDumpLoadLastBtn,
     dom.loadKaratekaBtn, dom.memoryResetVector, dom.memoryResetBtn
   ].filter(Boolean);
-  let disabledForGameBoy: Array<{ disabled: boolean }> | null = null;
-  const gameBoyNotice = 'Game Boy supports memory inspection and RAM writes. Use the I/O tab to open a cartridge or restart.';
+  const writeControls = [dom.memoryWriteAddr, dom.memoryWriteValue, dom.memoryWriteBtn].filter(Boolean);
+  let disabledControls: Array<{ disabled: boolean }> = [];
+  let activeNotice = '';
+  const sparcNotice = 'SPARC64 memory is read-only. Reset the system to run both cores again.';
+  const gameBoyNotice = 'Game Boy supports memory inspection and RAM writes. Use the System tab to open a cartridge or restart.';
 
   function isApple2UiEnabled() {
     return state.apple2.enabled && !!runtime.sim;
@@ -53,28 +56,26 @@ export function createApple2UiStateService({
     const supportsColor = supportsHires;
     const supportsSound = ioConfig.sound ? ioConfig.sound.enabled !== false : true;
     const hires = supportsHires && !!state.apple2.displayHires;
+    const canvas = active && (hires || displayMode === 'vga_text');
     setDomProperty(dom.toggleHires, 'checked', hires);
     setDomProperty(dom.toggleHires, 'disabled', !active || !supportsHires);
     setDomProperty(dom.toggleColor, 'checked', !!state.apple2.displayColor && supportsColor);
     setDomProperty(dom.toggleColor, 'disabled', !active || !supportsColor || !state.apple2.displayHires);
     setDomProperty(dom.toggleSound, 'checked', !!state.apple2.soundEnabled);
     setDomProperty(dom.toggleSound, 'disabled', !active || !supportsSound);
-    setDomProperty(dom.apple2TextScreen, 'hidden', active && (displayMode === 'gameboy' || hires));
-    setDomProperty(dom.apple2HiresCanvas, 'hidden', !(active && hires));
-    const gameBoy = ioConfig.api === 'gameboy';
-    if (gameBoy) {
-      if (!disabledForGameBoy) {
-        disabledForGameBoy = dumpControls.filter(control => !control.disabled);
-        for (const control of disabledForGameBoy) control.disabled = true;
-        if (dom.memoryDumpAssetTree) dom.memoryDumpAssetTree.inert = true;
-      }
-      if (dom.memoryDumpStatus?.textContent !== gameBoyNotice) setMemoryDumpStatus(gameBoyNotice);
-    } else if (disabledForGameBoy) {
-      for (const control of disabledForGameBoy) control.disabled = false;
-      disabledForGameBoy = null;
-      if (dom.memoryDumpAssetTree) dom.memoryDumpAssetTree.inert = false;
-      if (dom.memoryDumpStatus?.textContent === gameBoyNotice) setMemoryDumpStatus('');
+    setDomProperty(dom.apple2TextScreen, 'hidden', canvas || (active && (displayMode === 'gameboy' || displayMode === 'sparc64')));
+    setDomProperty(dom.apple2HiresCanvas, 'hidden', !canvas);
+    const notice = ioConfig.api === 'gameboy' ? gameBoyNotice : ioConfig.api === 'sparc64' ? sparcNotice : '';
+    if (notice !== activeNotice) {
+      for (const control of disabledControls) control.disabled = false;
+      const controls = notice === sparcNotice ? [...dumpControls, ...writeControls] : notice ? dumpControls : [];
+      disabledControls = controls.filter(control => !control.disabled);
+      for (const control of disabledControls) control.disabled = true;
+      if (dom.memoryDumpAssetTree) dom.memoryDumpAssetTree.inert = !!notice;
+      if (dom.memoryDumpStatus?.textContent === activeNotice) setMemoryDumpStatus(notice);
+      activeNotice = notice;
     }
+    if (notice && dom.memoryDumpStatus?.textContent !== notice) setMemoryDumpStatus(notice);
   }
 
   function setMemoryDumpStatus(message: unknown) {

@@ -1,9 +1,104 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ExplorerStateLike } from '../../app/components/explorer/lib/types';
-import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { openSettings, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
 type Simulator = Window & { __RHDL_UX_STATE__?: ExplorerStateLike };
+
+test('the live display leaves schematic selection controls clickable at desktop and phone widths', { timeout: 120000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage();
+  await page.goto(session.baseUrl + '/?runner=apple2&demo=video&view=schematic&focus=memory');
+  const inset = page.locator('#ioTab.is-inset #apple2HiresCanvas');
+  const probe = page.locator('.schematic-probe');
+  const clear = probe.locator('[data-clear]');
+  await inset.waitFor();
+  await probe.locator('[data-name]:text-is("ram_addr")').waitFor();
+  for (const [width, height] of [[1280, 780], [760, 815], [390, 850], [320, 720]]) {
+    await page.setViewportSize({ width, height });
+    await probe.locator('[data-center]').click({ timeout: 5000 });
+    await clear.click({ trial: true, timeout: 5000 });
+  }
+  await clear.click();
+  await clear.waitFor({ state: 'hidden' });
+  assert.ok(await inset.isVisible());
+  assert.equal(await page.getAttribute('#executionState', 'data-state'), 'Running');
+});
+
+test('a Game Boy display link opens sampled LCD pins and clearing focus returns to the full board', { timeout: 120000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage({ viewport: { width: 1360, height: 900 } });
+  await page.goto(session.baseUrl + '/index.html?runner=gameboy&view=schematic&focus=display', {
+    waitUntil: 'domcontentloaded'
+  });
+  const routed = (path: string) => page.waitForFunction(expected => {
+    const components = (window as Simulator).__RHDL_UX_STATE__?.components;
+    // A tab change schedules the new drawing on the next animation frame.
+    // The previous LCD layout may still be routed while focus is already top.
+    return components?.graphLayoutEngine === 'elk' &&
+      components.model?.nodes.get(components.graphFocusId!)?.path === expected &&
+      components.graph?.canvas?.getAttribute('aria-label')?.startsWith(`Schematic for ${expected}.`);
+  }, path, { timeout: 60000 });
+  await routed('gb_core.video_unit');
+  assert.ok(await page.locator('#ioTab.is-inset').isVisible());
+  const pins = await page.evaluate(() => {
+    const { nets } = (window as Simulator).__RHDL_UX_STATE__!.components.graph!.renderList!;
+    return nets.filter(n => n.displayValue != null).map(n => n.signalName);
+  });
+  for (const pin of ['lcd_data', 'lcd_data_gb', 'lcd_vsync']) assert.ok(pins.includes(pin), pin);
+  assert.equal(await page.locator('.schematic-actions [data-trace]').getAttribute('aria-pressed'), 'false');
+  await page.click('#returnToSystem');
+  await page.click('button.map-node[data-block=display][aria-pressed=true]');
+  await page.click('#exploreBlock');
+  await routed('top');
+  const modules = page.getByRole('combobox', { name: 'Open child module' });
+  await modules.waitFor();
+  assert.ok(await modules.locator('option:enabled').count(), 'the full board offers a child module');
+});
+
+test('changing net values keep an opaque background even when the drawing worker falls behind', { timeout: 120000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  // Hold the background layer still while the Apple II video circuit runs.
+  // A value and the fill that determines its contrast must paint together.
+  await page.route('**/schematic_render_worker.js', route => route.fulfill({
+    headers: { 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Opener-Policy': 'same-origin' },
+    contentType: 'application/javascript',
+    body: "self.onmessage = e => { if (e.data.type === 'init') self.postMessage({type:'ready',backend:'canvas2d'}); }"
+  }));
+  await page.goto(session.baseUrl + '/index.html?runner=apple2&demo=video&view=schematic&focus=display');
+  await page.waitForFunction(() => {
+    const components = (window as Simulator).__RHDL_UX_STATE__?.components;
+    return components?.graphLayoutEngine === 'elk' && components.graphRenderBackend === 'canvas2d' &&
+      components.graph?.renderList?.nets.some(net => net.toggled);
+  }, null, { timeout: 60000 });
+  const checkContrast = async () => {
+    const covered = await page.evaluate(() => {
+      const graph = (window as Simulator).__RHDL_UX_STATE__!.components.graph!;
+      const v = graph.viewport!;
+      const canvas = document.querySelector<HTMLCanvasElement>('[data-schematic-layer=labels]')!;
+      const ctx = canvas.getContext('2d')!;
+      const ratio = canvas.width / canvas.clientWidth;
+      return graph.renderList!.nets.flatMap(net => {
+        if (!net.displayValue) return [];
+        const x = Math.round((v.x + net.x! * v.scale) * ratio);
+        const y = Math.round((v.y + net.y! * v.scale) * ratio);
+        if (x < 6 || y < 2 || x + 6 >= canvas.width || y + 2 >= canvas.height) return [];
+        const pixels = ctx.getImageData(x - 6, y - 2, 12, 4).data;
+        return [pixels.every((value, i) => i % 4 !== 3 || value === 255)];
+      });
+    });
+    assert.ok(covered.length >= 3 && covered.every(Boolean), 'every visible value has a solid fill under its text');
+  };
+  await checkContrast();
+  await openSettings(page);
+  await page.selectOption('#themeSelect', 'original');
+  await page.click('#sidebarToggleBtn');
+  await checkContrast();
+});
 
 test('probe the running Apple II, fit its routes and enter the timing hierarchy on mobile', { timeout: 180000 }, async t => {
   const session = await startBrowserTest(t);
@@ -68,8 +163,7 @@ test('probe the running Apple II, fit its routes and enter the timing hierarchy 
   const before = await value.textContent();
   assert.match(before!, /^0x[0-9A-F]{4}$/);
   const trace = page.locator('.schematic-actions [data-trace]');
-  await trace.click();
-  await page.waitForSelector('.schematic-actions [aria-pressed=true]');
+  assert.equal(await trace.getAttribute('aria-pressed'), 'false');
   assert.equal(await page.evaluate(() =>
     (window as Simulator).__RHDL_UX_STATE__!.components.graph!.renderList!.wires.some(w => w.toggled)), false);
   await page.click('#stepBtn');
@@ -77,12 +171,21 @@ test('probe the running Apple II, fit its routes and enter the timing hierarchy 
     const layout = (window as Simulator).__RHDL_UX_STATE__!.components.graph!.renderList!;
     const net = layout.nets.find(n => n.signalName === 'pc_debug');
     const reading = document.querySelector('.schematic-probe [data-value]')?.textContent;
-    return net?.selected && net.displayValue === reading && reading !== previous &&
-      layout.wires.some(w => w.selected && w.signalName === 'pc_debug');
+    return net?.selected && net.toggled && net.displayValue === reading && reading !== previous &&
+      layout.wires.some(w => w.selected && w.toggled && w.signalName === 'pc_debug');
   }, before);
+  assert.equal(await trace.getAttribute('aria-pressed'), 'false', 'stepping should not start a recording');
+  assert.match(await page.innerText('#traceStatus'), /Trace disabled/);
   assert.equal(await page.textContent('#componentLiveSignals .highlight .value'), await value.textContent());
+  const sampled = await value.textContent();
+  await trace.click();
+  await page.waitForSelector('.schematic-actions [aria-pressed=true]');
   await trace.click();
   await page.waitForSelector('.schematic-actions [aria-pressed=false]');
+  assert.equal(await value.textContent(), sampled);
+  assert.ok(await page.evaluate(() =>
+    (window as Simulator).__RHDL_UX_STATE__!.components.graph!.renderList!.nets.some(n => n.selected && n.displayValue)),
+    'stopping the recording preserves the selected live net');
   await page.getByRole('button', { name: 'a_debug', exact: true }).click();
   assert.equal(await name.textContent(), 'a_debug');
   const centered = await viewport();
@@ -91,7 +194,9 @@ test('probe the running Apple II, fit its routes and enter the timing hierarchy 
   await page.click('.schematic-probe [data-center]');
   assert.deepEqual(await viewport(), centered);
 
+  await openSettings(page);
   await page.selectOption('#themeSelect', 'original');
+  await page.click('#sidebarToggleBtn');
   await page.click('#stepBtn');
   assert.deepEqual(await viewport(), centered);
   await canvas.press('f');
@@ -123,6 +228,14 @@ test('probe the running Apple II, fit its routes and enter the timing hierarchy 
   await page.tap('#componentGraphUpBtn');
   await routed();
   assert.match(await page.innerText('#componentGraphTitle'), /top/);
+  await page.selectOption('.schematic-modules', { label: 'keyboard' });
+  await routed();
+  assert.match(await page.innerText('#componentGraphTitle'), /keyboard/);
+  assert.equal(await page.evaluate(() =>
+    (window as Simulator).__RHDL_UX_STATE__!.components.graph!.renderList!.wires.some(w => w.toggled)), false,
+    'navigation establishes an activity baseline for the new schematic');
+  await page.tap('#componentGraphTopBtn');
+  await routed();
 
   await page.setViewportSize({ width: 1360, height: 920 });
   const scroll = async (name: string) => {

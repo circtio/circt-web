@@ -5,7 +5,7 @@ import { chromium, type Page } from 'playwright';
 import { scenes } from '../app/components/gameboy/lib/checkpoints';
 import type { GameBoySession } from '../app/components/gameboy/lib/session';
 import type { AppState } from '../app/types/state';
-import { createStaticServer, serverBaseUrl } from '../test/integration/browser_test_harness';
+import { openSettings, createStaticServer, serverBaseUrl } from '../test/integration/browser_test_harness';
 import { dotsPerFrame } from './gameboy_frame_metrics';
 
 const [lengthArg = '180', warmupArg = '24', order = '0110', ...requested] = process.argv.slice(2);
@@ -146,6 +146,7 @@ try {
         return 1000 * tasks.value;
       });
       await page.goto(serverBaseUrl(server) + '/index.html?runner=gameboy', { waitUntil: 'domcontentloaded' });
+      await openSettings(page);
       const panel = page.locator('rhdl-gameboy');
       await panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
       assert.equal(await panel.evaluate(el => (el as Panel).board.sim.trace_enabled()), false);

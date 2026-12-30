@@ -1,4 +1,5 @@
 import type { GraphViewport, HighlightedSignal, RenderList, SpatialIndex, ThemePalette } from '@circt/visualizer';
+import type { SnapshotSource } from '../../sim/runtime/backend_defs';
 
 export type UnknownRecord = Record<string, unknown>;
 
@@ -100,7 +101,7 @@ export interface ExplorerComponentsState {
   graphFocusId: string | null;
   graphShowChildren: boolean;
   graphLastTap: GraphTapState | null;
-  graphHighlightedSignal: HighlightedSignal | null;
+  graphHighlightedSignal: (HighlightedSignal & { centerOnOpen?: boolean }) | null;
   graphLiveValues: Map<string, string>;
   graphLayoutEngine: string;
   graphElkAvailable: boolean;
@@ -118,7 +119,7 @@ export interface ExplorerStateLike extends UnknownRecord {
   theme?: string;
 }
 
-export interface RuntimeSimLike {
+export interface RuntimeSimLike extends SnapshotSource {
   has_signal?: (name: string) => boolean;
   peek: (name: string) => unknown;
   trace_enabled?: () => boolean;

@@ -1,11 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { hasBundledTerminal, hasBundledEntry, hasBundledSimulators, hasBundledCheckpoints, hasBundledDefaults, hasBundledPlan } from '../../../tools/bundled_simulators';
+import { dirname, join } from 'node:path';
+import { hasBundledPipeline, hasBundledSparc64, hasBundledTerminal, hasBundledEntry, hasBundledSimulators, hasBundledCheckpoints, hasBundledDefaults, hasBundledPlan, mediaFallbacks } from '../../../tools/bundled_simulators';
+import { webRoot } from '../../../tools/paths';
+import { pipelinePreset } from '../../../app/components/rv32_pipeline/preset';
+import { sparcPreset } from '../../../app/components/sparc64/preset';
 import { packCheckpoints } from '../../../app/components/gameboy/lib/checkpoints';
+import { GENERATED_RUNNER_PRESETS } from '../../../app/components/runner/config/generated_presets';
+
+test('only boards missing their own startup files select a media-free example', t => {
+  const web = mkdtempSync(join(tmpdir(), 'circt-examples-'));
+  t.after(() => rmSync(web, { recursive: true, force: true }));
+  const { apple2, mos6502, gameboy } = GENERATED_RUNNER_PRESETS;
+  function add(path: string, content = 'example') {
+    mkdirSync(dirname(join(web, path)), { recursive: true });
+    writeFileSync(join(web, path), content);
+  }
+  add(join('dist', mos6502.defaultBin.path));
+  assert.deepEqual(mediaFallbacks(web), ['mos6502', 'apple2', 'gameboy']);
+  add(mos6502.defaultBin.path);
+  add(apple2.defaultBin.path);
+  add(gameboy.defaultBin.path);
+  assert.deepEqual(mediaFallbacks(web), ['apple2', 'gameboy']);
+  add(apple2.romPath);
+  add(gameboy.io.rom.path, '');
+  assert.deepEqual(mediaFallbacks(web), ['gameboy']);
+  add(gameboy.io.rom.path);
+  assert.deepEqual(mediaFallbacks(web), []);
+  unlinkSync(join(web, gameboy.defaultBin.path));
+  unlinkSync(join(web, apple2.defaultBin.path));
+  assert.deepEqual(mediaFallbacks(web), ['apple2', 'gameboy']);
+});
 
 test('a web build can omit the terminal, but desktop requires a complete matching terminal', t => {
   const web = mkdtempSync(join(tmpdir(), 'rhdl-terminal-'));
@@ -168,4 +196,29 @@ test('desktop rejects a swapped checkpoint or a changed boot ROM even if the pla
   assert.ok(valid());
   writeFileSync(join(dist, roms, 'dmg_boot.bin'), state(1));
   assert.equal(valid(), false);
+});
+
+test('the W1 bundle requires the matching GPL source and the RV32 pipeline requires its own model and guest', t => {
+  const dist = mkdtempSync(join(tmpdir(), 'circt-models-'));
+  t.after(() => rmSync(dist, { recursive: true, force: true }));
+  function copy(file: string) {
+    mkdirSync(dirname(join(dist, file)), { recursive: true });
+    cpSync(join(webRoot, file), join(dist, file), { recursive: true });
+  }
+  const w1 = () => hasBundledSparc64(webRoot, dist);
+  const pipeline = () => hasBundledPipeline(webRoot, dist);
+  for (const file of ['assets/sparc64', 'assets/rv32_pipeline', sparcPreset.simulators.verilator.path,
+    pipelinePreset.simulators.interpreter.path]) copy(file);
+  assert.equal(w1(), true);
+  assert.equal(pipeline(), true);
+  for (const file of ['assets/sparc64/COPYING', 'assets/sparc64/source.tar.gz', sparcPreset.simIrPath]) {
+    writeFileSync(join(dist, file), 'stale');
+    assert.equal(w1(), false, file);
+    copy(file);
+  }
+  for (const file of ['assets/rv32_pipeline/model.rhdp', pipelinePreset.schematicPath, pipelinePreset.defaultBin.path]) {
+    writeFileSync(join(dist, file), 'stale');
+    assert.equal(pipeline(), false, file);
+    copy(file);
+  }
 });

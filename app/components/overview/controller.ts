@@ -1,0 +1,423 @@
+import { renderPipeline } from '../rv32_pipeline/display';
+import { renderSparcDisplay } from '../sparc64/display';
+import { decodeSparcScreen } from '../sparc64/screen';
+import { guest } from '../sparc64/model';
+import { html, render } from 'lit';
+import { setReadoutText } from '../../core/lib/dom_updates';
+import type { AppState } from '../../types/state';
+import type { RuntimeContext } from '../../types/runtime';
+import type { ControllerRegistry } from '../../types/services';
+import { bootFiles, reachedPrompt } from '../ao486/boot_progress';
+import { requestsHalfAdder } from '../editor/lib/half_adder';
+import { focusSystemComponent, resolveSystemFocus } from '../explorer/lib/system_focus';
+import { getRunSpeed, setRunSpeed, type RunSpeed } from '../sim/services/speed';
+import { ActivitySampler, type ActivityBatch, type ActivitySnapshot } from './lib/activity';
+import { blocksFor, boards, demos, isSerial, knownRunner, linkedDemo, viewLink, views, type Block, type Demo, type Runner } from './lib/catalog';
+import { ActivityTime, History, MemoryActivity, hex } from './lib/history';
+import { activityPanel, gallery, systemMap } from './ui/templates';
+import { GliderDetail } from './ui/glider';
+
+type Pins = ConstructorParameters<typeof ActivitySampler>[1];
+const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+export function measuredSpeed(hz: number) {
+  if (!Number.isFinite(hz) || hz <= 0) return '0 Hz';
+  if (hz >= 1e6) return `${(hz / 1e6).toFixed(2)} MHz`;
+  if (hz >= 1e3) return `${(hz / 1e3).toFixed(1)} kHz`;
+  return `${hz.toFixed(hz < 10 ? 1 : 0)} Hz`;
+}
+
+export class SystemOverview {
+  private readonly events = new AbortController();
+  private readonly root = byId('ioTab');
+  private readonly rate = byId('achievedSpeed');
+  private readonly shell = byId('appShell');
+  private readonly gliderZoom = byId<HTMLButtonElement>('gliderZoom');
+  private readonly gliderView = byId('gliderDetail');
+  private glider?: GliderDetail;
+  private readonly pipeline = byId('pipelineDisplay');
+  private readonly sparc = byId('sparcDisplay');
+  private readonly boot = byId('dosBoot');
+  private bootFile = -1;
+  private promptReached = false;
+  private readonly map = byId('systemMap');
+  private readonly metrics = byId('systemActivity');
+  private readonly ports = byId('portDisplay');
+  private readonly details = this.root.querySelector('details')!;
+  private readonly speed = byId<HTMLSelectElement>('runSpeed');
+  private readonly dialog = byId<HTMLDialogElement>('demoGallery');
+  private readonly params = new URLSearchParams(location.search);
+  private sampler?: ActivitySampler;
+  private snapshot?: ActivitySnapshot;
+  private histories: History[] = [];
+  private memory = new MemoryActivity('generic');
+  private pins?: Pins;
+  private portNames: Array<{ name: string; direction: string; bits: number }> = [];
+  private runner: Runner = 'generic';
+  private demo?: Demo;
+  private focus?: Block;
+  private enabled = true;
+  private ready = false;
+  private lastCycle = -1;
+  private lastPaint = -Infinity;
+  private paintTimer = 0;
+  private toastTimer = 0;
+  private activityTime = new ActivityTime();
+  inset = false;
+
+  constructor(private runtime: RuntimeContext, private state: AppState, private app: ControllerRegistry) {}
+
+  initialize() {
+    const { signal } = this.events;
+    const button = (id: string, action: () => void) => {
+      const el = byId<HTMLButtonElement>(id);
+      el.disabled = false;
+      el.addEventListener('click', action, { signal });
+    };
+    const speed = this.params.get('speed') ?? (this.demo && 'speed' in this.demo ? this.demo.speed : null);
+    if (speed === 'slow' || speed === 'max') setRunSpeed(this.runtime, speed);
+    this.speed.disabled = false;
+    this.speed.value = getRunSpeed(this.runtime);
+    this.speed.addEventListener('change', () => setRunSpeed(this.runtime, this.speed.value as RunSpeed), { signal });
+    button('showDemos', () => {
+      render(gallery(this.runner, this.demo), this.dialog);
+      this.dialog.showModal();
+    });
+    button('shareView', () => this.share());
+    button('gliderZoom', () => this.showGliderDetail(this.gliderView.hidden));
+    button('presentView', () => this.presentation(!this.shell.classList.contains('presenting')));
+    button('returnToSystem', () => {
+      this.app.shell.setActiveTab('ioTab');
+      byId('exploreBlock')?.focus();
+    });
+    button('hideInset', () => {
+      this.setInset(false);
+      this.app.sim.refreshStatus();
+      byId(`tab-${this.state.activeTab}`)?.focus();
+    });
+    this.details.addEventListener('toggle', () => {
+      if (this.details.open) this.app.apple2.refreshDebug();
+      this.app.shell.dashboard.refreshRowSizing('ioTab');
+    }, { signal });
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) this.presentation(false);
+    }, { signal });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !this.dialog.open && this.shell.classList.contains('presenting')) {
+        this.presentation(false);
+      }
+    }, { signal });
+    document.addEventListener('visibilitychange', () => {
+      this.activityTime.pause();
+      if (!document.hidden) this.sync();
+    }, { signal });
+
+    // Reflow the UART even when the board is paused or entering the inset.
+    const resize = new ResizeObserver(() => {
+      if (isSerial(this.runner) && (this.visible || this.inset)) this.app.apple2.refreshScreen();
+    });
+    resize.observe(byId('apple2TextScreen'));
+    signal.addEventListener('abort', () => resize.disconnect(), { once: true });
+
+    this.ready = true;
+    if (!this.runtime.sim) {
+      this.unavailable();
+      return;
+    }
+    const focus = this.params.get('focus');
+    if (focus === 'none') this.focus = undefined;
+    else if (focus && Object.hasOwn(blocksFor(this.runner), focus)) this.focus = focus as Block;
+    const view = this.params.get('view');
+    const exercise = requestsHalfAdder(location.search);
+    if (view && Object.hasOwn(views, view) && !exercise) {
+      if (view === 'schematic' || view === 'components') {
+        const inset = this.params.get('inset');
+        this.openExplorer(views[view], inset === '1' || (inset !== '0' && !!this.focus));
+      } else this.app.shell.setActiveTab(views[view as keyof typeof views]);
+    }
+    this.sync();
+    if (linkedDemo(location.search, this.runner) && !this.state.running && !exercise) {
+      byId('runBtn').click();
+    }
+  }
+
+  dispose() {
+    this.events.abort();
+    clearTimeout(this.paintTimer);
+    clearTimeout(this.toastTimer);
+  }
+
+  // Bind to a committed machine, never a pending selection in the runner picker.
+  loaded(id: string, demo?: string) {
+    this.runner = knownRunner(id);
+    this.demo = demos.find(d => d.runner === this.runner && d.id === demo);
+    this.focus = this.demo?.block;
+    this.pins = this.runtime.sim as Pins;
+    this.root.dataset.runner = this.runner;
+    this.gliderZoom.hidden = this.demo?.id !== 'glider';
+    this.gliderView.replaceChildren();
+    this.glider = this.gliderZoom.hidden ? undefined : new GliderDetail(this.gliderView);
+    this.showGliderDetail(!!this.glider);
+    byId('apple2HiresCanvas').setAttribute('aria-label', this.runner === 'ao486' ? 'VGA text display' : 'Graphics display');
+    this.pipeline.hidden = this.runner !== 'riscv_pipeline';
+    this.sparc.hidden = this.runner !== 'sparc64';
+    byId('sparcSource').hidden = this.sparc.hidden;
+    this.boot.hidden = this.runner !== 'ao486';
+    this.bootFile = -1;
+    this.promptReached = false;
+    const serial = isSerial(this.runner);
+    const lineInput = serial || this.runner === 'ao486';
+    const input = byId<HTMLInputElement>('apple2KeyInput');
+    input.value = '';
+    input.setCustomValidity('');
+    if (this.runner === 'ao486') input.removeAttribute('maxlength');
+    else input.maxLength = serial ? 128 : 1;
+    input.placeholder = serial ? 'Serial input' : lineInput ? 'DOS command' : 'Key';
+    input.setAttribute('aria-label', serial ? 'Send a line to the serial console' : lineInput ? 'DOS command' : 'Keyboard input');
+    byId('apple2SendKeyBtn').textContent = lineInput ? 'Send line' : 'Send';
+    this.ports.hidden = this.runner !== 'generic';
+    this.portNames = [];
+    if (!this.ports.hidden) {
+      const add = (names: readonly string[] = [], direction: string) => {
+        for (const name of names.slice(0, 32)) {
+          this.portNames.push({ name, direction, bits: this.runtime.irMeta?.widths.get(name) ?? 0 });
+        }
+      };
+      add(this.pins.input_names?.(), 'In');
+      add(this.pins.output_names?.(), 'Out');
+    }
+    this.resetActivity();
+  }
+
+  resetActivity() {
+    if (this.runner === 'ao486' && !this.state.cycle) this.updateBoot(true);
+    if (!this.sparc.hidden && !this.state.cycle) renderSparcDisplay(this.sparc, null);
+    this.activityTime = new ActivityTime();
+    this.snapshot = undefined;
+    this.sampler = this.pins && this.enabled ? new ActivitySampler(this.runner, this.pins, this.runtime.irMeta) : undefined;
+    const sources: Block[] = this.runner === 'generic' ? ['input', 'cpu', 'display']
+      : this.runner === 'sparc64' ? ['cpu', 'cpu1', 'bus']
+      : this.runner === 'ao486' ? ['cpu', 'memory', 'floppy']
+      : this.runner === 'gameboy' ? ['cpu', 'memory', 'display'] : ['cpu', 'memory', 'bus'];
+    this.histories = sources.map(id => new History(id));
+    this.memory = new MemoryActivity(this.runner);
+    this.lastPaint = -Infinity;
+    this.lastCycle = -1;
+    this.sample(this.state.cycle);
+  }
+
+  get detailsOpen() { return this.details.open; }
+
+  private get visible() {
+    return this.state.activeTab === 'ioTab' && !document.hidden;
+  }
+
+  sample(cycle: number, batch?: ActivityBatch) {
+    if (!this.sampler || !this.visible || !this.pins || this.pins !== this.runtime.sim) return;
+    if (cycle < this.lastCycle) {
+      this.resetActivity();
+      return;
+    }
+    const now = performance.now();
+    this.lastCycle = cycle;
+    const elapsed = this.activityTime.at(now, this.state.running);
+    const snapshot = this.snapshot = this.sampler.sample(cycle, batch, elapsed);
+    this.memory.observe(snapshot, elapsed);
+    for (const history of this.histories) history.observe(snapshot[history.source], elapsed);
+    this.schedulePaint(now);
+  }
+
+  sentInput() { this.sample(this.state.cycle, { inputSent: true }); }
+
+  private updateBoot(reset: boolean) {
+    const file = reset ? 0 : this.pins?.peek('floppy_boot_file') ?? 0;
+    const prompt = !reset && (this.promptReached || reachedPrompt(byId('apple2TextScreen').textContent || ''));
+    if (this.bootFile === file && this.promptReached === prompt) return;
+    this.bootFile = file;
+    this.promptReached = prompt;
+    const stage = prompt ? 3 : file >= 4 ? 2 : file > 0 ? 1 : 0;
+    const steps = ['BIOS', 'DOS', 'Shell', 'Prompt'];
+    render(html`${steps.map((label, i) => html`
+      <span class=${i < stage || prompt ? 'done' : i === stage ? 'current' : ''}
+            aria-current=${i === stage ? 'step' : 'false'}>${label}</span>`)}`, this.boot);
+    this.schedulePaint(performance.now());
+  }
+
+  sparcScreen(packet: Uint8Array) {
+    if (this.runner !== 'sparc64' || this.pins !== this.runtime.sim) return;
+    renderSparcDisplay(this.sparc, decodeSparcScreen(packet));
+    this.screenBytes(guest.mailboxBase, packet.subarray(0, guest.mailboxSize));
+  }
+
+  private showGliderDetail(show: boolean) {
+    this.gliderView.hidden = !show;
+    this.gliderZoom.textContent = show ? 'Full 80 × 24' : 'Zoom corners';
+    byId('screenName').textContent = show ? 'Glider · 20 × 14' : boards[this.runner].screen;
+  }
+
+  screenBytes(start: number, bytes: Uint8Array) {
+    if (this.glider && start === 0x0800 && this.pins === this.runtime.sim) this.glider.update(bytes);
+    if (this.runner === 'ao486' && this.pins === this.runtime.sim) this.updateBoot(!this.state.cycle);
+    if (!this.enabled || !this.visible || !this.pins || this.pins !== this.runtime.sim) return;
+    const changed = this.memory.screenBytes(start, bytes);
+    if (changed && this.snapshot) this.snapshot.display.level = 1;
+    this.schedulePaint(performance.now());
+  }
+
+  onTab(tab: string) {
+    if (tab !== 'componentGraphTab' && tab !== 'componentTab') this.setInset(false);
+    this.activityTime.pause();
+    if (tab === 'ioTab' && this.ready) queueMicrotask(() => this.sync());
+  }
+
+  sync() {
+    if (!this.ready) return;
+    const rate = measuredSpeed(this.state.running ? this.runtime.throughput.cyclesPerSecond : 0);
+    setReadoutText(this.rate, rate);
+    if (!this.runtime.sim) {
+      this.unavailable();
+      return;
+    }
+    if (this.runner === 'generic' && (this.visible || this.inset)) {
+      if (this.state.running) this.schedulePaint(performance.now());
+      else this.renderPorts();
+    }
+    if (!this.visible) return;
+    // Paint the stage strip and fetch PC from the same worker snapshot.
+    // Stages remain visible when history sampling is turned off.
+    if (!this.pipeline.hidden && !this.enabled) {
+      if (this.state.running) this.schedulePaint(performance.now());
+      else this.paint();
+    }
+    if (this.state.cycle !== this.lastCycle || !this.state.running) this.sample(this.state.cycle);
+    if (this.lastPaint === -Infinity || (!this.state.running && this.enabled)) this.paint();
+  }
+
+  private unavailable() {
+    this.pins = undefined;
+    this.gliderZoom.hidden = this.gliderView.hidden = true;
+    this.snapshot = undefined;
+    this.metrics.hidden = true;
+    render(html`<p class="map-notice">Select a runner and choose Load. See the event log for details.</p>`, this.map);
+    this.details.open = true;
+  }
+
+  private renderPorts() {
+    if (!this.pins || this.pins !== this.runtime.sim) return;
+    const pins = this.pins;
+    render(html`<div class="port-list">
+      ${this.portNames.map(({ direction, name, bits }) => html`<div>
+        <small>${direction}</small><span>${name}</span>
+        <b>${!pins.has_signal(name) || bits > 32 ? '—' : bits === 1 ? pins.peek(name) : hex(pins.peek(name) >>> 0, Math.ceil(bits / 4))}</b>
+      </div>`)}
+      ${!this.portNames.length ? 'No input or output ports in this model.' : ''}
+    </div>`, this.ports);
+  }
+
+  private schedulePaint(now: number) {
+    if (this.paintTimer || !this.ready) return;
+    const delay = Math.max(0, this.lastPaint + 100 - now);
+    this.paintTimer = window.setTimeout(() => this.paint(), delay);
+  }
+
+  private paint() {
+    clearTimeout(this.paintTimer);
+    this.paintTimer = 0;
+    if ((!this.visible && !this.inset) || document.hidden || !this.pins || this.pins !== this.runtime.sim || !this.ready) return;
+    this.lastPaint = performance.now();
+    if (this.runner === 'generic' && this.state.running) this.renderPorts();
+    if (this.inset) return;
+    if (!this.pipeline.hidden) renderPipeline(this.pipeline, this.pins);
+    render(systemMap({
+      runner: this.runner, snapshot: this.snapshot, focus: this.focus,
+      demo: this.runtime.gameboy?.isDefault === false ? undefined : this.demo, sampling: this.enabled,
+      complete: this.runner === 'sparc64' && !!(this.runtime.sim as { finished?: string }).finished,
+      bootFile: bootFiles[this.bootFile], promptReached: this.promptReached,
+      select: this.select, toggle: this.toggle, explore: this.explore
+    }), this.map);
+    this.metrics.hidden = !this.enabled || !this.snapshot;
+    if (this.snapshot) render(activityPanel(this.snapshot, this.histories, this.memory), this.metrics);
+  }
+
+  private select = (block: Block) => {
+    this.focus = this.focus === block ? undefined : block;
+    this.paint();
+  };
+
+  private toggle = () => {
+    this.enabled = !this.enabled;
+    this.resetActivity();
+    if (this.enabled) this.app.apple2.refreshScreen();
+    this.paint();
+  };
+
+  private get focusSample() {
+    if (!this.snapshot || !this.focus) return;
+    return { label: this.snapshot[this.focus].label, operation: this.snapshot.operation };
+  }
+
+  private explore = () => this.openExplorer('componentGraphTab', true);
+
+  private openExplorer(tab: 'componentGraphTab' | 'componentTab', inset: boolean) {
+    this.app.components.refreshExplorer();
+    if (this.focus) {
+      focusSystemComponent(this.state.components, this.runner, this.focus, this.app.components.setGraphFocus, this.focusSample);
+    } else {
+      this.app.components.setGraphFocus(null);
+    }
+    this.setInset(inset);
+    this.app.shell.setActiveTab(tab);
+    byId(`tab-${tab}`).focus();
+  }
+
+  private setInset(active: boolean) {
+    this.inset = active;
+    this.root.classList.toggle('is-inset', active);
+    byId('gameboyPanel').toggleAttribute('inset', active);
+  }
+
+  private async presentation(active: boolean) {
+    if (active && !this.state.sidebarCollapsed && matchMedia('(max-width: 900px)').matches) this.app.shell.setSidebarCollapsed(true);
+    this.shell.classList.toggle('presenting', active);
+    const button = byId('presentView');
+    button.setAttribute('aria-pressed', String(active));
+    button.title = active ? 'Exit presentation mode (Esc)' : 'Presentation mode';
+    // Embedded viewers may block native fullscreen. The in-page layout and
+    // Escape shortcut remain available in that case.
+    if (active) await this.shell.requestFullscreen?.().catch(() => {});
+    // Escape or a second click can arrive while fullscreen is still opening.
+    if (!this.shell.classList.contains('presenting') && document.fullscreenElement === this.shell) {
+      await document.exitFullscreen().catch(() => {});
+    }
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  private async share() {
+    const { activeTab, components } = this.state;
+    const explorer = activeTab === 'componentGraphTab' || activeTab === 'componentTab';
+    const target = activeTab === 'componentTab' ? components.selectedNodeId : components.graphFocusId;
+    // Only a known block may be shared. Do not leak a local module path or
+    // silently reopen a stale block after navigating away in the explorer.
+    let focus: Block | null | undefined = activeTab === 'ioTab' || explorer ? this.focus ?? null : undefined;
+    if (explorer && focus && resolveSystemFocus(components.model, this.runner, focus, this.focusSample) !== target) {
+      focus = null;
+    }
+    const url = viewLink(location.href, this.runner, activeTab, getRunSpeed(this.runtime),
+      { focus, demo: this.demo?.id, inset: this.inset });
+    try {
+      await navigator.clipboard.writeText(url);
+      const status = byId('shareStatus');
+      status.hidden = false;
+      status.textContent = 'View link copied · opens a fresh simulation';
+      clearTimeout(this.toastTimer);
+      this.toastTimer = window.setTimeout(() => { status.hidden = true; }, 3200);
+    } catch {
+      render(html`<form method="dialog"><h2>Copy view link</h2>
+        <p>This link starts a fresh simulation. Files, memory and inputs are private.</p>
+        <input aria-label="View link" readonly .value=${url}><button>Done</button>
+      </form>`, this.dialog);
+      this.dialog.showModal();
+      this.dialog.querySelector('input')?.select();
+    }
+  }
+}

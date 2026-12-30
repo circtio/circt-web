@@ -21,7 +21,7 @@ interface GraphControllerOptions {
     showChildren: boolean
   ) => unknown[];
   signalLiveValueByName: (liveName: string) => unknown;
-  renderComponentLiveSignals: (node: ComponentNode | null) => void;
+  renderComponentLiveSignals: (node: ComponentNode | null, snapshot?: ReadonlyMap<string, unknown>) => void;
   renderComponentConnections: (node: ComponentNode | null) => void;
 }
 
@@ -56,8 +56,8 @@ export function createExplorerGraphController({
   requireFn('renderComponentLiveSignals', renderComponentLiveSignals);
   requireFn('renderComponentConnections', renderComponentConnections);
 
-  const isTraceEnabled = () => runtime.sim?.trace_enabled?.() === true;
-  let showingActivity = false;
+  const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let lastPoll = -Infinity;
 
   const runtimeService = createExplorerGraphRuntimeService({
     dom,
@@ -67,7 +67,7 @@ export function createExplorerGraphController({
     renderComponentViews,
     createSchematicElements,
     signalLiveValueByName,
-    isTraceEnabled
+    isTraceEnabled: () => runtime.sim?.trace_enabled?.() === true
   });
 
   function renderComponentGraphPanel(): void {
@@ -91,7 +91,6 @@ export function createExplorerGraphController({
       dom.componentGraphUpBtn.disabled = panelState.upDisabled;
     }
 
-    showingActivity = isTraceEnabled();
     if (!selectedNode || !focusNode) {
       runtimeService.renderComponentVisual({
         node: null,
@@ -103,29 +102,29 @@ export function createExplorerGraphController({
       return;
     }
 
-    runtimeService.renderComponentVisual({
+    const { snapshot } = runtimeService.renderComponentVisual({
       node: selectedNode,
       model: state.components.model,
       rerender: renderComponentGraphPanel
     });
-    renderComponentLiveSignals(focusNode);
+    renderComponentLiveSignals(focusNode, snapshot);
     renderComponentConnections(focusNode);
   }
 
   function refreshGraphSignals(): void {
-    const traced = isTraceEnabled();
-    // The signal table is live independently of waveform capture. Wire colors
-    // change only while tracing and once more when clearing the last activity.
-    if (traced || showingActivity) {
-      runtimeService.renderComponentVisual({
-        node: currentSelectedComponentNode(),
-        model: state.components.model,
-        rerender: renderComponentGraphPanel
-      });
-    }
-    if (!traced && !showingActivity) runtimeService.refreshProbe();
-    showingActivity = traced;
-    renderComponentLiveSignals(currentComponentGraphFocusNode());
+    if (state.activeTab !== 'componentGraphTab') return;
+    // Sample the latest machine snapshot at a readable rate. This is separate
+    // from VCD recording, clocking, and direct interactions such as Step.
+    const now = performance.now();
+    if (state.running && now - lastPoll < (reducedMotion?.matches ? 350 : 50)) return;
+    lastPoll = now;
+    const { snapshot } = runtimeService.renderComponentVisual({
+      node: currentSelectedComponentNode(),
+      model: state.components.model,
+      rerender: renderComponentGraphPanel,
+      signalsOnly: true
+    });
+    renderComponentLiveSignals(currentComponentGraphFocusNode(), snapshot);
   }
 
   return {

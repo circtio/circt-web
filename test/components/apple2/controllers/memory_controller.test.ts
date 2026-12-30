@@ -78,6 +78,41 @@ test('follow PC chooses its memory window at the same worker boundary as the rea
   assert.match(renderCalls[0].dumpText, />> 0*2100:/);
 });
 
+test('AO486 keeps the physical memory window independent of EIP and preserves follow mode for the next board', async () => {
+  const { controller, state, runtime, dom, renderCalls } = createHarness(true);
+  state.memory.followPc = true;
+  dom.memoryStart.value = '0xF1080';
+  const ioConfig = { memory: { addressSpace: 0x1000000 }, pcSignalCandidates: ['trace_wr_eip'] };
+  Object.assign(state, { apple2: { ioConfig } });
+  const reads: number[] = [];
+  const worker = {
+    advance() {},
+    runner_kind: () => 'ao486',
+    has_signal: (name: string) => name === 'trace_wr_eip' || name === 'avm_address',
+    peek: (name: string) => name === 'trace_wr_eip' ? 0x1080 : 0x500 / 4,
+    async memory_read(start: number, length: number) {
+      reads.push(start);
+      return new Uint8Array(length);
+    }
+  };
+  runtime.sim = worker;
+  assert.equal(controller.getApple2ProgramCounter(), null);
+  await controller.refreshMemoryView();
+  assert.deepEqual(reads, [0xf1080]);
+  assert.equal(renderCalls[0].pcAddress, null);
+  assert.equal(renderCalls[0].followDisabled, true);
+  assert.equal(renderCalls[0].followChecked, false);
+  assert.equal(renderCalls[0].followPc, false);
+  assert.equal(state.memory.followPc, true);
+
+  ioConfig.pcSignalCandidates = ['pc_debug'];
+  runtime.sim = { ...worker, runner_kind: () => 'apple2', has_signal: (name: string) => name === 'pc_debug', peek: () => 0x2100 };
+  await controller.refreshMemoryView();
+  assert.deepEqual(reads, [0xf1080, 0x20f0]);
+  assert.equal(renderCalls[1].followDisabled, false);
+  assert.equal(renderCalls[1].followChecked, true);
+});
+
 test('a stale clock reply cannot issue a memory read against the new runner', async () => {
   const { controller, runtime, renderCalls } = createHarness(true);
   let reads = 0;

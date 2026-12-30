@@ -31,9 +31,10 @@ import { getBackendDef } from '../components/sim/runtime/backend_defs';
 import { LiveVcdParser } from '../components/sim/runtime/live_vcd_parser';
 import { createControllerRegistry } from './controllers/registry';
 import { createEventLogger } from '../components/watch/lib/event_logger';
+import { SystemOverview } from '../components/overview/controller';
 import type { AppState } from '../types/state';
 
-export function startMainApp() {
+export async function startMainApp() {
   const dom = createDomRefs(document);
   const runtime = createRuntimeContext(() => new LiveVcdParser());
   const state = createInitialState() as AppState;
@@ -103,7 +104,8 @@ export function startMainApp() {
     p5Ctor: (globalThis as { p5?: unknown }).p5
   });
 
-  return startApp({
+  const overview = runtime.overview = new SystemOverview(runtime, state, controllers);
+  const started = await startApp({
     dom,
     state,
     runtime,
@@ -154,4 +156,9 @@ export function startMainApp() {
     log,
     app: controllers
   });
+  if (started) {
+    overview.initialize();
+    registerUiBinding(() => overview.dispose());
+  }
+  return started;
 }

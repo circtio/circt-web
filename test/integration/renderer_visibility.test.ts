@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
-import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { openSettings, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
 type Counts = Record<string, number>;
 
@@ -107,6 +107,7 @@ test('hidden panels stop rendering during live simulation and resume on demand',
     }
   });
   // Keep the UI responsive even on a slow software backend.
+  await openSettings(page);
   await page.fill('#runBatch', '20');
   await page.fill('#uiUpdateCycles', '20');
   await page.click('#runBtn');
@@ -131,6 +132,11 @@ test('hidden panels stop rendering during live simulation and resume on demand',
       await page.waitForSelector('#componentVisual canvas', { timeout: 90000 });
       await page.waitForFunction(() => document.querySelector('#componentGraphMeta')?.textContent?.includes('layout=elk'));
       await page.click('#componentGraphZoomInBtn');
+      const live = await samplePanel(page, tab);
+      assert.ok(live['componentGraphTab:activity'] > 0, 'live activity reaches the worker without VCD recording');
+      assert.equal(live['componentGraphTab:geometry'] || 0, 0, 'untraced updates reuse the layout');
+      assert.equal(live['componentGraphTab:render:componentConnectionBody'] || 0, 0, 'static connections are reused');
+      assert.match(await page.innerText('#traceStatus'), /Trace disabled/);
     }
     if (tab === 'editorTab') {
       await page.waitForSelector('#editorTerminalOutput canvas');
@@ -152,6 +158,8 @@ test('hidden panels stop rendering during live simulation and resume on demand',
   await page.click('#terminalToggleBtn');
   const after = await samplePanel(page);
   assert.equal(await page.locator('#terminalOutput canvas, #editorTerminalOutput canvas').count(), 0);
+  assert.equal(after['ioTab:render:apple2DebugBody'] || 0, 0, 'collapsed signals table should stay idle');
+  await page.click('.io-details summary');
   await page.click('#traceStartBtn');
   await page.waitForFunction(() => document.querySelector('#traceStatus')?.textContent?.includes('Trace enabled'));
   const tracing = await samplePanel(page);

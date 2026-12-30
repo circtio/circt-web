@@ -141,8 +141,8 @@ export function bindCoreBindings({
     let collapsed = compact.matches;
     if (!collapsed) {
       try {
-        collapsed = globalWindow.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
-      } catch { /* Storage may be unavailable. */ }
+        collapsed = globalWindow.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) !== '0';
+      } catch { collapsed = true; }
     }
     shell.setSidebarCollapsed(collapsed);
   });

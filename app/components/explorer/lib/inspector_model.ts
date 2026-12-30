@@ -242,7 +242,8 @@ export function resolveNodeSignalRef({
 
   const signal = lookup.get(localName) || null;
   if (signal) {
-    const liveName = signal.liveName || signal.fullName || null;
+    // A declared port can be structural only, e.g. wider than a sample.
+    const liveName = signal.liveName;
     return {
       name: localName,
       liveName,
@@ -292,7 +293,8 @@ export function collectExprSignalNames(
     return out;
   }
 
-  if (exprRecord.type === 'signal' && typeof exprRecord.name === 'string' && exprRecord.name.trim()) {
+  if ((exprRecord.type === 'signal' || exprRecord.kind === 'signal') &&
+      typeof exprRecord.name === 'string' && exprRecord.name.trim()) {
     out.add(exprRecord.name.trim());
     if (out.size >= maxSignals) {
       return out;
@@ -473,10 +475,14 @@ export function collectConnectionRows(
       if (!connectionRecord) {
         continue;
       }
+      const pin = `${instanceName}.${String(connectionRecord.port_name || connectionRecord.port || '?')}`;
+      const net = summarizeExpr(connectionRecord.signal);
+      if (pin === net) continue; // The output pin itself names the net.
+      const input = connectionRecord.direction === 'in';
       rows.push({
         type: 'port',
-        source: `${instanceName}.${String(connectionRecord.port_name || connectionRecord.port || '?')}`,
-        target: String(connectionRecord.signal || '?'),
+        source: input ? net : pin,
+        target: input ? pin : net,
         details: String(connectionRecord.direction || '?')
       });
     }

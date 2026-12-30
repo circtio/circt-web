@@ -1,3 +1,7 @@
+import { pipelinePreset } from '../../rv32_pipeline/preset';
+import { sparcPreset } from '../../sparc64/preset';
+import { ao486Preset } from '../../ao486/preset';
+import { views } from '../../overview/lib/catalog';
 import {
   GENERATED_RUNNER_PRESETS,
   GENERATED_RUNNER_ORDER,
@@ -29,6 +33,8 @@ function samplePathForPreset(preset: Unsafe = null) {
   if (!preset || typeof preset !== 'object') {
     return '';
   }
+  // Compiled-only boards have a pin directory, not an interpreter sample.
+  if (preset.simulators && !preset.simulators.interpreter) return '';
   if (preset.usesManualIr) {
     return asString(preset.samplePath, '');
   }
@@ -41,13 +47,16 @@ const GENERIC_PRESET = Object.freeze({
   label: 'Generic IR Runner',
   sampleLabel: 'CPU (examples/8bit/hdl/cpu)',
   samplePath: './assets/fixtures/cpu/ir/cpu_lib_hdl.json',
-  preferredTab: 'vcdTab',
+  preferredTab: 'ioTab',
   enableApple2Ui: false,
   usesManualIr: true
 });
 
 const mergedPresets: Record<string, Unsafe> = {
   generic: GENERIC_PRESET,
+  ao486: ao486Preset,
+  sparc64: sparcPreset,
+  riscv_pipeline: pipelinePreset,
   ...(GENERATED_RUNNER_PRESETS && typeof GENERATED_RUNNER_PRESETS === 'object' ? GENERATED_RUNNER_PRESETS : {})
 };
 
@@ -56,7 +65,7 @@ const generatedOrder = Array.isArray(GENERATED_RUNNER_ORDER)
   : Object.keys(mergedPresets);
 
 export const RUNNER_ORDER = Object.freeze(
-  uniqueTokens(['generic', ...generatedOrder]).filter((id) => mergedPresets[id])
+  uniqueTokens(['generic', ...generatedOrder, 'ao486', 'sparc64', 'riscv_pipeline']).filter((id) => mergedPresets[id])
 );
 
 const normalizedPresets: Record<string, Unsafe> = {};
@@ -77,9 +86,11 @@ export const DEFAULT_RUNNER_PRESET_ID = RUNNER_ORDER.includes(GENERATED_DEFAULT_
 // Direct links can only name a built-in board present in this build.
 // Never treat arbitrary URL input as a cartridge, WASM module or IR path.
 export function startupRunnerId(search: string, fallback: string): string {
-  const requested = new URLSearchParams(search).get('runner');
+  const params = new URLSearchParams(search);
+  const requested = params.get('runner');
+  if (requested === 'generic' && Object.hasOwn(views, params.get('view') ?? '')) return 'generic';
   return requested && RUNNER_ORDER.includes(requested) &&
-    ['cpu', 'apple2', 'mos6502', 'riscv', 'riscv_linux', 'gameboy'].includes(requested)
+    ['cpu', 'apple2', 'mos6502', 'riscv', 'riscv_linux', 'gameboy', 'ao486', 'sparc64', 'riscv_pipeline'].includes(requested)
     ? requested
     : fallback;
 }

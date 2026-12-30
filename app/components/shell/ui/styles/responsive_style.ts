@@ -39,7 +39,7 @@ export const SHELL_RESPONSIVE_STYLE = String.raw`
     .workspace-header .transport { justify-content: flex-end; grid-column: 2 / -1; }
   }
   @media (max-width: 760px), (min-width: 901px) and (max-width: 1030px) {
-    .dashboard-layout-root, #ioTab.dashboard-layout-root {
+    .dashboard-layout-root {
       --dashboard-columns: 1;
       grid-template-columns: minmax(0, 1fr);
     }

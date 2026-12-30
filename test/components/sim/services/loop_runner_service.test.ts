@@ -2,22 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createSimLoopRunnerService } from '../../../../app/components/sim/services/loop_runner_service';
+import { setRunSpeed } from '../../../../app/components/sim/services/speed';
 
 function createHarness({
   runBatch = '10',
   uiUpdateCycles = '10',
   nowSequence = null,
+  clock = Date.now,
+  ioEnabled = true,
   stopAt = null,
   traceEnabled = false
 }: {
   runBatch?: string | number;
   uiUpdateCycles?: string | number;
   nowSequence?: number[] | null;
+  clock?: () => number;
+  ioEnabled?: boolean;
   stopAt?: number | null;
   traceEnabled?: boolean;
 } = {}) {
   const calls: string[] = [];
   const runCalls: number[] = [];
+  const frames: Array<() => void> = [];
   const dom = {
     stepTicks: { value: '1' },
     runBatch: { value: String(runBatch) },
@@ -59,7 +65,7 @@ function createHarness({
   const nowValues = Array.isArray(nowSequence) ? nowSequence.slice() : null;
   const nowMs = () => {
     if (!nowValues || nowValues.length === 0) {
-      return Date.now();
+      return clock();
     }
     if (nowValues.length === 1) {
       return nowValues[0];
@@ -71,7 +77,7 @@ function createHarness({
     dom,
     state,
     runtime,
-    isApple2UiEnabled: () => true,
+    isApple2UiEnabled: () => ioEnabled,
     refreshStatus: () => calls.push('refreshStatus'),
     updateApple2SpeakerAudio: () => calls.push('updateApple2SpeakerAudio'),
     setCycleState: (v: number) => {
@@ -97,15 +103,17 @@ function createHarness({
     refreshMemoryView: () => calls.push('refreshMemoryView'),
     isComponentTabActive: () => state.activeTab === 'componentGraphTab',
     refreshActiveComponentTab: () => calls.push('refreshActiveComponentTab'),
-    requestFrame: () => calls.push('requestFrame'),
+    requestFrame: (next: () => void) => { calls.push('requestFrame'); frames.push(next); },
     nowMs
   });
 
-  return { controller, dom, state, runtime, calls, runCalls };
+  return { controller, dom, state, runtime, calls, runCalls, frames };
 }
 
 test('runFrame skips follower refresh work while trace is disabled', () => {
+  let now = 0;
   const { controller, state, calls, runCalls } = createHarness({
+    clock: () => now,
     runBatch: '7',
     uiUpdateCycles: '14'
   });
@@ -117,6 +125,7 @@ test('runFrame skips follower refresh work while trace is disabled', () => {
   assert.equal(calls.includes('refreshWatchTable'), false);
   assert.equal(calls.includes('refreshApple2Screen'), false);
 
+  now = 17;
   controller.runFrame();
   assert.deepEqual(runCalls, [7, 7]);
   assert.equal(state.cycle, 14);
@@ -128,13 +137,16 @@ test('runFrame skips follower refresh work while trace is disabled', () => {
 });
 
 test('runFrame refreshes follower views when trace is enabled', () => {
+  let now = 0;
   const { controller, state, calls, runCalls } = createHarness({
+    clock: () => now,
     runBatch: '7',
     uiUpdateCycles: '14',
     traceEnabled: true
   });
 
   controller.runFrame();
+  now = 17;
   controller.runFrame();
 
   assert.deepEqual(runCalls, [7, 7]);
@@ -157,6 +169,157 @@ test('runFrame re-reads cycles/frame from DOM each frame', () => {
   controller.runFrame();
 
   assert.deepEqual(runCalls, [5, 9]);
+});
+
+test('direct Apple II clock serializes queued keys and waits for the guest strobe', () => {
+  const { controller, runtime, state, calls } = createHarness();
+  state.apple2.ioConfig = { keyboard: { mode: 'apple2_special' } };
+  let data = 1, clk = 1, ticks = 0, clear = false;
+  const samples: { inputSent?: boolean; key_cleared?: boolean }[] = [];
+  const bits: number[] = [];
+  Object.assign(runtime, { overview: { sample: (_cycle: number, result: object) => samples.push(result) } });
+  Object.assign(runtime.sim, {
+    has_signal: (name: string) => ['ps2_clk', 'ps2_data', 'k', 'read_key'].includes(name),
+    poke(name: string, value: number) {
+      if (name === 'ps2_data') data = value;
+      if (name === 'ps2_clk') {
+        if (clk && !value) bits.push(data);
+        clk = value;
+      }
+    },
+    runner_run_cycles(count: number) {
+      ticks += count;
+      return { cycles_run: count, key_cleared: clear, speaker_toggles: 0, text_dirty: false };
+    }
+  });
+  controller.queueApple2Key('a');
+  controller.queueApple2Key('?');
+  controller.queueApple2Key('b');
+  assert.ok(calls.some(message => message.includes('keyboard ROM')));
+  controller.runApple2Cycles(12);
+  assert.ok(!samples[0].inputSent);
+  controller.runApple2Cycles(10);
+  assert.equal(samples[1].inputSent, true);
+  // Set 2 A (0x1c), low bit first, odd parity, start and stop framing.
+  assert.deepEqual(bits, [0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1]);
+  controller.runApple2Cycles(500);
+  assert.equal(bits.length, 11);
+  assert.deepEqual(state.apple2.keyQueue, [66]);
+  clear = true;
+  controller.runApple2Cycles(1);
+  assert.equal(samples[3].key_cleared, true);
+  clear = false;
+  controller.runApple2Cycles(22);
+  assert.equal(bits.length, 22);
+  assert.deepEqual(state.apple2.keyQueue, []);
+  assert.equal(ticks, 545);
+  assert.equal(state.cycle, ticks);
+});
+
+test('Apple II video ownership does not fabricate a keyboard acknowledgement on Verilator', () => {
+  const { controller, runtime, state } = createHarness();
+  state.apple2.ioConfig = { keyboard: { mode: 'apple2_special' } };
+  const samples: { inputSent?: boolean; key_cleared?: boolean }[] = [];
+  Object.assign(runtime, { overview: { sample: (_cycle: number, result: object) => samples.push(result) } });
+  Object.assign(runtime.sim, {
+    has_signal: (name: string) => ['ps2_clk', 'ps2_data', 'ram_addr'].includes(name),
+    poke() {},
+    peek: () => 0x0400
+  });
+  controller.queueApple2Key('A');
+  controller.queueApple2Key('B');
+  controller.runApple2Cycles(22);
+  controller.runApple2Cycles(64);
+  assert.deepEqual(state.apple2.keyQueue, [66]);
+  controller.runApple2Cycles(23);
+  assert.equal(samples.filter(sample => sample.inputSent).length, 2);
+  assert.ok(samples.every(sample => !sample.key_cleared));
+  assert.deepEqual(state.apple2.keyQueue, []);
+});
+
+test('Slow clocks generic IR one tick at a time and Step always uses its configured size', async () => {
+  let now = 0;
+  const { controller, runtime, state, dom, frames, runCalls } = createHarness({
+    ioEnabled: false, clock: () => now
+  });
+  const samples: number[] = [];
+  Object.assign(runtime, { overview: { sample: (cycle: number) => samples.push(cycle) } });
+  Object.assign(runtime.sim, { run_ticks: (ticks: number) => runCalls.push(ticks) });
+  setRunSpeed(runtime, 'slow');
+  controller.runFrame();
+  now = 100;
+  frames.shift()!();
+  assert.equal(state.cycle, 1);
+  now = 125;
+  frames.shift()!();
+  assert.equal(state.cycle, 2);
+  assert.equal(runtime.throughput.cyclesPerSecond, 8);
+  dom.stepTicks.value = '19';
+  await controller.stepSimulation();
+  frames.shift()!();
+  assert.equal(state.running, false);
+  assert.equal(state.cycle, 21);
+  assert.deepEqual(samples, [1, 2, 21]);
+  assert.deepEqual(runCalls, [1, 1, 19]);
+  assert.equal(dom.runBatch.value, '10');
+});
+
+test('a running schematic receives untraced samples even below the configured UI interval', () => {
+  let now = 0;
+  const { controller, state, calls } = createHarness({ uiUpdateCycles: 20000, clock: () => now });
+  state.activeTab = 'componentGraphTab';
+  controller.runFrame();
+  now = 20;
+  controller.runFrame();
+  now = 100;
+  controller.runFrame();
+  assert.equal(calls.filter(name => name === 'refreshActiveComponentTab').length, 2);
+});
+
+test('Slow publishes each accepted worker result once and switches back to Normal without a reset', async () => {
+  let now = 0;
+  const { controller, state, runtime, frames, calls } = createHarness({ clock: () => now });
+  const samples: number[] = [];
+  Object.assign(runtime, { overview: { sample: (cycle: number) => samples.push(cycle) } });
+  Object.assign(runtime.sim, { advance: async ({ count }: { count: number }) => ({ cycles_run: count }) });
+  setRunSpeed(runtime, 'slow');
+  controller.runFrame();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(samples, [1]);
+  now = 100;
+  for (const draw of frames.splice(0)) draw();
+  assert.equal(state.cycle, 1);
+  assert.ok(calls.includes('refreshApple2Screen'));
+  now = 125;
+  frames.shift()!();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(samples, [1, 2]);
+  setRunSpeed(runtime, 'normal');
+  now = 130;
+  for (const draw of frames.splice(0)) draw();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(samples, [1, 2, 12]);
+  assert.equal(state.running, true);
+});
+
+test('keyboard activity indicates accepted UART and mapped writes, once per input', () => {
+  const { controller, state, runtime } = createHarness();
+  let events = 0;
+  Object.assign(runtime, { overview: { sentInput: () => { events++; } } });
+  Object.assign(state.apple2.ioConfig, { keyboard: { mode: 'uart' } });
+  Object.assign(runtime.sim, { runner_riscv_uart_receive_bytes: () => false });
+  controller.queueApple2Key('a');
+  assert.equal(events, 0);
+  Object.assign(runtime.sim, { runner_riscv_uart_receive_bytes: () => true });
+  controller.queueApple2Key('a');
+  assert.equal(events, 1);
+  Object.assign(state.apple2.ioConfig, { keyboard: { mode: 'memory_mapped', dataAddr: 0, strobeAddr: 1 } });
+  Object.assign(runtime.sim, { memory_write_byte: () => true });
+  controller.queueApple2Key('a');
+  assert.equal(events, 2);
+  Object.assign(runtime.sim, { queueInput: () => {} });
+  controller.queueApple2Key('a');
+  assert.equal(events, 3);
 });
 
 test('runFrame updates cycles-per-second sampling', () => {
@@ -287,6 +450,8 @@ test('Game Boy presents every completed LCD frame even between debugger refreshe
 test('a Game Boy worker packet samples each debugger boundary but presents only the final status', () => {
   const { controller, runtime, state, calls } = createHarness({ runBatch: 20000, uiUpdateCycles: 20000 });
   const inputs: number[] = [];
+  const pins: number[] = [];
+  Object.assign(runtime, { overview: { sample: (_: number, result: { joystick: number }) => pins.push(result.joystick) } });
   Object.assign(runtime, { gameboy: {
     pad: { advance: (_dots: number, mask: number) => inputs.push(mask) },
     runWorker(_batch: number, _now: number, consume: (sample: object) => void) {
@@ -302,11 +467,43 @@ test('a Game Boy worker packet samples each debugger boundary but presents only 
   assert.equal(state.cycle, 70224);
   assert.equal(state.uiCyclesPending, 10224);
   assert.deepEqual(inputs, [1, 1, 1, 0]);
+  assert.deepEqual(pins, [254, 254, 254, 255]);
   assert.equal(calls.filter(name => name === 'refreshWatchTable').length, 3);
   assert.equal(calls.filter(name => name === 'drainTrace').length, 3);
   assert.equal(calls.filter(name => name === 'refreshApple2Debug').length, 1);
   assert.equal(calls.filter(name => name === 'refreshStatus').length, 1);
   assert.equal(calls.filter(name => name === 'requestFrame').length, 1);
+});
+
+test('Game Boy Slow and Max use the exact worker and Normal resumes the LCD clock', async () => {
+  let now = 0;
+  const { controller, runtime, state, frames } = createHarness({ runBatch: 20000, clock: () => now });
+  const batches: number[] = [];
+  const starts: number[] = [];
+  const board = {
+    canDebug: true,
+    pad: { advance() {} },
+    async advance({ count }: { count: number }) {
+      batches.push(count);
+      if (batches.length === 2) setRunSpeed(runtime, 'normal');
+      return { cycles_run: count, joystick: 255 };
+    },
+    runWorker() {
+      starts.push(state.cycle);
+      return true;
+    }
+  };
+  Object.assign(runtime, { gameboy: board });
+  setRunSpeed(runtime, 'slow');
+  controller.runFrame();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(batches, [8739]);
+  setRunSpeed(runtime, 'max');
+  now = 1;
+  for (const frame of frames.splice(0)) frame();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(batches, [8739, 20000]);
+  assert.deepEqual(starts, [28739]);
 });
 
 test('a traced Game Boy packet updates the visible schematic once while keeping all clock samples', () => {
@@ -329,8 +526,9 @@ test('a traced Game Boy packet updates the visible schematic once while keeping 
   assert.ok(calls.indexOf('refreshActiveComponentTab') > calls.lastIndexOf('drainTrace'));
 });
 
-test('worker batches continue without presentation callbacks and stop exactly at a breakpoint', async () => {
+test('Max worker batches continue without presentation callbacks and stop exactly at a breakpoint', async () => {
   const { controller, state, runtime, calls } = createHarness({ stopAt: 23 });
+  setRunSpeed(runtime, 'max');
   let batches = 0;
   Object.assign(runtime.sim, {
     async advance({ count }: { count: number }) {

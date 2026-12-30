@@ -1,4 +1,7 @@
+import { idleApple2Keyboard } from './apple2_keyboard';
+
 interface ResetTarget {
+  runner_kind?(): string | null;
   runner_run_cycles?(count: number, key: number, ready: boolean): unknown;
   run_ticks?(count: number): void;
   has_signal(name: string): boolean;
@@ -17,6 +20,7 @@ export function resetBoard(sim: ResetTarget, releaseCycles: number) {
     if (sim.runner_run_cycles) sim.runner_run_cycles(cycles, 0, false);
     else sim.run_ticks?.(cycles);
   };
+  if (sim.runner_kind?.() === 'apple2' && sim.has_signal('ps2_clk')) idleApple2Keyboard(sim);
   sim.poke('reset', 1);
   run(1);
   sim.poke('reset', 0);

@@ -22,11 +22,11 @@ export const DASHBOARD_ROOT_CONFIGS = [
   },
   {
     key: 'ioTab',
-    selector: '#ioTab',
-    panelSelector: '.subpanel',
-    flattenPanels: true,
+    selector: '#ioTab .io-layout',
+    panelSelector: ':scope > .subpanel',
+    flattenPanels: false,
     staticSelectors: [],
-    cleanupSelectors: ['.io-layout']
+    cleanupSelectors: []
   },
   {
     key: 'vcdTab',

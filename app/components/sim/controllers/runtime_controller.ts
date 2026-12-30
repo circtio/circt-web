@@ -121,7 +121,7 @@ export function createSimRuntimeController({
 
     const preset = currentRunnerPreset();
     if (preset && !supportsRunnerBackend(preset, backend)) {
-      throw new Error(backend + ' has no simulator for ' + preset.id + '. Select the interpreter.');
+      throw new Error(backend + ' has no simulator for ' + preset.id + '. Select ' + (preset.preferredBackend || 'interpreter') + '.');
     }
     const binding = preset?.simulators?.[backend];
     if (binding) {

@@ -58,6 +58,8 @@ const RUNNER_KIND_MOS6502 = 2;
 const RUNNER_KIND_GAMEBOY = 3;
 const RUNNER_KIND_CPU8BIT = 4;
 const RUNNER_KIND_RISCV = 5;
+const RUNNER_KIND_SPARC64 = 6;
+const RUNNER_KIND_AO486 = 7;
 
 const RUNNER_MEM_OP_LOAD = 0;
 const RUNNER_MEM_OP_READ = 1;
@@ -457,7 +459,12 @@ export class WasmIrSimulator {
     if (!csv) {
       return [];
     }
-    return csv.split(',').filter(Boolean);
+    const ports = csv.split(',').filter(Boolean);
+    // Two auxiliary AO486 trace buses are 64 bits wide. The web snapshot
+    // and sampled pin ABI carry 32 bits per signal.
+    return this.runner_kind() === 'ao486'
+      ? ports.filter((name: string) => name !== 'trace_cs_cache' && name !== 'trace_fetch_bytes')
+      : ports;
   }
 
   get_signal_idx(name: Unsafe) {
@@ -903,6 +910,8 @@ export class WasmIrSimulator {
     if (raw === RUNNER_KIND_CPU8BIT) {
       return 'cpu8bit';
     }
+    if (raw === RUNNER_KIND_SPARC64) return 'sparc64';
+    if (raw === RUNNER_KIND_AO486) return 'ao486';
     if (raw === RUNNER_KIND_RISCV) {
       return 'riscv';
     }
@@ -1103,6 +1112,40 @@ export class WasmIrSimulator {
     return this.runnerProbe(RUNNER_PROBE_FRAME_COUNT) >>> 0;
   }
 
+  // Some interpreter builds mirror 128 MiB of RV32 RAM into an 8 MiB
+  // instruction store. Large images can overwrite their own entry point
+  // in the mirror. Check the uploaded image before opting into single
+  // cycles, so engines with a full-size instruction store stay batched.
+  riscvInstructionSync(offsets: number[]): (() => void) | undefined {
+    if (this.backend.id !== 'interpreter' || this.runner_kind() !== 'riscv') return;
+    const differs = offsets.some(address => {
+      const ram = this.runnerMemRead(RUNNER_MEM_SPACE_MAIN, address, 4);
+      const rom = this.runnerMemRead(RUNNER_MEM_SPACE_ROM, address, 4);
+      return ram.length === 4 && rom.length === 4 && ram.some((byte, i) => byte !== rom[i]);
+    });
+    if (!differs) return;
+    const addr = this.get_signal_idx('inst_addr');
+    const data = this.get_signal_idx('inst_data');
+    if (addr < 0 || data < 0) throw new Error('RISC-V instruction pins unavailable');
+    const bytes = new Uint8Array(4);
+    const word = new DataView(bytes.buffer);
+    return () => {
+      // Use the settled fetch address, including any page-table translation.
+      // Raw RAM accesses bypass MMIO. Rewriting the identical word updates
+      // only the aliased instruction copy, without changing guest memory.
+      const address = this.peek_by_idx(addr) >>> 0;
+      const read = this.runnerMemRead(RUNNER_MEM_SPACE_MAIN, address, 4, 0, bytes);
+      if (read.length !== 4) throw new Error('RISC-V instruction fetch unavailable');
+      const instruction = word.getUint32(0, true);
+      if ((this.peek_by_idx(data) >>> 0) === instruction) return;
+      if (this.runnerMemTransfer(RUNNER_MEM_OP_WRITE, RUNNER_MEM_SPACE_MAIN, address, bytes) !== 4) {
+        throw new Error('RISC-V instruction mirror update failed');
+      }
+      this.poke_by_idx(data, instruction);
+      this.evaluate();
+    };
+  }
+
   runner_riscv_uart_tx_len() {
     if (typeof this.runnerProbe !== 'function') {
       return 0;
@@ -1205,7 +1248,7 @@ export class WasmIrSimulator {
 
   memory_mode() {
     const kind = this.runner_kind();
-    if (kind === 'apple2' || kind === 'mos6502' || kind === 'cpu8bit' || kind === 'riscv') {
+    if (kind === 'apple2' || kind === 'mos6502' || kind === 'cpu8bit' || kind === 'riscv' || kind === 'ao486' || kind === 'sparc64') {
       return kind;
     }
     return null;

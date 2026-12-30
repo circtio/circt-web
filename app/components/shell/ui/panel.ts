@@ -2,11 +2,13 @@ import { LitElement } from 'lit';
 import { SHELL_BASE_STYLE } from './styles/base_style';
 import { SHELL_RESPONSIVE_STYLE } from './styles/responsive_style';
 import { SHELL_THEME_STYLE } from './styles/theme_style';
+import { OVERVIEW_STYLE } from '../../overview/ui/style';
 
 const SHELL_STYLE_TEXT = [
   SHELL_BASE_STYLE,
   SHELL_RESPONSIVE_STYLE,
-  SHELL_THEME_STYLE
+  SHELL_THEME_STYLE,
+  OVERVIEW_STYLE
 ].join('\n\n');
 
 class RhdlAppShell extends LitElement {

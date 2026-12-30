@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createExplorerInspectorController } from '../../../../app/components/explorer/controllers/inspector_controller';
+import { buildComponentModel } from '../../../../app/components/explorer/lib/model_utils';
 
 function createNoopRenderers() {
   const noop = () => {};
@@ -70,6 +71,22 @@ test('explorer inspector resolveNodeSignalRef resolves live names from lookup', 
   });
 });
 
+test('a module derived from flat IR displays its exported internal nets', () => {
+  const model = buildComponentModel({ names: ['alu__sum'] });
+  const controller = createExplorerInspectorController({
+    dom: {},
+    state: { components: {} } as unknown as Parameters<typeof createExplorerInspectorController>[0]['state'],
+    runtime: {},
+    ...createNoopRenderers()
+  });
+  const alu = model.nodes.get(model.pathMap!.get('alu')!)!;
+  const elements = controller.createSchematicElements(model, alu, true);
+  assert.ok(elements.some(element => {
+    const { data } = element as { data: Record<string, unknown> };
+    return data.nodeRole === 'net' && data.liveName === 'alu__sum';
+  }));
+});
+
 test('layout and viewport changes reuse static connections until a source or selection changes', () => {
   const schematicBundleByPath = new Map();
   let renders = 0;
@@ -115,4 +132,99 @@ test('schematic probes distinguish an unexposed IR net from a measured zero', ()
   assert.equal(inspector.signalLiveValueByName('core__pc'), null);
   assert.equal(inspector.signalLiveValueByName('pc'), 0);
   assert.deepEqual(reads, ['pc']);
+});
+
+test('RTL RV32 read inputs released before sampling are distinct from an observed zero', () => {
+  const inspector = createExplorerInspectorController({
+    dom: {},
+    state: { components: {} } as unknown as Parameters<typeof createExplorerInspectorController>[0]['state'],
+    runtime: {
+      sim: { features: { sampledPins: true }, runner_kind: () => 'riscv', has_signal: () => true, peek: () => 0 }
+    },
+    ...createNoopRenderers()
+  });
+  assert.equal(inspector.signalLiveValueByName('inst_data'), null);
+  assert.equal(inspector.signalLiveValueByName('data_rdata'), null);
+  assert.equal(inspector.signalLiveValueByName('data_wdata'), 0);
+  assert.equal(inspector.signalLiveValueByName('data_re'), 0);
+});
+
+test('live signal rows share the exact schematic snapshot, including unexposed pins', () => {
+  const reads: string[] = [];
+  let rows: unknown[] = [];
+  const model = buildComponentModel({ names: ['clk', 'pc', 'rx'] });
+  const controller = createExplorerInspectorController({
+    dom: {},
+    state: { components: {} } as unknown as Parameters<typeof createExplorerInspectorController>[0]['state'],
+    runtime: { sim: { peek(name) { reads.push(name); return 17; } } },
+    ...createNoopRenderers(),
+    renderComponentLiveSignalsView(_dom, data) {
+      rows = (data.signals as { value: unknown }[]).map(row => row.value);
+    }
+  });
+  controller.renderComponentLiveSignals(model.nodes.get(model.rootId!)!, new Map([['clk', 0], ['pc', null]]));
+  assert.deepEqual(reads, ['rx']);
+  assert.deepEqual(rows, [0, null, 17]);
+});
+
+test('sampled pin backends follow direct outputs across modules without guessing through logic or width changes', () => {
+  const model = buildComponentModel({
+    ir: {
+      ports: ['audio', 'sample', 'flags', 'masked'].map(name => ({ name, width: 8, direction: 'out' })),
+      assigns: [
+        { target: 'audio', expr: { kind: 'signal', name: 'core.snd', width: 8 } },
+        { target: 'sample', expr: { kind: 'signal', name: 'core.direct', width: 8 } },
+        { target: 'flags', expr: { kind: 'signal', name: 'core.wide', width: 16 } },
+        { target: 'masked', expr: { kind: 'op', name: 'core.bits', width: 8 } }
+      ],
+      children: [{
+        name: 'core',
+        ports: [{ name: 'snd', width: 8 }, { name: 'direct', width: 8 }, { name: 'wide', width: 16 }, { name: 'bits', width: 8 }],
+        assigns: [{ target: 'snd', expr: { kind: 'signal', name: 'apu.left', width: 8 } }],
+        children: [{ name: 'apu', ports: [{ name: 'left', width: 8 }] }]
+      }]
+    }
+  });
+  const pins = new Map([['audio', 13], ['core__direct', 23], ['sample', 63], ['flags', 9], ['masked', 35]]);
+  const inspector = createExplorerInspectorController({
+    dom: {},
+    state: { components: { model } } as unknown as Parameters<typeof createExplorerInspectorController>[0]['state'],
+    runtime: {
+      sim: { features: { sampledPins: true }, has_signal: name => pins.has(name), peek: name => pins.get(name) }
+    },
+    ...createNoopRenderers()
+  });
+  assert.equal(inspector.signalLiveValueByName('core__apu__left'), 13);
+  assert.equal(inspector.signalLiveValueByName('core__direct'), 23, 'native measurements take precedence');
+  assert.equal(inspector.signalLiveValueByName('core__wide'), null);
+  assert.equal(inspector.signalLiveValueByName('core__bits'), null);
+  pins.delete('audio');
+  assert.equal(inspector.signalLiveValueByName('core__apu__left'), null);
+});
+
+test('direct input connections are measured across nested ports on pin-only hardware', () => {
+  const input = (name: string, width = 1) => ({ name, direction: 'in', width });
+  const connection = (port_name: string, name: string) => ({
+    port_name, direction: 'in', signal: { name, kind: 'signal', width: 1 }
+  });
+  const model = buildComponentModel({
+    ir: {
+      ports: [input('ps2_data')],
+      instances: [{ name: 'keyboard', connections: [connection('din', 'ps2_data'), connection('word', 'ps2_data')] }],
+      children: [{
+        name: 'keyboard', ports: [input('din'), input('word', 8)],
+        instances: [{ name: 'receive', connections: [connection('bit', 'din')] }],
+        children: [{ name: 'receive', ports: [input('bit')] }]
+      }]
+    }
+  });
+  const inspector = createExplorerInspectorController({
+    dom: {},
+    state: { components: { model } } as unknown as Parameters<typeof createExplorerInspectorController>[0]['state'],
+    runtime: { sim: { features: { sampledPins: true }, has_signal: name => name === 'ps2_data', peek: () => 1 } },
+    ...createNoopRenderers()
+  });
+  assert.equal(inspector.signalLiveValueByName('keyboard__din'), 1);
+  assert.equal(inspector.signalLiveValueByName('keyboard__receive__bit'), 1);
+  assert.equal(inspector.signalLiveValueByName('keyboard__word'), null);
 });

@@ -13,6 +13,7 @@ interface ModelRuntimeState {
     model: ComponentModel | null;
     selectedNodeId: string | null;
     graphFocusId: string | null;
+    graphSelectedId?: string | null;
     graphShowChildren: boolean;
     graphLastTap: { nodeId: string; timeMs: number } | null;
     graphHighlightedSignal: { signalName: string | null; liveName: string | null } | null;
@@ -38,9 +39,7 @@ function requireFn(name: string, fn: unknown): void {
 function clearGraphState(components: ModelRuntimeState['components']): void {
   components.graphFocusId = null;
   components.graphShowChildren = false;
-  components.graphLastTap = null;
-  components.graphHighlightedSignal = null;
-  components.graphLiveValues = new Map<string, string>();
+  resetGraphActivity(components);
 }
 
 function clearModelState(
@@ -57,6 +56,7 @@ function clearModelState(
 
 function resetGraphActivity(components: ModelRuntimeState['components']): void {
   components.graphLastTap = null;
+  components.graphSelectedId = null;
   components.graphHighlightedSignal = null;
   components.graphLiveValues = new Map<string, string>();
 }
@@ -118,7 +118,8 @@ export function createExplorerModelRuntimeService({
 
   function setComponentGraphFocus(nodeId: unknown, showChildren = true): boolean {
     const model = state.components.model;
-    const normalizedId = normalizeNodeId(nodeId);
+    // Explore without a selected block returns to the complete system.
+    const normalizedId = nodeId === null ? model?.rootId : normalizeNodeId(nodeId);
     if (!modelHasNodes(model) || !normalizedId || !model.nodes.has(normalizedId)) {
       return false;
     }

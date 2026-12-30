@@ -27,7 +27,7 @@ test('web app loads in browser without uncaught runtime errors', { timeout: 1200
   });
 
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#simStatus', { timeout: 20000 });
+  await page.waitForSelector('#executionState', { timeout: 20000 });
   await page.waitForTimeout(3000);
 
   const statusText = await page.textContent('#simStatus');

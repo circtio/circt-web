@@ -40,11 +40,13 @@ export function createSimStatusController({
   }
 
   function refreshStatus() {
-    dom.gameboyPanel?.sync(runtime.gameboy ?? null, state.running, state.activeTab === 'ioTab',
+    dom.gameboyPanel?.sync(runtime.gameboy ?? null, state.running, state.activeTab === 'ioTab' || !!runtime.overview?.inset,
       runtime.throughput?.cyclesPerSecond);
     const snapshot = runtimeService.describeStatus(dom.clockSignal.value);
     setReadoutText(dom.simStatus, snapshot.simStatus);
-    const execution = runtime.workerError ? 'Error' : !runtime.sim ? 'Idle' : state.running ? 'Running' : 'Paused';
+    const execution = runtime.workerError ? 'Error' : !runtime.sim ? 'Idle'
+      : state.running ? 'Running' : runtime.sim.pendingAdvance ? 'Pausing'
+      : runtime.sim.finished ? (runtime.sim.finished === 'passed' ? 'Complete' : 'Error') : 'Paused';
     setReadoutText(dom.executionState, execution);
     setDomProperty(dom.executionState?.dataset, 'state', execution);
     setReadoutText(dom.cycleCount, String(state.cycle));
@@ -57,6 +59,7 @@ export function createSimStatusController({
     if (snapshot.updateIoToggles) {
       updateIoToggleUi();
     }
+    runtime.overview?.sync();
     scheduleReduxUxSync(snapshot.syncReason);
   }
 

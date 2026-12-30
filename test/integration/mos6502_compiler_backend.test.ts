@@ -1,7 +1,8 @@
 import test from 'node:test';
+import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
-import { startBrowserTest, waitForDefaultBin } from './browser_test_harness';
+import { openSettings, startBrowserTest, waitForDefaultBin } from './browser_test_harness';
 
 test('mos6502 runner loads with compiler backend using runner-specific AOT wasm', { timeout: 180000 }, async (t) => {
   const session = await startBrowserTest(t);
@@ -28,7 +29,7 @@ test('mos6502 runner loads with compiler backend using runner-specific AOT wasm'
   });
 
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#simStatus', { timeout: 20000 });
+  await openSettings(page);
 
   await page.waitForFunction(() => {
     const select = document.querySelector('#runnerSelect');
@@ -51,7 +52,13 @@ test('mos6502 runner loads with compiler backend using runner-specific AOT wasm'
     const text = document.querySelector('#simStatus')?.textContent || '';
     return text.includes('Cycle 0');
   }, null, { timeout: 120000 });
-  await waitForDefaultBin(page, './assets/fixtures/mos6502/memory/karateka_mem.rhdlsnap', 0, 120000);
+  const snapshot = './assets/fixtures/mos6502/memory/karateka_mem.rhdlsnap';
+  if (existsSync(new URL('../../' + snapshot, import.meta.url))) {
+    await waitForDefaultBin(page, snapshot, 0, 120000);
+  } else {
+    await waitForDefaultBin(page, 'built-in cycles demo', 0, 120000);
+    assert.match(await page.innerText('#apple2TextScreen'), /ASCII COUNTER/);
+  }
 
   await page.click('#runBtn');
   await page.waitForFunction(() => {

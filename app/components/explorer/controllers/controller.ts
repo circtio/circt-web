@@ -99,12 +99,7 @@ export function createComponentExplorerController({
   });
 
   function setComponentGraphFocus(nodeId: unknown, showChildren = true): void {
-    const normalizedId = String(nodeId || '').trim();
-    if (!normalizedId) {
-      return;
-    }
-
-    const changed = modelController.setComponentGraphFocus(normalizedId, showChildren);
+    const changed = modelController.setComponentGraphFocus(nodeId, showChildren);
     if (!changed) {
       return;
     }
@@ -167,6 +162,8 @@ export function createComponentExplorerController({
       renderComponentInspectorOnly();
     }
     if (plan.renderGraph) {
+      // On reentry there is no previous *visible* sample to compare against.
+      state.components.graphLiveValues.clear();
       graphController.renderComponentGraphPanel();
     }
   }

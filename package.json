@@ -9,6 +9,7 @@
   "type": "module",
   "scripts": {
     "build": "bun run build.ts",
+    "build:dos": "CIRCT_AO486_MEDIA=1 NODE_ENV=production bun run build.ts",
     "build:prod": "NODE_ENV=production bun run build.ts",
     "build:widgets": "NODE_ENV=production bun run tools/build_widgets.ts",
     "verify:bundle": "bun run tools/verify_bundle.ts",
@@ -16,6 +17,7 @@
     "bench:gameboy": "bun run bench/gameboy_wasm_bench.ts",
     "bench:gameboy:live": "bun run bench/gameboy_live_bench.ts",
     "bench:gameboy:tabs": "bun run bench/gameboy_tabs_bench.ts",
+    "bench:overview": "bun run bench/overview_bench.ts",
     "bench:riscv": "bun run bench/riscv_wasm_bench.ts",
     "typecheck": "tsc --noEmit",
     "screenshots": "bun run tools/take_screenshots.ts",

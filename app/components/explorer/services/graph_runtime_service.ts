@@ -67,6 +67,7 @@ interface LocalGraphHandle extends ExplorerGraphLike {
   home?: GraphViewport;
   spatialIndex: SpatialIndex;
   renderList: RenderList;
+  workerGeometry?: RenderList;
   renderLegendOverlay: (palette: ThemePalette) => void;
   containerCssWidth: number;
   containerCssHeight: number;
@@ -86,6 +87,7 @@ interface RenderPanelOptions {
   node: ComponentNode | null;
   model: ComponentModel | null;
   rerender: () => void;
+  signalsOnly?: boolean;
 }
 
 interface DescribePanelOptions {
@@ -141,7 +143,7 @@ export function createExplorerGraphRuntimeService({
   renderComponentViews,
   createSchematicElements,
   signalLiveValueByName,
-  isTraceEnabled = () => true
+  isTraceEnabled = () => false
 }: GraphRuntimeServiceOptions) {
   if (!dom || !state) {
     throw new Error('createExplorerGraphRuntimeService requires dom/state');
@@ -157,6 +159,7 @@ export function createExplorerGraphRuntimeService({
   let graphBuildVersion = 0;
   let graphBuildInFlight: InFlightGraphBuild | null = null;
   let renderWorkerFailed = false;
+  let lastCycle = 0;
 
   function toCssPixelSize(value: unknown, fallback: number): number {
     const numeric = Number(value);
@@ -279,9 +282,15 @@ export function createExplorerGraphRuntimeService({
       return false;
     }
     syncGraphCanvasSize(graph);
-    const renderList = renderListRef || graph.renderList;
     const palette = getThemePalette(state.theme === 'original' ? 'light' : 'dark');
-    graph.renderer.render(renderList, viewport, palette);
+    // ELK positions every provisional element at the origin. Posting those
+    // frames can leave a slow worker drawing a pile of blocks after routing.
+    if (state.components.graphLayoutEngine === 'loading') {
+      graph.controls?.render(palette);
+      return false;
+    }
+    graph.controls?.centerOnOpen();
+    graph.renderer.render(graph.workerGeometry ?? graph.renderList, viewport, palette);
     if (typeof graph.renderLegendOverlay === 'function') {
       graph.renderLegendOverlay(palette);
     }
@@ -352,6 +361,7 @@ export function createExplorerGraphRuntimeService({
     state.components.graphLastTap = null;
     state.components.graphLayoutEngine = 'none';
     state.components.graphElkAvailable = false;
+    state.components.graphLiveValues = new Map();
     renderListRef = null;
   }
 
@@ -449,6 +459,12 @@ export function createExplorerGraphRuntimeService({
       };
       const labelCanvas = addLayer('labels');
       const labelCtx = labelCanvas.getContext('2d');
+      // The offscreen worker can be a frame behind the label canvas. Paint
+      // each net's background with its text so rapidly changing values keep
+      // their contrast. Both layers share the nodes positioned by ELK.
+      const netRenderer = workerRenderer && labelCtx
+        ? createCanvasRenderer(labelCanvas, { externalOverlay: true }) : null;
+      const netLayer: RenderList = { ...renderList, symbols: [], pins: [], wires: [] };
       const legendCanvas = addLayer('legend');
       const legendCtx = legendCanvas.getContext('2d');
       let drawnLegend: { width: number; height: number; theme?: string } | undefined;
@@ -456,8 +472,13 @@ export function createExplorerGraphRuntimeService({
         const ratio = graphHandle?.pixelRatio || pixelRatio;
         const { width, height } = legendCanvas;
         if (labelCtx) {
+          labelCtx.setTransform(1, 0, 0, 1, 0, 0);
+          if (netRenderer) {
+            netRenderer.render(netLayer, {
+              x: viewport.x * ratio, y: viewport.y * ratio, scale: viewport.scale * ratio
+            }, palette);
+          } else labelCtx.clearRect(0, 0, width, height);
           labelCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
-          labelCtx.clearRect(0, 0, width / ratio, height / ratio);
           drawSchematicLabels(labelCtx, renderList, viewport, palette, {
             selectedComponentId: state.components.graphSelectedId, pixelRatio: ratio
           });
@@ -472,6 +493,7 @@ export function createExplorerGraphRuntimeService({
 
       await yieldToBrowser();
       if (!shouldContinueBuild(token, graphKey)) {
+        netRenderer?.destroy();
         renderer.destroy();
         canvas.remove?.();
         labelCanvas.remove();
@@ -505,7 +527,7 @@ export function createExplorerGraphRuntimeService({
       const controls = attachSchematicControls({
         canvas, state, focus: focusNode, list: renderList, viewport, repaint,
         select: () => { renderComponentTree(); renderComponentViews(); },
-        signalValue: signalLiveValueByName, tracing: isTraceEnabled
+        tracing: isTraceEnabled
       });
       const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(repaint) : null;
       resize?.observe(dom.componentVisual);
@@ -521,6 +543,7 @@ export function createExplorerGraphRuntimeService({
         viewport,
         spatialIndex,
         renderList,
+        workerGeometry: netRenderer ? { ...renderList, nets: [] } : undefined,
         renderLegendOverlay,
         containerCssWidth: cssWidth,
         containerCssHeight: cssHeight,
@@ -528,6 +551,7 @@ export function createExplorerGraphRuntimeService({
           layout.abort();
           resize?.disconnect();
           controls?.destroy();
+          netRenderer?.destroy();
           renderer.destroy();
           interactions.destroy();
         }
@@ -541,9 +565,6 @@ export function createExplorerGraphRuntimeService({
       state.components.graph = graphHandle;
       state.components.graphKey = graphKey;
       state.components.graphSelectedId = null;
-      if (!state.components.graphLiveValues) {
-        state.components.graphLiveValues = new Map<string, string>();
-      }
       renderGraphWithViewport(graphHandle);
 
       if (isBuildCurrent(token, graphKey)) {
@@ -574,6 +595,9 @@ export function createExplorerGraphRuntimeService({
           Object.assign(viewport, graphHandle.home);
         }
         workerRenderer?.invalidateLayout();
+        // Samples taken while the loading overlay was visible do not count
+        // as visible transitions on the first routed frame.
+        state.components.graphLiveValues.clear();
         state.components.graphLayoutEngine = 'elk';
         state.components.graphElkAvailable = true;
       } catch {
@@ -641,7 +665,9 @@ export function createExplorerGraphRuntimeService({
     return null;
   }
 
-  function renderComponentVisual({ node, model, rerender }: RenderPanelOptions): { ok: boolean; reason?: string } {
+  function renderComponentVisual({ node, model, rerender, signalsOnly }: RenderPanelOptions): {
+    ok: boolean; reason?: string; snapshot?: ReadonlyMap<string, unknown>;
+  } {
     if (!dom.componentVisual) {
       return { ok: false, reason: 'missing-container' };
     }
@@ -655,9 +681,8 @@ export function createExplorerGraphRuntimeService({
     const graph = ensureComponentGraph(model, rerender);
     if (!graph) {
       if (state.components.graphLayoutEngine === 'loading') {
-        if (!String(dom.componentVisual.textContent || '').trim()) {
-          dom.componentVisual.textContent = SCHEMATIC_LOADING_TEXT;
-        }
+        // The builder owns the loading message. It can yield with canvases
+        // mounted but no graph handle yet. Writing text here removes them.
         return { ok: false, reason: 'graph-loading' };
       }
       dom.componentVisual.textContent = 'Unable to render component schematic.';
@@ -665,7 +690,7 @@ export function createExplorerGraphRuntimeService({
     }
 
     if (dom.componentVisual.clientWidth < 20 || dom.componentVisual.clientHeight < 20) {
-      if (typeof globalThis.requestAnimationFrame === 'function') {
+      if (!signalsOnly && typeof globalThis.requestAnimationFrame === 'function') {
         globalThis.requestAnimationFrame(() => {
           if (state.activeTab === 'componentGraphTab') {
             rerender();
@@ -677,19 +702,38 @@ export function createExplorerGraphRuntimeService({
 
     const renderList = renderListRef || graph.renderList;
 
-    const live = isTraceEnabled();
+    const cycle = Number(state.cycle) || 0;
+    const previous = state.components.graphLiveValues;
+    if (cycle < lastCycle) previous.clear();
+    lastCycle = cycle;
+    // Multiple pins and wires may share one exported signal. Read each
+    // value once per visual sample, including unavailable signals.
+    const snapshot = new Map<string, unknown>();
+    const clearTransition = signalsOnly &&
+      (renderList.nets.some(n => n.toggled) || renderList.pins.some(p => p.toggled));
     const nextValues = updateRenderActivity({
       renderList,
-      signalLiveValueByName: live ? signalLiveValueByName : () => null,
+      signalLiveValueByName(name) {
+        if (!snapshot.has(name)) snapshot.set(name, signalLiveValueByName(name));
+        return snapshot.get(name);
+      },
       toBigInt,
       highlightedSignal: state.components.graphHighlightedSignal,
-      previousValues: live ? state.components.graphLiveValues : null
+      previousValues: previous
     });
     state.components.graphLiveValues = nextValues;
+    // A second identical sample clears the last change highlight. Further
+    // identical polls can skip both the drawing worker and label canvas.
+    let redraw = !signalsOnly || clearTransition || previous.size !== nextValues.size;
+    if (!redraw) {
+      for (const [key, value] of nextValues) {
+        if (previous.get(key) !== value) { redraw = true; break; }
+      }
+    }
+    if (redraw) renderGraphWithViewport(graph);
+    else graph.controls?.refreshValue();
 
-    renderGraphWithViewport(graph);
-
-    return { ok: true };
+    return { ok: true, snapshot };
   }
 
   function describeComponentGraphPanel({ selectedNode, focusNode }: DescribePanelOptions): PanelDescription {
@@ -715,13 +759,7 @@ export function createExplorerGraphRuntimeService({
     };
   }
 
-  function refreshProbe() {
-    const graph = state.components.graph;
-    if (hasRenderableGraph(graph)) graph.controls?.refreshValue();
-  }
-
   return {
-    refreshProbe,
     destroyComponentGraph,
     zoomInComponentGraph,
     zoomOutComponentGraph,

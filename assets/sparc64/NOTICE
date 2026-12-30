@@ -1,0 +1,18 @@
+SPARC64 W1 Verilator model
+
+The standalone sparc64_verilator.wasm model is distributed under the GNU
+General Public License version 2, without warranty. See COPYING in this
+directory for the full license. The source archive beside this notice
+includes the complete staged RTL, notices, patches, C++ wrapper and build
+scripts for the module. See BUILD.txt inside the archive for instructions.
+
+OpenSPARC T1 Copyright (c) 2006 Sun Microsystems, Inc.
+Simply RISC Copyright (c) 2007 Simply RISC LLP
+Dual core Wishbone bridge Copyright (c) 2009 Athree
+See individual source files for additional notices.
+
+The CIRCT workspace adapted the design for W1 fast boot. The web build
+adds a standalone simulation interface and exposes acknowledged transfers.
+All changes to the reference HDL are recorded in stage.patch. The wrapper
+and build tools incorporate MIT-licensed CIRCT workspace code. Its MIT
+notice is included as LICENSE.workspace in the source archive.

@@ -124,10 +124,12 @@ export function createSimStatusRuntimeService({
     const timing = resolveTimingConfig(preset);
     const cyclesPerSecond = Math.max(0, Number(runtime.throughput?.cyclesPerSecond) || 0);
     const cpuHertz = cyclesPerSecond / timing.cyclesPerHertz;
+    const runState = state.running ? 'RUNNING' : !runtime.sim.finished ? 'PAUSED'
+      : runtime.sim.finished === 'passed' ? 'COMPLETE' : 'ERROR';
     const simStatus =
       `Cycle ${state.cycle} | ${sigs} signals | ${regs} regs` +
       `${clockPart} | ${formatRate(cyclesPerSecond)} cyc/s | ${formatRate(cpuHertz)} ${timing.hertzLabel} Hz` +
-      ` ${state.running ? '| RUNNING' : '| PAUSED'}`;
+      ` | ${runState}`;
     const traceStatus =
       `Trace ${runtime.sim.trace_enabled() ? 'enabled' : 'disabled'}` +
       ` | changes ${runtime.sim.trace_change_count()}` +

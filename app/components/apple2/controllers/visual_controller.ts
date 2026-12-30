@@ -1,4 +1,5 @@
 import { setReadoutText } from '../../../core/lib/dom_updates';
+import { createVgaDisplay, VGA_BYTES, VGA_START } from '../../ao486/display';
 import { apple2TextLineAddress, screenLayout } from '../../sim/services/machine_io';
 import { renderUartTextGrid } from '../lib/uart_text';
 
@@ -34,8 +35,11 @@ function parseCssPixelValue(raw: unknown) {
   return Number.isFinite(value) ? value : NaN;
 }
 
-function resolveViewportTextRows(outputEl: Element | null | undefined, fallbackRows: unknown) {
-  const fallback = Math.max(1, Number.parseInt(String(fallbackRows), 10) || 24);
+function uartViewport(outputEl: Element | null | undefined, cols: unknown, rows: unknown) {
+  const fallback = {
+    width: Math.max(1, Number.parseInt(String(cols), 10) || 80),
+    height: Math.max(1, Number.parseInt(String(rows), 10) || 24)
+  };
   if (!outputEl || typeof outputEl.clientHeight !== 'number') {
     return fallback;
   }
@@ -65,8 +69,15 @@ function resolveViewportTextRows(outputEl: Element | null | undefined, fallbackR
     return fallback;
   }
 
-  const rows = Math.floor(availableHeight / lineHeight);
-  return rows > 0 ? rows : fallback;
+  // Reflow serial output to fit the viewport. Leave a little room around
+  // each monospace cell for font substitution and fractional pixel rounding.
+  const padX = (parseCssPixelValue(computed?.paddingLeft) || 0) + (parseCssPixelValue(computed?.paddingRight) || 0);
+  const columns = Math.floor((outputEl.clientWidth - padX) / (fontSizePx * 0.62));
+  const lines = Math.floor(availableHeight / lineHeight);
+  return {
+    width: columns > 0 ? Math.min(columns, fallback.width) : fallback.width,
+    height: lines > 0 ? lines : fallback.height
+  };
 }
 
 export function createApple2VisualController({
@@ -91,6 +102,7 @@ export function createApple2VisualController({
   }
 
   let pendingScreen: { sim: unknown; again: boolean } | undefined;
+  let vgaScreen: ReturnType<typeof createVgaDisplay> | undefined;
 
   function readUartText(length: number) {
     const sim = runtime?.sim;
@@ -126,10 +138,17 @@ export function createApple2VisualController({
   }
 
   async function refreshApple2Screen() {
-    if (!dom.apple2TextScreen || (state.activeTab && state.activeTab !== 'ioTab')) {
+    if (!dom.apple2TextScreen || (state.activeTab && state.activeTab !== 'ioTab' && !runtime.overview?.inset)) {
       return;
     }
-    if (!isApple2UiEnabled()) {
+    const enabled = isApple2UiEnabled();
+    const ioConfig = currentIoConfig();
+    if (vgaScreen && (!enabled || vgaScreen.sim !== runtime.sim || ioConfig.display?.mode !== 'vga_text'
+      || ioConfig.display?.enabled === false)) {
+      vgaScreen.dispose();
+      vgaScreen = undefined;
+    }
+    if (!enabled) {
       dom.apple2TextScreen.textContent = 'Load a runner with memory + I/O support to use this tab.';
       if (dom.apple2HiresCanvas) {
         const ctx = dom.apple2HiresCanvas.getContext('2d');
@@ -142,7 +161,6 @@ export function createApple2VisualController({
     }
 
     updateIoToggleUi();
-    const ioConfig = currentIoConfig();
     if (ioConfig.display && ioConfig.display.enabled === false) {
       dom.apple2TextScreen.textContent = 'Display is disabled for this runner configuration.';
       if (dom.apple2HiresCanvas) {
@@ -162,8 +180,7 @@ export function createApple2VisualController({
 
     const textConfig = ioConfig.display?.text || {};
     if (displayMode === 'uart') {
-      const width = Math.max(1, Number.parseInt(textConfig.width, 10) || 80);
-      const height = resolveViewportTextRows(dom.apple2TextScreen, textConfig.height);
+      const { width, height } = uartViewport(dom.apple2TextScreen, textConfig.width, textConfig.height);
       const uartBytes = readUartText(width * height);
       setReadoutText(dom.apple2TextScreen, uartBytes.length
         ? renderUartTextGrid(uartBytes, { width, height, textConfig }) : 'No UART output yet.');
@@ -173,11 +190,15 @@ export function createApple2VisualController({
     const { width, height, rowStride, rowLayout, dumpStart, dumpLength } = screenLayout(textConfig, displayMode);
     const useHires = () => displayMode === 'apple2' && !!state.apple2.displayHires && !!dom.apple2HiresCanvas;
     const hires = useHires();
-    const start = hires ? 0x2000 : dumpStart;
-    const length = hires ? 0x2000 : dumpLength;
     const sim = runtime.sim;
+    if (displayMode === 'vga_text' && !vgaScreen) {
+      vgaScreen = createVgaDisplay(sim, dom.apple2HiresCanvas, dom.apple2TextScreen);
+    }
+    const vga = vgaScreen;
+    const start = vga ? VGA_START : hires ? 0x2000 : dumpStart;
+    const length = vga ? VGA_BYTES : hires ? 0x2000 : dumpLength;
     let bytes: Uint8Array;
-    if (sim?.readScreen) {
+    if (sim?.readScreen || vga) {
       // A worker may finish many clock batches between paints. Read only
       // the visible page, keeping one outstanding read and a single retry.
       if (pendingScreen && pendingScreen.sim === sim) {
@@ -188,17 +209,31 @@ export function createApple2VisualController({
       const request = { sim, again: false };
       pendingScreen = request;
       try {
-        bytes = await sim.readScreen(start, length, !hires);
+        bytes = sim.readScreen ? await sim.readScreen(start, length, !hires)
+          : await sim.memory_read(start, length, { mapped: true });
+        if (vga) await vga.ready;
       } finally {
         if (pendingScreen === request) pendingScreen = undefined;
       }
-      if (runtime.sim !== sim || sim.closed || (state.activeTab && state.activeTab !== 'ioTab')) return;
+      if (runtime.sim !== sim || sim.closed || (state.activeTab && state.activeTab !== 'ioTab' && !runtime.overview?.inset)) return;
       if (request.again) void refreshApple2Screen();
-      if (generation !== sim.generation || hires !== useHires()) return;
+      if (generation !== sim.generation || hires !== useHires() || vga !== vgaScreen) return;
     } else {
       bytes = sim?.memory_read?.(start, length, { mapped: !hires }) ?? new Uint8Array();
     }
 
+    if (displayMode === 'sparc64') {
+      runtime.overview?.sparcScreen(bytes);
+      return;
+    }
+    if (vga) {
+      if (bytes?.length >= VGA_BYTES) {
+        vga.draw(bytes);
+        runtime.overview?.screenBytes(start, bytes.subarray(0, VGA_BYTES));
+      }
+      return;
+    }
+    if (bytes?.length) runtime.overview?.screenBytes(start, bytes);
     if (hires) {
       const mem = bytes;
       if (!mem || mem.length === 0) {

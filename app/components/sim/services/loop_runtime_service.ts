@@ -72,7 +72,7 @@ function parsePositiveInt(raw: Unsafe, fallback: Unsafe) {
 type Slice = (timestamp?: number) => void;
 type Schedule = (run: Slice) => void;
 
-function queueClockTask(run: Slice) {
+export function queueClockTask(run: Slice) {
   const { scheduler } = globalThis as typeof globalThis & {
     scheduler?: { postTask: (task: Slice) => Promise<void> };
   };
@@ -80,16 +80,27 @@ function queueClockTask(run: Slice) {
   else setTimeout(run, 0);
 }
 
+const pendingFrames = new WeakMap<object, Slice>();
+
 // Clocks can run faster than repaints. Give input handlers a chance between
 // bounded WASM calls and preserve requestAnimationFrame throttling when hidden.
 export function scheduleRunFrame(
-  runtime: { gameboy?: { pendingSlice?: Slice; paintPending?: boolean } | null }, requestFrame: Schedule, runFrame: Slice,
+  runtime: { sim?: unknown; gameboy?: { pendingSlice?: Slice; paintPending?: boolean } | null }, requestFrame: Schedule, runFrame: Slice,
   queueTask: Schedule = globalThis.document?.hidden === false ? queueClockTask : requestFrame,
   present?: Slice
 ) {
   const board = runtime.gameboy;
   if (!board) {
-    requestFrame(runFrame);
+    // Pause and Run, or loading a new runner, can both happen in the
+    // interval between a paced clock and its next animation callback.
+    const sim = runtime.sim;
+    const next = (timestamp?: number) => {
+      if (pendingFrames.get(runtime) !== next) return;
+      pendingFrames.delete(runtime);
+      if (runtime.sim === sim) runFrame(timestamp);
+    };
+    pendingFrames.set(runtime, next);
+    requestFrame(next);
     return;
   }
   const next = (timestamp?: number) => {

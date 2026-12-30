@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import type { Page } from 'playwright';
 
 import { workspaceRoot as repoRoot } from '../../tools/paths';
-import { startBrowserTest } from './browser_test_harness';
+import { openSettings, startBrowserTest } from './browser_test_harness';
 
 async function switchInterpreterBackend(page: Page) {
   await page.selectOption('#backendSelect', 'interpreter');
@@ -64,7 +64,7 @@ test('8bit cpu runner loads software binaries and renders expected screen output
   });
 
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#simStatus', { timeout: 20000 });
+  await openSettings(page);
 
   for (const program of programs) {
     const programPath = path.join(repoRoot, String(program.binPath || ''));

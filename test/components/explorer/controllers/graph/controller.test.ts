@@ -104,14 +104,54 @@ test('simulation polls update signal values without rebuilding static graph deta
   });
   graph.refreshGraphSignals();
   graph.refreshGraphSignals();
-  assert.equal(visualReads, 0, 'static wires do not need live updates');
+  assert.equal(visualReads, 2, 'the schematic is live before recording');
   traced = true;
   graph.refreshGraphSignals();
-  assert.equal(visualReads, 1);
+  assert.equal(visualReads, 3);
   traced = false;
   graph.refreshGraphSignals();
   graph.refreshGraphSignals();
-  assert.equal(visualReads, 2, 'remove stale activity once when tracing stops');
+  assert.equal(visualReads, 5, 'stopping recording leaves live activity enabled');
   assert.equal(liveReads, 5);
   assert.equal(connectionReads, 0);
+});
+
+test('only visible running schematics throttle polls and respect reduced motion', (t) => {
+  const media = { matches: true };
+  const previousMedia = globalThis.matchMedia;
+  const clock = Object.getOwnPropertyDescriptor(globalThis, 'performance');
+  let now = 0;
+  globalThis.matchMedia = () => media as MediaQueryList;
+  Object.defineProperty(globalThis, 'performance', { configurable: true, value: { now: () => now } });
+  t.after(() => {
+    globalThis.matchMedia = previousMedia;
+    if (clock) Object.defineProperty(globalThis, 'performance', clock);
+    else Reflect.deleteProperty(globalThis, 'performance');
+  });
+  const state = { activeTab: 'ioTab', running: true, components: { model: null } };
+  let reads = 0;
+  const graph = createNoopGraphController({
+    state,
+    renderComponentLiveSignals: () => { reads++; }
+  });
+  graph.refreshGraphSignals();
+  assert.equal(reads, 0);
+  state.activeTab = 'componentGraphTab';
+  graph.refreshGraphSignals();
+  now = 100;
+  graph.refreshGraphSignals();
+  assert.equal(reads, 1);
+  now = 350;
+  graph.refreshGraphSignals();
+  assert.equal(reads, 2);
+  media.matches = false;
+  now = 370;
+  graph.refreshGraphSignals();
+  assert.equal(reads, 2);
+  now = 400;
+  graph.refreshGraphSignals();
+  assert.equal(reads, 3);
+  state.running = false;
+  graph.refreshGraphSignals();
+  assert.equal(reads, 4, 'manual steps always render immediately');
 });

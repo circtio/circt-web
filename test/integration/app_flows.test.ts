@@ -32,7 +32,7 @@ test('web app core flows run in a real browser session', { timeout: 180000 }, as
   });
 
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#simStatus', { timeout: 20000 });
+  await page.waitForSelector('#executionState', { timeout: 20000 });
 
   await page.click('#loadRunnerBtn');
   await page.waitForFunction(() => {

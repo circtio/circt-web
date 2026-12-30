@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { counterIr } from '../fixtures/counter_ir';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
-import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { openSettings, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
 interface ClockProbe {
   pageMachines: number;
@@ -133,6 +133,7 @@ test('Apple II initializes and clocks its WASM only in a simulation worker', { t
     release();
   }
   await waitForApple2Startup(page);
+  await openSettings(page);
   assert.ok(await controls.evaluateAll(elements => elements.every(element => element.matches(':enabled'))));
   await step(page, 127);
   assert.equal(await page.evaluate(() => window.clockProbe.reads), 0, 'hidden memory view fetched data');
@@ -177,6 +178,7 @@ test('Apple II initializes and clocks its WASM only in a simulation worker', { t
   await page.click('#loadRunnerBtn');
   await page.waitForFunction(() => window.clockProbe.modules.length === 2);
   await waitForApple2Startup(page);
+  await openSettings(page);
   await step(page, 71);
 
   await page.evaluate(() => { window.clockProbe.hold = true; });
@@ -221,6 +223,7 @@ test('manual IR breaks on the first matching edge and exports that trace from th
   await observeClocks(page);
   await page.goto(session.baseUrl + '/index.html', { waitUntil: 'domcontentloaded' });
   await waitForApple2Startup(page);
+  await openSettings(page);
   await page.selectOption('#runnerSelect', 'generic');
   assert.equal(await page.inputValue('#backendSelect'), 'interpreter');
   assert.deepEqual(await page.locator('#backendSelect option:enabled').evaluateAll(
@@ -231,6 +234,7 @@ test('manual IR breaks on the first matching edge and exports that trace from th
   await page.waitForFunction(() => window.clockProbe.modules.length === 2 &&
     !!document.querySelector('#loadRunnerBtn:enabled') &&
     document.querySelector('#runnerStatus')?.textContent?.includes('Generic IR Runner'));
+  await page.click('#tab-vcdTab');
   await page.click('#traceStartBtn');
   await page.waitForFunction(() => document.querySelector('#traceStatus')?.textContent?.includes('Trace enabled'));
   await page.fill('#bpSignal', 'q');
@@ -261,6 +265,7 @@ test('all supported resident presets use their own backend in a worker', { timeo
   await observeClocks(page);
   await page.goto(session.baseUrl + '/index.html', { waitUntil: 'domcontentloaded' });
   await waitForApple2Startup(page);
+  await openSettings(page);
   const machines: Record<string, string> = {
     apple2: 'apple2', cpu: 'cpu8bit', mos6502: 'mos6502', riscv: 'riscv', riscv_linux: 'riscv'
   };
@@ -298,6 +303,7 @@ test('Game Boy resets, steps and checks breakpoints in workers on every backend'
   page.on('pageerror', err => errors.push(err.message));
   await observeClocks(page);
   await page.goto(session.baseUrl + '/index.html?runner=gameboy', { waitUntil: 'domcontentloaded' });
+  await openSettings(page);
   const panel = page.locator('rhdl-gameboy');
   for (const backend of ['verilator', 'compiler', 'arcilator', 'interpreter']) {
     if (backend !== 'verilator') await page.selectOption('#backendSelect', backend);

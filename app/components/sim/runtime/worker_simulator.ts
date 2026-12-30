@@ -1,7 +1,7 @@
 import { WorkerChannel } from './worker_channel';
 import type { SimulationSource } from './simulation_worker';
 import type {
-  Advance, MachineCommand, MachineInit, MachineMetadata, MachineResult, Snapshot, UartTail
+  Advance, Execution, MachineCommand, MachineInit, MachineMetadata, MachineResult, Snapshot, UartTail
 } from './machine_protocol';
 
 // Read-only, synchronous inspection of the last accepted hardware boundary.
@@ -17,6 +17,7 @@ export class WorkerSimulator {
   private input: number[] = [];
   private stopped = false;
   private resetEpoch = 0;
+  finished?: Execution['finished'];
   private advancing?: Promise<MachineResult>;
   get generation() { return this.resetEpoch; }
   get closed() { return this.stopped; }
@@ -55,7 +56,8 @@ export class WorkerSimulator {
     const pending = this.advancing = this.execute({ type: 'advance', ...batch });
     try {
       const { execution } = await pending;
-      if (!execution?.cycles_run) throw new Error('Simulation worker did not advance');
+      if (!execution?.cycles_run && !execution?.finished) throw new Error('Simulation worker did not advance');
+      this.finished = execution.finished;
       return execution;
     } finally {
       if (this.advancing === pending) this.advancing = undefined;
@@ -67,6 +69,7 @@ export class WorkerSimulator {
     // fragment can schedule work behind this reset.
     this.resetEpoch++;
     await this.io({ type: 'reset', releaseCycles });
+    this.finished = undefined;
   }
 
   // Optional UI operations can outlive the runner that requested them.

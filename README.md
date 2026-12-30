@@ -6,26 +6,163 @@ checks for packaged assets and production bundle. It consumes the
 
 ## Simulator controls
 
-In the [hosted simulator](https://circt.io/simulator/), choose a runner and
-select **Load**. The header keeps **Run**, **Pause**, **Step**, **Reset**,
-the cycle counter and **Terminal** accessible across views. Open **Settings**
-to choose a backend, set the clock and step size or switch between **Dark**
-and **Light**. The browser remembers the theme. On narrow screens, press
-**Escape** to close the settings drawer.
+Choose a runner and select **Load**, or open **Demos** to start an example.
+The **System** view puts the running display next to a map of the hardware.
+Click the display to type. On a serial console or in DOS, you can compose a
+command and choose **Send line**. On the Game Boy, use the on-screen
+buttons or keyboard shortcuts. For generic IR, the display lists up to
+32 inputs and 32 outputs. The map prefers wider data ports and an
+internal register when the model exposes one.
+
+- **Run**, **Pause**, **Step** and **Reset** stay available across views.
+  **Slow** targets eight cycles per second, or one eighth of the Game Boy
+  clock. **Normal** paces execution using the board and run batch. **Max**
+  removes the pacing limit. The header reports the measured rate. Speed
+  changes preserve the step size.
+- Select a block to learn what it does. **Explore** opens its schematic,
+  or highlights the hardware interface for a host-provided device. A live
+  inset keeps the display visible. Use **← System** to return or **×** to
+  dismiss the inset.
+- **Activity** samples values at batch boundaries without starting a trace.
+  Bright connections mark recent changes. **Recent activity** retains
+  six seconds of change counts. The memory strip shows changes to the
+  visible screen page or sampled bus reads and writes in the labeled range.
+  A dash means no value is available. Short pulses can fall between samples.
+  Turn off **Activity** to stop sampling the map. Reduced motion disables
+  the transitions.
+- **Share** copies a link to a fresh simulation with the runner, view,
+  speed, selected demo or block and the display inset state. The link
+  excludes files, inputs, memory and recorded traces. **Presentation mode**
+  hides side panels and requests fullscreen where available. Press
+  **Escape** to exit.
+- Open **Settings** to choose a backend, clock, step size and theme.
+  Settings start collapsed and the browser remembers the layout and theme.
+  **Runner signals and event log** expands below the system map.
+
+### Demos and direct links
+
+Append a query to the [simulator URL](https://circt.io/simulator/) or to a
+local build. Choosing a demo starts a new run in the same tab.
+
+| Query | What to watch |
+| --- | --- |
+| `?runner=apple2&demo=video` | Press a letter to change the colors of the lines drawn by the 6502. |
+| `?runner=apple2&demo=keyboard` | Type to follow a character through the keyboard latch into screen RAM. |
+| `?runner=cpu&demo=glider` | Follow the glider across the screen edges. The zoom joins the four corners. Choose **Full 80 × 24** to see the original text page. |
+| `?runner=cpu&demo=mandelbrot&speed=max` | Watch the CPU8 compute a fractal one character at a time. |
+| `?runner=mos6502&demo=cycles` | Follow the 6502 as it writes successive letters. |
+| `?runner=gameboy&demo=lcd` | Hold Right to invert the scrolling skyline's palette. |
+| `?runner=sparc64&demo=squares` | Follow the two cores as they exchange partial sums and verify the result in RAM. |
+| `?runner=ao486&demo=dos` | Watch the floppy boot MS-DOS 6.22. At `A:\>`, type `VER` and press Enter. |
+| `?runner=riscv_pipeline&demo=pipeline` | Watch the five pipeline stages. At `Echo >`, send a line through the serial port. |
+| `?runner=riscv&demo=xv6` | Wait for the xv6 shell and type `ls`. |
+| `?runner=riscv_linux&demo=linux` | Follow Linux boot messages on the serial console. Booting can take many minutes. |
+
+For example, `?runner=apple2&demo=video&view=schematic&focus=display`
+opens the video module. Use `?runner=generic&view=system` for the bundled
+IR sample. A local IR file remains on the original machine.
+
+Two board-specific details can affect what you see.
+
+- The RISC-V Arcilator and Verilator models drive instruction and memory
+  read data during the tick. Those values are unavailable at the end of
+  the batch, so the live view shows a dash. The address and read signal
+  remain visible.
+- On Apple II, Verilator can hide the keyboard acknowledgment while video
+  uses the bus. The simulator then waits a scanline before the next key.
+  If a custom program polls the keyboard slowly, type one key at a time.
+
+### AO486 floppy boot
+
+Open **Demos → Booting MS-DOS**. The demo starts at **Max** and can take
+a few minutes to reach the prompt. It uses the CIRCT-imported AO486 CPU
+compiled with Verilator, the workspace runner’s BIOS startup patches,
+16 MiB of RAM, a read-only 1.44 MB floppy, an 80 × 25 VGA text screen and a
+US keyboard. The map counts real sector transfers. The boot indicator uses
+FAT12 file reads and the prompt printed after the workspace boot script.
+The CPU readout shows the instruction offset within the current code segment.
+
+Normal builds omit the two BIOS ROMs and MS-DOS disk.
+Select your own `rom/boot0.rom`, `rom/boot1.rom` and `bin/msdos622_boot.img`
+from `examples/ao486/software` in the CIRCT workspace. The browser checks
+the ROM revisions and disk size before booting. The files stay in this tab.
+**Reset** reboots the same media. Type on the display or use **Send line**.
+
+For a private build that loads these files automatically, run the following
+from the web checkout. Keep the resulting `dist/` private. An ordinary
+`bun run build:prod` removes the three files on the next build.
+
+```sh
+export CIRCT_WORKSPACE_ROOT=/path/to/circt-workspace
+bun run build:dos
+CIRCT_TEST_DOS_BOOT=1 RHDL_TEST_DIST_ONLY=1 RHDL_REQUIRE_CHROMIUM=1 bun test test/integration/ao486_dos.test.ts
+```
+
+The browser check also works on a normal build by selecting local files.
+The short tests execute an independent x86 program without any firmware.
+
+To regenerate the CPU, use a workspace with the AO486 reference submodule
+and the workspace CIRCT tools available. The checked-in model used
+[circt-workspace 9bbe2aa](https://github.com/circtio/circt-workspace/tree/9bbe2aacc92e925482ec53da6db30893fcf1cba5),
+[AO486 7429fac](https://github.com/MiSTer-devel/ao486_MiSTer/tree/7429fac61c51356d88a1caed49d079f7ce439479),
+Verilator 5.032 and Emscripten 3.1.69. See the [hardware license](assets/ao486/LICENSE).
+
+```sh
+ruby tools/ao486/build.rb "$CIRCT_WORKSPACE_ROOT"
+ruby tools/ao486/generate_bootstrap.rb "$CIRCT_WORKSPACE_ROOT" > app/components/ao486/boot_patches.ts
+```
+
+### SPARC64 and five-stage RISC-V
+
+**Two cores, one result** runs the W1 dual-core sum-of-squares guest. Each
+core reads four operands, writes its partial sum to shared RAM and reads the
+other core’s sum. **From reads** shows a running calculation from observed
+inputs. **Partial** appears when the store is acknowledged. The simulation
+stops when the guest reports the outcome. The bundled program verifies
+87 + 940 = 1,027 at cycle 3,663. Choose **Run** to replay or **Reset** to
+inspect the starting state. The memory view is read-only for this guest.
+
+The [W1 model](assets/sparc64/NOTICE) is distributed under
+[GPLv2](assets/sparc64/COPYING). **Model source** in the display header
+downloads its [complete source archive](assets/sparc64/source.tar.gz).
+Extract it and follow `BUILD.txt` to rebuild the standalone WebAssembly module.
+The hierarchy shows two levels of hardware interfaces. The activity strip
+follows the mailbox at `$1000` and counts acknowledged Wishbone transfers.
+
+**Inside a five-stage CPU** uses the RV32 pipeline design with the IR
+interpreter. Choose **Slow** to follow instructions through the five stages,
+including stalls, branch redirects and register forwarding. The bundled
+UART program uses 32-bit instructions. The Memory and Writeback addresses
+are recovered from its saved next addresses by subtracting four bytes.
+
+To regenerate both boards from the CIRCT workspace used for AO486, install
+the workspace native IR tools, the SPARCV9 and RISC-V LLVM 19 toolchains,
+Verilator and Emscripten. Initialize `examples/sparc64/reference` in the
+workspace before running these commands from the web checkout.
+
+```sh
+out=$(mktemp -d)
+ruby tools/sparc64/build.rb "$CIRCT_WORKSPACE_ROOT" "$out/w1"
+ruby tools/sparc64/firmware.rb "$CIRCT_WORKSPACE_ROOT" "$out/guest"
+python3 tools/sparc64/package.py "$out/w1" "$out/guest"
+ruby tools/rv32_pipeline/generate.rb "$CIRCT_WORKSPACE_ROOT"
+```
+
+### Other views
 
 With the tab bar focused, use **Left** or **Right** to switch views.
-**Home** selects **I/O** and **End** selects **Editor**. Under **Waveforms**,
-type part of a signal name to filter the suggestions. Press **Enter**
-to add a watch or a value breakpoint. Open **Trace settings** to start
-a recording and save VCD. **Components** shows the hierarchy and
-available source files.
+**Home** selects **System** and **End** selects **Editor**. Under
+**Waveforms**, type part of a signal name to filter the suggestions.
+Press **Enter** to add a watch or a value breakpoint. Open **Trace settings**
+to start a recording and save VCD. **Components** shows the hierarchy
+and available source files.
 
 In **Schematic**, search for a signal or module, then choose **Find**.
 Select a wire or a routed name in **Live Signals** to inspect its width
-and current value. **Start trace** enables
-wire activity. With the canvas focused, arrows pan, `+` and `-` zoom,
-`F` fits the diagram and `0` restores the initial view. **Enter** opens
-a selected child module and **Escape** clears the selection. See the
+and current value. Wire activity updates even with tracing off. With
+the canvas focused, arrows pan, `+` and `-` zoom, `F` fits the diagram
+and `0` restores the initial view. **Enter** opens a selected child
+module and **Escape** clears the selection. See the
 [schematic controls](https://github.com/circtio/circt-docs/blob/main/docs/web_simulator.md#schematic-renderer)
 for pointer and touch navigation.
 
@@ -46,8 +183,13 @@ bun run build:prod
 
 These commands exercise the browser code, check the shipped simulator
 binaries in unit tests and bundle the app and workers. Repeat the frozen
-install after editing the visualizer. Loading the board presets also
-requires the generated hardware plans, source bundles and software assets.
+install after editing the visualizer. The SPARC64 and RV32 pipeline demos
+run directly in this build. AO486 prompts for local media. The other runners
+require the workspace’s generated hardware plans, source bundles and software assets.
+When default media are missing at build time, the Apple II, MOS 6502 and
+Game Boy runners use the built-in video, counter and LCD programs respectively.
+The LCD demo uses minimal boot firmware. Some local cartridges need the full
+DMG boot ROM. Complete builds keep the normal programs and checkpoints.
 
 ## Build and run the complete simulator
 
@@ -74,6 +216,16 @@ Use `bun run test:med` here for Chromium coverage with available fixtures.
 `bun run test:full` requires all optional fixtures in both the source and
 production bundle. See the [test levels](https://github.com/circtio/circt-docs/blob/main/docs/web_simulator.md#run-tests)
 for the required browser install and asset generation.
+
+After a production build, run `bun run bench:overview` to compare activity
+off and on in Chromium for the six generated presets, the five-stage
+pipeline and W1 with tracing off. Each W1 trial starts from reset to fit
+inside its finite run. Add `dos` to an explicit list of demo IDs after a
+private DOS build. The benchmark reports
+median throughput, main-thread time and paired differences, and checks
+the bounds on history and DOM size. For a quick two-board check, use
+`bun run bench:overview 500 300 1 glider lcd` (sample milliseconds,
+warmup milliseconds, pairs and demo IDs).
 
 Tools that read board software or write documentation look for the
 workspace two levels above this package. Set `CIRCT_WORKSPACE_ROOT` to

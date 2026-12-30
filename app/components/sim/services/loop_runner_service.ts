@@ -1,9 +1,12 @@
 import { writeMappedKey } from './machine_io';
+import { Apple2Keyboard, apple2KeySupported, hasApple2Keyboard } from './apple2_keyboard';
 import type { GameBoySession } from '../../gameboy/lib/session';
 import type { WorkerSimulator } from '../runtime/worker_simulator';
 import type { ClockSample } from '../../gameboy/lib/clock';
 import { gameBoySlice } from '../../gameboy/lib/controls';
+import { getRunSpeed, RunPacer } from './speed';
 import {
+  queueClockTask,
   scheduleRunFrame,
   normalizeApple2KeyCode,
   normalizeUartKeyCode,
@@ -69,15 +72,24 @@ export function createSimLoopRunnerService({
   requireFn('requestFrame', requestFrame);
   requireFn('nowMs', nowMs);
 
+  const pacer = new RunPacer();
+  let keyboard: Apple2Keyboard | undefined;
+  let speed = getRunSpeed(runtime);
   let lastStatus = -Infinity;
+  let lastPanel = -Infinity;
 
   function resetThroughputSampling() {
+    pacer.reset();
+    speed = getRunSpeed(runtime);
     lastStatus = -Infinity;
+    lastPanel = -Infinity;
     if (!runtime.throughput || typeof runtime.throughput !== 'object') {
       runtime.throughput = {};
     }
     runtime.throughput.cyclesPerSecond = 0;
-    runtime.throughput.lastSampleTimeMs = nowMs();
+    // The first visible slow tick is immediate. Measure from that tick
+    // so the initial rate does not count two ticks in a single period.
+    runtime.throughput.lastSampleTimeMs = speed === 'slow' && !runtime.gameboy ? null : nowMs();
     runtime.throughput.lastSampleCycle = state.cycle;
   }
 
@@ -86,7 +98,7 @@ export function createSimLoopRunnerService({
       runtime.throughput = {};
     }
     const sampleTime = nowMs();
-    const prevTime = Number(runtime.throughput.lastSampleTimeMs);
+    const prevTime = Number(runtime.throughput.lastSampleTimeMs ?? NaN);
     const prevCycle = Number(runtime.throughput.lastSampleCycle);
     const cycleNow = Number(state.cycle) || 0;
 
@@ -168,6 +180,7 @@ export function createSimLoopRunnerService({
       runtime.sim.run_ticks(ticks);
     }
     state.cycle += ticks;
+    runtime.overview?.sample(state.cycle);
     pollMappedSound(ticks);
     if (runtime.sim.trace_enabled()) {
       runtime.sim.trace_capture();
@@ -184,29 +197,40 @@ export function createSimLoopRunnerService({
     if (keyboardCfg.enabled === false) {
       return;
     }
+    const textInput = keyboardCfg.mode === 'uart' || keyboardCfg.mode === 'bios';
     const normalized = keyboardCfg.mode === 'memory_mapped'
       ? normalizeMappedKeyCode(value, keyboardCfg)
-      : (keyboardCfg.mode === 'uart'
+      : (textInput
           ? normalizeUartKeyCode(value)
           : normalizeApple2KeyCode(value));
     if (normalized == null) {
       return;
     }
+    if (hasApple2Keyboard(runtime.sim, keyboardCfg.mode) && !apple2KeySupported(normalized)) {
+      log('This character is unavailable in the Apple II keyboard ROM.');
+      return;
+    }
 
-    if (runtime.sim?.queueInput && (keyboardCfg.mode === 'uart' || keyboardCfg.mode === 'memory_mapped')) {
+    if (runtime.sim?.queueInput && (textInput || keyboardCfg.mode === 'memory_mapped')) {
       runtime.sim.queueInput(normalized);
+      runtime.overview?.sentInput();
       refreshStatus();
       return;
     }
     if (keyboardCfg.mode === 'uart' && typeof runtime.sim?.runner_riscv_uart_receive_bytes === 'function') {
-      runtime.sim.runner_riscv_uart_receive_bytes(new Uint8Array([normalized & 0xFF]));
+      if (runtime.sim.runner_riscv_uart_receive_bytes(new Uint8Array([normalized & 0xFF]))) {
+        runtime.overview?.sentInput();
+      }
       refreshStatus();
       return;
     }
 
     if (keyboardCfg.mode === 'memory_mapped' && typeof runtime.sim?.memory_write_byte === 'function') {
-      writeMappedKey((addr, value) => runtime.sim.memory_write_byte(addr, value, { mapped: true }),
-        keyboardCfg, normalized);
+      let sent = false;
+      writeMappedKey((addr, value) => {
+        if (runtime.sim.memory_write_byte(addr, value, { mapped: true })) sent = true;
+      }, keyboardCfg, normalized);
+      if (sent) runtime.overview?.sentInput();
       refreshStatus();
       return;
     }
@@ -228,7 +252,11 @@ export function createSimLoopRunnerService({
     const key = state.apple2.keyQueue[0];
     const keyReady = state.apple2.keyQueue.length > 0;
     const requestedCycles = Math.max(0, Number.parseInt(cycles, 10) || 0);
-    const result = stopAtFrame
+    if (keyboard?.sim !== runtime.sim || state.cycle === 0) {
+      keyboard = hasApple2Keyboard(runtime.sim, currentIoConfig().keyboard?.mode)
+        ? new Apple2Keyboard(runtime.sim) : undefined;
+    }
+    const result = keyboard ? keyboard.run(requestedCycles, key) : stopAtFrame
       ? runtime.sim.runner_run_cycles(cycles, key || 0, keyReady, true)
       : runtime.sim.runner_run_cycles(cycles, key || 0, keyReady);
     if (!result) {
@@ -236,7 +264,7 @@ export function createSimLoopRunnerService({
       return;
     }
 
-    if (result.key_cleared && state.apple2.keyQueue.length > 0) {
+    if ((result.keyAccepted ?? result.key_cleared) && keyReady) {
       state.apple2.keyQueue.shift();
     }
 
@@ -260,6 +288,10 @@ export function createSimLoopRunnerService({
     state.apple2.lastCpuResult = result;
     state.apple2.lastSpeakerToggles = speakerToggles;
     state.cycle += cyclesRun;
+    // The Game Boy mirror can already hold a newer physical button
+    // state. Report the active-low pins the worker actually clocked.
+    runtime.overview?.sample(state.cycle,
+      sampledButtons == null ? result : { ...result, joystick: sampledButtons ^ 255 });
     runtime.gameboy?.pad.advance(cyclesRun, sampledButtons);
     if (speakerToggles > 0) {
       updateApple2SpeakerAudio(speakerToggles, Math.max(1, cyclesRun));
@@ -295,7 +327,8 @@ export function createSimLoopRunnerService({
       breakpoints: continuous ? state.breakpoints : undefined
     });
     if (!isCurrent(clock) || clock.generation !== generation || !result) return;
-    if (result.key_cleared && queue.length) queue.shift();
+    const accepted = 'keyAccepted' in result ? result.keyAccepted : result.key_cleared;
+    if (accepted && queue.length) queue.shift();
     const sampled = 'joystick' in result ? Number(result.joystick) ^ 255 : undefined;
     acceptRunnerResult(result, result.cycles_run, false, false, sampled);
     return result;
@@ -320,10 +353,6 @@ export function createSimLoopRunnerService({
   async function runWorkerFrame(clock: WorkerClock, batch: number, uiEvery: number) {
     // Pause followed immediately by Run must not create two clock loops.
     if (runningWorker?.clock === clock) return;
-    if (globalThis.document?.hidden) {
-      scheduleRunFrame(runtime, requestFrame, runFrame);
-      return;
-    }
     const pending = advanceWorker(clock, batch, true);
     runningWorker = { clock, pending };
     try {
@@ -332,6 +361,10 @@ export function createSimLoopRunnerService({
       if (!result) {
         if (state.running) scheduleRunFrame(runtime, requestFrame, runFrame);
         return;
+      }
+      if ('finished' in result && result.finished) {
+        setRunningState(false);
+        log('Guest program ' + result.finished + ' at cycle ' + state.cycle);
       }
       const hit = result.hit;
       if (hit) {
@@ -366,9 +399,9 @@ export function createSimLoopRunnerService({
     const generation = board?.generation;
     if (board?.canDebug && !state.running) board.stopPlayback();
     else board?.stopClock?.();
-    if ((board || sim.advance) && state.running) {
+    if (state.running) {
       setRunningState(false);
-      refreshStatus();
+      if (board || sim.advance) refreshStatus();
     }
 
     // Large hardware boots can take minutes. Yield between WASM calls so the
@@ -391,6 +424,10 @@ export function createSimLoopRunnerService({
           if (!result) {
             if (board?.usingFallback) break;
             return;
+          }
+          if ('finished' in result && result.finished) {
+            remaining = 0;
+            break;
           }
           remaining -= result.cycles_run;
         }
@@ -419,6 +456,7 @@ export function createSimLoopRunnerService({
         if (clk) sim.run_clock_ticks(clk, remaining);
         else sim.run_ticks(remaining);
         setCycleState(state.cycle + remaining);
+        runtime.overview?.sample(state.cycle);
       }
     } catch (err) {
       if (runtime.sim !== sim) return;
@@ -448,11 +486,31 @@ export function createSimLoopRunnerService({
       return;
     }
 
-    const { batch, uiEvery } = parseRunLoopConfig({
+    const board = runtime.gameboy;
+    if (globalThis.document?.hidden) {
+      board?.stopClock?.();
+      pacer.reset();
+      scheduleRunFrame(runtime, requestFrame, runFrame, requestFrame);
+      return;
+    }
+    if (speed !== getRunSpeed(runtime)) resetThroughputSampling();
+    const config = parseRunLoopConfig({
       runBatchRaw: dom.runBatch?.value,
       uiUpdateCyclesRaw: dom.uiUpdateCycles?.value
     });
-    if (runtime.sim.advance || (runtime.gameboy?.canDebug && state.breakpoints?.length)) {
+    // The native Game Boy worker owns precise LCD pacing. Other speeds
+    // use its existing exact-boundary worker, which can run independently
+    // of the screen refresh rate and starts from the last published dot.
+    const playback = board?.runWorker && !board.usingFallback && speed === 'normal' && !state.breakpoints?.length;
+    const start = playback ? 0 : nowMs();
+    const kind = board ? 'gameboy' : runtime.sim.runner_kind?.() ?? null;
+    const batch = playback ? config.batch : pacer.budget(speed, kind, config.batch, start, state.cycle);
+    if (!batch) {
+      scheduleRunFrame(runtime, requestFrame, runFrame, requestFrame);
+      return;
+    }
+    const uiEvery = speed === 'slow' ? Math.min(batch, config.uiEvery) : config.uiEvery;
+    if (runtime.sim.advance || (!playback && board?.canDebug)) {
       void runWorkerFrame(runtime.gameboy ?? runtime.sim, batch, uiEvery);
       return;
     }
@@ -463,13 +521,7 @@ export function createSimLoopRunnerService({
     try {
       if (isApple2UiEnabled()) {
         const before = state.cycle;
-        const board = runtime.gameboy;
-        if (board && globalThis.document?.hidden) {
-          board.stopClock?.();
-          scheduleRunFrame(runtime, requestFrame, runFrame, requestFrame);
-          return;
-        }
-        if (board?.runWorker && !state.breakpoints?.length) {
+        if (playback) {
           let refresh = false;
           let panelsDirty = false;
           const markPanelsDirty = () => { panelsDirty = true; };
@@ -494,7 +546,6 @@ export function createSimLoopRunnerService({
         } else {
           board?.stopClock?.();
         }
-        const start = board ? nowMs() : 0;
         const count = board ? Math.min(board.slice, batch) : batch;
         if (board && state.breakpoints?.length) {
           // A batched call cannot expose an intermediate PC or input level.
@@ -507,7 +558,7 @@ export function createSimLoopRunnerService({
           present = !!runApple2Cycles(count, true, !!board);
         }
         cyclesRan = Math.max(0, state.cycle - before);
-        if (board && !present) board.slice = gameBoySlice(cyclesRan, nowMs() - start, batch);
+        if (board && !present && !playback) board.slice = gameBoySlice(cyclesRan, nowMs() - start, batch);
       } else {
         const genericRunResult = executeGenericRunBatch({
           runtime,
@@ -518,6 +569,7 @@ export function createSimLoopRunnerService({
           checkBreakpoints
         });
         cyclesRan = genericRunResult.cyclesRan;
+        if (cyclesRan) runtime.overview?.sample(state.cycle);
         hit = genericRunResult.hit;
       }
 
@@ -552,22 +604,30 @@ export function createSimLoopRunnerService({
       traceFollowEnabled
     });
 
-    const updateDebug = shouldRefreshUi || ((runtime.gameboy || runtime.sim?.advance) && state.uiCyclesPending >= uiEvery);
+    updateThroughputSampling();
+    const now = nowMs();
+    const due = state.uiCyclesPending >= uiEvery;
+    const visible = isComponentTabActive() || (runtime.overview && state.activeTab === 'ioTab');
+    const updateDebug = shouldRefreshUi || ((runtime.gameboy || runtime.sim?.advance || speed === 'slow') && due)
+      || (visible && (due || now - lastPanel >= 100));
     if (updateDebug) {
+      lastPanel = now;
       drainTrace();
       refreshWatchTable();
       updatePanels();
       setUiCyclesPendingState(0);
     }
 
-    updateThroughputSampling();
-    const now = nowMs();
     function updateStatus() {
       lastStatus = now;
       refreshStatus();
     }
     if (deferStatus) {
       return present || updateDebug || now - lastStatus >= 100;
+    } else if (speed === 'max' && state.running) {
+      // The main-thread fallback must still yield to keyboard and Pause.
+      if (updateDebug || present || now - lastStatus >= 100) updateStatus();
+      scheduleRunFrame(runtime, queueClockTask, runFrame, queueClockTask);
     } else if (present && state.running) {
       scheduleRunFrame(runtime, requestFrame, runFrame, undefined, updateStatus);
     } else {

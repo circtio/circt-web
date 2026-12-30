@@ -39,12 +39,20 @@ jobs:
           bun run build:widgets
           bunx playwright install --with-deps chromium --only-shell
           bun run test:widgets:standalone
+      - name: Exercise the standalone hardware demos and local BIOS picker
+        env:
+          RHDL_REQUIRE_CHROMIUM: "1"
+          RHDL_TEST_DIST_ONLY: "1"
+        run: bun test test/integration/ao486_dos.test.ts test/integration/multicore_pipeline.test.ts
       - name: Check the entry point, worker scripts and stamped binaries
         run: |
           bun -e '
-            import { hasBundledEntry, hasBundledSimulators } from "./tools/bundled_simulators";
+            import {
+              hasBundledEntry, hasBundledSimulators, hasBundledAo486, hasBundledPipeline, hasBundledSparc64
+            } from "./tools/bundled_simulators";
             const { outputs } = await Bun.file("assets/pkg/.web_build_stamp").json();
-            if (!hasBundledEntry("dist") || !hasBundledSimulators("dist/assets/pkg", outputs)) {
+            if (!hasBundledEntry("dist") || !hasBundledSimulators("dist/assets/pkg", outputs) ||
+                ![hasBundledAo486, hasBundledPipeline, hasBundledSparc64].every(check => check(".", "dist"))) {
               throw new Error("Incomplete browser bundle or mismatched simulator binary");
             }
           '

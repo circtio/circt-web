@@ -25,6 +25,9 @@ export function bindSimBindings({
   });
 
   function finishReset(traceEnabled: boolean) {
+    sim.resetThroughputSampling?.();
+    // Restoring a different Game Boy checkpoint can also move time forward.
+    runtime.overview?.resetActivity();
     sim.initializeTrace({ enabled: traceEnabled });
     watch.refreshTable();
     apple2.refreshScreen();
@@ -49,7 +52,6 @@ export function bindSimBindings({
       if (!run) store.setRunningState(false);
       store.setCycleState(board.startDots);
       store.setUiCyclesPendingState(0);
-      sim.resetThroughputSampling?.();
       finishReset(traceEnabled);
       if (run && !state.running) dom.runBtn.click();
     } catch (error) {
@@ -69,7 +71,7 @@ export function bindSimBindings({
     }
   });
 
-  listeners.on(dom.resetBtn, 'click', async () => {
+  async function resetSimulation() {
     if (!runtime.sim) {
       return;
     }
@@ -96,16 +98,21 @@ export function bindSimBindings({
       if (runtime.sim !== target) return;
       finishReset(traceEnabled);
       log('Simulator reset');
+      return true;
     } catch (error) {
       if (runtime.sim === target) log('Reset failed: ' + error);
     }
-  });
+  }
 
-  listeners.on(dom.stepBtn, 'click', () => {
+  listeners.on(dom.resetBtn, 'click', resetSimulation);
+
+  listeners.on(dom.stepBtn, 'click', async () => {
+    if (runtime.sim?.finished && !await resetSimulation()) return;
     sim.step();
   });
 
-  listeners.on(dom.runBtn, 'click', () => {
+  listeners.on(dom.runBtn, 'click', async () => {
+    if (runtime.sim?.finished && !await resetSimulation()) return;
     startSimulation({
       runtime, state,
       resetThroughputSampling: sim.resetThroughputSampling,
@@ -135,8 +142,8 @@ export function bindSimBindings({
   });
 
   function refreshTraceMode() {
-    // No further simulation poll is guaranteed when tracing stops or the
-    // machine is paused. Clear or initialize the wire colors immediately.
+    // Reflect recording changes in the schematic toolbar even while
+    // paused. Live wire colors are independent of waveform recording.
     if (state.activeTab === 'componentGraphTab') components.refreshActiveTab();
     sim.refreshStatus();
   }

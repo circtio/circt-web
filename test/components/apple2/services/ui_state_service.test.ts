@@ -53,7 +53,7 @@ test('apple2 ui state service updates toggles and status fields', () => {
   assert.deepEqual(calls, ['screen', 'debug', 'memory', 'watch', 'status']);
 });
 
-test('Game Boy leaves RAM editing enabled and restores dump controls on runner change', () => {
+test('Game Boy allows RAM writes, SPARC64 is read-only, and switching restores available controls', () => {
   const dumpActions = {
     memoryDumpFile: { disabled: false }, memoryDumpAssetPath: { disabled: false },
     memoryDumpOffset: { disabled: false }, memoryDumpLoadBtn: { disabled: false },
@@ -83,6 +83,15 @@ test('Game Boy leaves RAM editing enabled and restores dump controls on runner c
   assert.equal(dom.memoryWriteBtn.disabled, false);
   assert.equal(dom.memoryRefreshBtn.disabled, false);
   assert.match(dom.memoryDumpStatus.textContent, /Game Boy/);
+
+  state.apple2.ioConfig.api = 'sparc64';
+  service.updateIoToggleUi();
+  assert.equal(dom.memoryWriteBtn.disabled, true);
+  assert.equal(dom.memoryRefreshBtn.disabled, false);
+  assert.match(dom.memoryDumpStatus.textContent, /SPARC64 memory is read-only/);
+  state.apple2.ioConfig.api = 'gameboy';
+  service.updateIoToggleUi();
+  assert.equal(dom.memoryWriteBtn.disabled, false);
 
   state.apple2.ioConfig.api = 'apple2';
   service.updateIoToggleUi();

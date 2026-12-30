@@ -1,0 +1,194 @@
+import { html, nothing, svg } from 'lit';
+import type { ActivitySnapshot } from '../lib/activity';
+import { blocksFor, boards, demos, describeBlock, isSerial, viewLink, type Block, type Demo, type Runner } from '../lib/catalog';
+import { formatValue, hex, type History, type MemoryActivity } from '../lib/history';
+
+const iconPaths = {
+  input: 'M2 5h20v14H2z M5 9h1m3 0h1m3 0h1m3 0h1 M5 12h1m3 0h1m3 0h1m3 0h1 M8 15h8',
+  memory: 'M2 6h20v11H2z M5 9v5m4-5v5m4-5v5m4-5v5 M5 17v2m4-2v2m4-2v2m4-2v2',
+  cpu: 'M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+  sound: 'M3 9h4l5-4v14l-5-4H3z M15 8q4 4 0 8 M18 5q7 7 0 14',
+  display: 'M2 4h20v13H2z M12 17v3 M7 20h10',
+  floppy: 'M3 3h14l4 4v14H3z M7 3v6h9V3 M14 5v2 M7 21v-8h10v8 M10 16h4',
+  bus: 'M3 8h18l-4-4 M21 16H3l4 4',
+  serial: 'M3 4h18v16H3z M6 8l4 4-4 4m6-1h5',
+  joypad: 'M5 7h14l3 12h-4l-3-3H9l-3 3H2z M6 11h4m-2-2v4m7-1h.5m2-2h.5',
+  arrow: 'M4 12h16m-6-6 6 6-6 6',
+  close: 'M5 5l14 14M19 5 5 19'
+};
+
+function icon(type: keyof typeof iconPaths) {
+  return html`<svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d=${iconPaths[type]}/></svg>`;
+}
+
+function wire(path: string, block: Block, snapshot?: ActivitySnapshot) {
+  const strength = snapshot?.[block].level || 0;
+  return svg`<g data-block=${block}>
+    <path class="map-wire" d=${path}></path>
+    <path class="map-pulse" style=${`opacity:${strength.toFixed(1)}`} d=${path}></path>
+  </g>`;
+}
+
+interface MapProps {
+  runner: Runner;
+  snapshot?: ActivitySnapshot;
+  focus?: Block;
+  demo?: Demo;
+  sampling: boolean;
+  complete?: boolean;
+  bootFile?: string;
+  promptReached?: boolean;
+  select: (block: Block) => void;
+  toggle: () => void;
+  explore: () => void;
+}
+
+function mapHint(runner: Runner, block: Block, snapshot?: ActivitySnapshot) {
+  if (!snapshot) return '—';
+  const reading = snapshot[block];
+  const value = formatValue(reading);
+  if (runner === 'sparc64') {
+    if (reading.value == null) return block === 'display' ? 'Pending' : '—';
+    if (block === 'bus') return reading.value + ' ACK';
+    if (block === 'display') return reading.value.toLocaleString('en-US');
+    return hex(reading.value, 4);
+  }
+  if (runner === 'ao486') {
+    if (block === 'floppy') {
+      const { lastLba } = snapshot.floppy;
+      return lastLba != null ? `LBA ${lastLba}` : reading.value === 0 ? 'Idle' : '—';
+    }
+    if (block === 'input') return reading.value == null ? '—' : `${value} ${reading.value === 1 ? 'key' : 'keys'}`;
+    if (block === 'display') return reading.level ? 'Updated' : '80 × 25';
+    if (block === 'memory' && snapshot.operation && reading.value != null) {
+      return `${snapshot.operation === 'write' ? 'W' : 'R'} ${value}`;
+    }
+  }
+  if (reading.value == null) {
+    if (runner === 'generic') return '—';
+    if (block === 'input') return reading.level ? reading.label : 'Ready';
+    if (block === 'display') return reading.level ? 'Updated' : 'Screen RAM';
+    return '—';
+  }
+  if (reading.bits === 1) return reading.value ? 'High · 1' : 'Low · 0';
+  if (block === 'cpu' && reading.label === 'PC') return `PC ${value}`;
+  if (block === 'display' && reading.label === 'Frame') return `Frame ${value}`;
+  if (block === 'display' && isSerial(runner)) return `${value} B`;
+  return value;
+}
+
+export function systemMap({ runner, snapshot, focus, demo, sampling, complete, bootFile, promptReached, select, toggle, explore }: MapProps) {
+  const blocks = blocksFor(runner);
+  const generic = runner === 'generic';
+  const serial = isSerial(runner);
+  const dual = runner === 'sparc64';
+  const leftTop = dual ? 'cpu' : 'input';
+  const leftBottom = dual ? 'cpu1' : 'memory';
+  const center = dual ? 'bus' : 'cpu';
+  const auxiliary = dual ? 'memory' : blocks.sound ? 'sound' : blocks.floppy ? 'floppy' : 'bus';
+  function node(block: Block) {
+    const label = blocks[block];
+    if (!label) return nothing;
+    const reading = snapshot?.[block];
+    const hint = mapHint(runner, block, snapshot);
+    const symbol = block === 'cpu1' ? 'cpu'
+      : dual && block === 'display' ? 'memory'
+      : serial && (block === 'display' || block === 'input') ? 'serial'
+      : runner === 'gameboy' && block === 'input' ? 'joypad' : block;
+    return html`<button class="map-node ${block === center ? 'center-node' : ''}" data-block=${block} aria-pressed=${String(focus === block)}
+        @click=${() => select(block)} title=${reading ? `${reading.label} · ${hint}` : label}>
+      <i class="map-light" style=${`--level:${(reading?.level || 0).toFixed(1)}`}></i>
+      ${icon(symbol)}<strong>${label}</strong><span>${hint}</span>
+    </button>`;
+  }
+  const guide = demo && focus === demo.block ? demo : undefined;
+  const dos = runner === 'ao486' && focus === 'floppy';
+  const title = dos && promptReached ? 'DOS prompt reached' : guide?.title || (focus && blocks[focus]) || boards[runner].name;
+  const note = complete && (guide || !focus) ? 'The program has stopped. Choose Run to replay it or Reset to return to the first cycle.'
+    : dos && promptReached ? 'Type VER to check the DOS version or DIR to list the files on drive A.'
+    : dos && bootFile ? `DOS read ${bootFile} from drive A. Booting can take a few minutes at Max.`
+    : guide?.note || (focus ? describeBlock(runner, focus) : boards[runner].note);
+  return html`
+    <div class="board-heading">
+      <h2>System map</h2>
+      <label class="activity-toggle" title="Sample changes at the end of each batch without recording a trace">
+        <input type="checkbox" role="switch" id="sampleActivity" .checked=${sampling} @change=${toggle}>
+        <span>Activity</span>
+      </label>
+    </div>
+    <div class="map-space ${generic ? 'generic-map' : ''}" role="group" aria-label="Hardware blocks">
+      <svg class="map-routes" aria-hidden="true" viewBox="0 0 500 260" preserveAspectRatio="none">
+        ${generic ? svg`
+          ${wire('M90 125H230 M90 135H230', 'input', snapshot)}
+          ${wire('M270 125H410 M270 135H410', 'display', snapshot)}
+        ` : svg`
+          ${wire('M90 65H153L188 100H216L236 120 M90 73H149L184 108H210L230 128', leftTop, snapshot)}
+          ${wire('M90 195H153L188 160H216L236 140 M90 187H149L184 152H210L230 132', leftBottom, snapshot)}
+          ${wire('M410 65H347L312 100H284L264 120 M410 73H351L316 108H290L270 128', 'display', snapshot)}
+          ${wire('M410 195H347L312 160H284L264 140 M410 187H351L316 152H290L270 132', auxiliary, snapshot)}
+        `}
+      </svg>
+      ${node(leftTop)}${node(leftBottom)}${node(center)}${node('display')}${node(auxiliary)}
+    </div>
+    <div class="map-info">
+      <div><strong>${title}</strong>
+        ${focus === 'floppy' && snapshot?.floppy.value != null ? html`
+          <span class="drive-stats">${snapshot.floppy.sectorsRead} ${snapshot.floppy.sectorsRead === 1 ? 'sector' : 'sectors'} read · Read-only</span>
+        ` : nothing}
+        <p>${note}</p>
+      </div>
+      <button id="exploreBlock" ?disabled=${!snapshot && sampling}
+          @click=${explore} title="Explore this block in the schematic with the display in view">Explore ${icon('arrow')}</button>
+    </div>`;
+}
+
+function memoryStrip(memory: MemoryActivity) {
+  const label = memory.length ? `${hex(memory.start)} – ${hex(memory.start + memory.length - 1)}` : 'Waiting for display';
+  return html`<div class="region-strip" data-block="memory">
+    <div class="metric-label"><span>${memory.label}</span><b>${label}</b></div>
+    <div class="region-cells" role="img" aria-label=${`${memory.screen ? 'Screen changes' : 'Bus accesses'} in ${memory.level.filter(v => v > 0).length} of ${memory.level.length} regions`}>
+      ${Array.from(memory.level, (level, i) => {
+        const [a, b] = memory.range(i);
+        const action = !level ? '' : memory.screen ? ' · changed' : memory.writes[i] ? ' · write' : ' · read';
+        return html`<i class=${memory.writes[i] ? 'region-write' : ''}
+          title=${memory.length ? `${hex(a)} – ${hex(b)}${action}` : ''}
+          style=${`--level:${level.toFixed(1)}`}></i>`;
+      })}
+    </div>
+  </div>`;
+}
+
+export function activityPanel(snapshot: ActivitySnapshot, histories: History[], memory: MemoryActivity) {
+  const legend = !memory.length ? nothing : memory.screen ? html`<span class="region-key">Changed bytes</span>`
+    : html`<span class="region-key">Read</span><span class="region-key written">Write</span>`;
+  return html`<div class="metrics-title">
+    <h2>Recent activity</h2>
+    <span title="Changes between sampled values, not every transition">Sampled changes · 6 s</span>
+    ${legend}
+  </div>
+  <div class="metrics-row">
+    ${histories.map(history => {
+      const reading = snapshot[history.source];
+      return html`<div class="activity-plot" data-block=${history.source}>
+        <div class="metric-label"><span title=${reading.label}>${reading.label}</span><b>${formatValue(reading)}</b></div>
+        <svg viewBox="0 0 192 28" preserveAspectRatio="none" aria-hidden="true"><path d=${history.path()} /></svg>
+      </div>`;
+    })}
+    ${memory.length ? memoryStrip(memory) : nothing}
+  </div>`;
+}
+
+export function gallery(runner: Runner, active?: Demo) {
+  return html`<div class="gallery-header"><h2>Hardware demos</h2>
+    <form method="dialog"><button aria-label="Close demos">${icon('close')}</button></form></div>
+    <p>Each demo starts a fresh simulation in this tab. Your current run will end.
+      ${active ? html`<a href=${viewLink(location.href, runner, 'ioTab', 'normal')}>Load the default ${boards[runner].name} program</a>` : nothing}
+    </p>
+    <div class="gallery-grid">${demos.map(demo => html`
+      <a href=${viewLink(location.href, demo.runner, 'ioTab', 'speed' in demo ? demo.speed : 'normal',
+        { focus: demo.block, demo: demo.id })} data-demo=${demo.id}>
+        <span>${boards[demo.runner].name} ${icon('arrow')}</span>
+        <strong>${demo.title}</strong><p>${demo.note}</p>
+      </a>`)}
+    </div>`;
+}

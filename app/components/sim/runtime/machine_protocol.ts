@@ -1,3 +1,4 @@
+import type { BootMedia } from '../../ao486/pc';
 import type { resolveRunnerIoConfig } from '../../runner/lib/io_config';
 import type { WasmIrSimulator } from './wasm_ir_simulator';
 
@@ -6,6 +7,7 @@ export type IoConfig = ReturnType<typeof resolveRunnerIoConfig>;
 export interface MachineInit {
   preset: Record<string, unknown>;
   baseURL: string;
+  pcMedia?: BootMedia;
   names: string[];
   clocks: string[];
   transferChunkBytes?: number;
@@ -42,8 +44,14 @@ export interface Advance {
 export interface Execution {
   cycles_run: number;
   key_cleared: boolean;
+  /** A serialized keyboard may accept a host byte before the guest reads it. */
+  keyAccepted?: boolean;
+  /** The last bit of a host key has reached the board. */
+  inputSent?: boolean;
   speaker_toggles: number;
   text_dirty: boolean;
+  /** This finite guest reached its status store or the hardware stopped. */
+  finished?: 'passed' | 'failed' | 'timeout';
   hit?: { signal: string; value: bigint };
 }
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 
-import { startBrowserTest } from './browser_test_harness';
+import { openSettings, startBrowserTest } from './browser_test_harness';
 
 type UxState = {
   cycle?: number;
@@ -47,7 +47,7 @@ test('run-loop follower updates stay disabled until tracing is enabled', { timeo
   });
 
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#simStatus', { timeout: 20000 });
+  await openSettings(page);
   await loadApple2Runner(page);
 
   await page.waitForFunction(() => {

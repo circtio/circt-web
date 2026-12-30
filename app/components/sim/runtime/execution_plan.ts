@@ -93,9 +93,15 @@ export function describeLocalPlan(plan: Uint8Array) {
 }
 
 export async function readExecutionPlan(
-  ir: Record<string, unknown>, binding: SimulatorBinding | undefined,
+  ir: Record<string, unknown>, binding: SimulatorBinding | { pins: string } | undefined,
   request: (path: string) => Promise<Response>
 ): Promise<Uint8Array | undefined> {
+  if (binding && 'pins' in binding) {
+    // A fixed HDL CPU has no executable IR payload. Check its complete
+    // public signal directory separately from the binary's own digest.
+    verifyDigest(new TextEncoder().encode(JSON.stringify(ir)), binding.pins, 'Board pins');
+    return undefined;
+  }
   const descriptor = ir.rhdl_model as Descriptor | undefined;
   if (!descriptor) {
     if (binding) throw new Error('Missing model descriptor for this simulator');
@@ -107,7 +113,8 @@ export async function readExecutionPlan(
     if (!local) throw new Error('Reload the saved plan file');
     bytes = local;
   } else {
-    if (!/^\.\/assets\/fixtures\/[\w-]+\/ir\/[\w-]+\.rhdp$/.test(descriptor.path)) {
+    if (descriptor.path !== './assets/rv32_pipeline/model.rhdp' &&
+        !/^\.\/assets\/fixtures\/[\w-]+\/ir\/[\w-]+\.rhdp$/.test(descriptor.path)) {
       throw new Error('Invalid model path');
     }
     const response = await request(descriptor.path);

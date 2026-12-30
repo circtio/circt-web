@@ -1,7 +1,8 @@
 import { formatSignalValue } from '@circt/visualizer';
+import { canSamplePin } from '../../sim/runtime/backend_defs';
 import { toBigInt, formatValue } from '../../../core/lib/numeric_utils';
 import { createSchematicElementBuilder } from '../lib/schematic_element_builder';
-import { nodeDisplayPath, ellipsizeText } from '../lib/model_utils';
+import { directPinAliases, nodeDisplayPath, ellipsizeText } from '../lib/model_utils';
 import {
   formatSourceBackedComponentCode,
   formatComponentCode,
@@ -139,15 +140,26 @@ export function createExplorerInspectorController({
     return signal?.liveName ? signalLiveValueByName(signal.liveName) : null;
   }
 
+  const pinAliases = new WeakMap<ComponentModel, Map<string, string>>();
   function signalLiveValueByName(liveName: string): unknown {
     const sim = runtime.sim;
     if (!sim || !liveName) return null;
     try {
       // The worker exposes the backend's sampled slots. The source IR can
       // contain many more signals, and peek on an absent slot returns zero.
-      if (sim.has_signal ? !sim.has_signal(liveName) :
-        runtime.irMeta?.widths && !runtime.irMeta.widths.has(liveName)) return null;
-      return sim.peek(liveName);
+      if (sim.has_signal && !sim.has_signal(liveName)) {
+        const model = state.components.model;
+        if (!sim.features?.sampledPins || !model) return null;
+        let aliases = pinAliases.get(model);
+        if (!aliases) {
+          aliases = directPinAliases(model);
+          pinAliases.set(model, aliases);
+        }
+        const pin = aliases.get(liveName);
+        return pin && sim.has_signal(pin) && canSamplePin(sim, pin) ? sim.peek(pin) : null;
+      }
+      if (!sim.has_signal && runtime.irMeta?.widths && !runtime.irMeta.widths.has(liveName)) return null;
+      return canSamplePin(sim, liveName) ? sim.peek(liveName) : null;
     } catch {
       return null;
     }
@@ -215,7 +227,11 @@ export function createExplorerInspectorController({
     });
   }
 
-  function renderComponentLiveSignals(node: ComponentNode | null): void {
+  function renderComponentLiveSignals(node: ComponentNode | null, snapshot?: ReadonlyMap<string, unknown>): void {
+    const read = (name?: string | null) => {
+      if (!name) return null;
+      return snapshot?.has(name) ? snapshot.get(name) : signalLiveValueByName(name);
+    };
     const highlight = state.components.graphHighlightedSignal;
     const signals = node?.signals || [];
     const nets = state.components.graph?.renderList?.nets || [];
@@ -228,7 +244,7 @@ export function createExplorerInspectorController({
       fullName: signal.fullName || signal.name,
       width: signal.width,
       netId: routes.get(signal.liveName || '') || routes.get(signal.fullName) || routes.get(signal.name),
-      value: signalLiveValue(signal),
+      value: read(signal.liveName),
       matchesHighlight: !!highlight && (
         (!!highlight.liveName && (signal.liveName === highlight.liveName || signal.fullName === highlight.liveName))
         || (!!highlight.signalName && (signal.name === highlight.signalName || signal.fullName === highlight.signalName))
@@ -246,7 +262,7 @@ export function createExplorerInspectorController({
           fullName: net.signalName || net.liveName || net.id,
           width: net.signalWidth || 1,
           netId: net.id,
-          value: net.liveName ? signalLiveValueByName(net.liveName) : null,
+          value: read(net.liveName),
           matchesHighlight: selected
         });
       }

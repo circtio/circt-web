@@ -7,11 +7,12 @@ import {
 } from './board';
 import { captureState, restoreState } from './checkpoints';
 import { GameBoyClock, type ClockSample } from './clock';
-import { GameBoyPad } from './controls';
+import { GameBoyPad, gameBoySlice } from './controls';
 
 export type GameBoyStart = GameBoyCheckpoint | 'boot';
 
 interface Assets {
+  demo?: boolean;
   boot: Uint8Array;
   cartridge: Uint8Array;
   checkpoints: Uint8Array | null;
@@ -142,7 +143,7 @@ export class GameBoySession {
     this.pad.clear();
   }
 
-  async advance({ count, breakpoints = [] }: Omit<Advance, 'type'>) {
+  async advance({ count, breakpoints = [], interactive }: Omit<Advance, 'type'>) {
     this.stopPlayback();
     if (this.debugger?.edited) this.stopDebugger();
     let active: GameBoyDebugger | undefined;
@@ -151,7 +152,16 @@ export class GameBoySession {
         boot: this.assets.boot, cartridge: this.custom?.bytes ?? this.assets.cartridge,
         state: captureState(this.sim), scheduled: this.scheduled
       }, error => this.workerFailed(error));
-      return await active.advance(count, breakpoints);
+      // Alternate playback speeds use the exact-boundary worker. Keep
+      // its calls short on slower backends. Steps must remain exact and
+      // breakpoints already have their own single-dot adaptive limit.
+      if (!interactive || breakpoints.length) return await active.advance(count, breakpoints);
+      const started = performance.now();
+      const result = await active.advance(Math.min(count, this.slice), breakpoints);
+      if (result && active === this.debugger) {
+        this.slice = gameBoySlice(result.cycles_run, performance.now() - started, count);
+      }
+      return result;
     } catch (err) {
       if (!active || active === this.debugger) {
         this.workerFailed(err instanceof Error ? err : new Error(String(err)));
@@ -197,7 +207,9 @@ export class GameBoySession {
     this.scheduled = enabled;
   }
 
-  get name() { return this.custom?.name ?? 'Prince of Persia'; }
+  get demo() { return !!this.assets.demo; }
+  get defaultName() { return this.demo ? 'Moonlit skyline' : 'Prince of Persia'; }
+  get name() { return this.custom?.name ?? this.defaultName; }
   get isDefault() { return this.custom === null; }
   get canResume() { return this.isDefault && this.assets.checkpoints !== null; }
   get size() { return this.custom?.bytes.length ?? this.assets.cartridge.length; }
