@@ -6,5 +6,28 @@
   "ruby": "75de0793ab1fe0a8bb33188918e766abf41c32207db4f47c997efe169fec2e9c",
   "firrtl": "57c3a48132cb375609791dd1674c2013f16cff779d3eacb02c6962883d90e5d5",
   "mlir": "3e812c15d4d7611682c5d3386cadb95298b3356174fd58927f7ca2b2442f4788",
-  "verilog": "4caed2ffaf99380a30f481c69f5904ba66d1a71bf5f1af635d3f2c47feb01a5a"
+  "verilog": "4caed2ffaf99380a30f481c69f5904ba66d1a71bf5f1af635d3f2c47feb01a5a",
+  "abi": {
+    "web": {
+      "adapter.cpp": "970ed0215b8e013d2cd6a2a620f4cfc86c9712e81ce4e6655c52d97acd7f3612",
+      "build.rb": "f01d63f869ecb1b65e6c98e3baf35efc09db0aae97e80a606e39f5f09ed790ce",
+      "rebuild.sh": "3adfea74b4a9bc1bd51003724aa68fc0e1d3a7d1d7016e327e9d82c99e904ec2"
+    },
+    "workspace": {
+      "examples/sparc64/utilities/runners/verilator_runner.rb": "1e28dd573274cef19322885f904aa377151290abe49b1dee9d477cd98ad480d4",
+      "examples/sparc64/utilities/integration/constants.rb": "d81c6b3e13c9e7387d312fc400e624389eddec3fe79be56130eb3dccc92e94db",
+      "lib/rhdl/cli/tasks/utilities/web_verilator_build.rb": "00610802c83a973a3ce3d6f663ef8ea451907d5f750b6db181c4aa90506451d2"
+    },
+    "generated": {
+      "adapter.cpp": "970ed0215b8e013d2cd6a2a620f4cfc86c9712e81ce4e6655c52d97acd7f3612",
+      "compat.cpp": "0af9984a5da39e4c2e9bcebfcdd0feb4e7b31379f98d0bb7a39cae26d2d3d068",
+      "files.f": "8656a4a7037074f92488099ec44c129410283e692f1b5896a7eca63557744e5f",
+      "layout.hpp": "4527f0bfccafed9aa93ca953ad4964379a3e984f0adc567b9fb23b17a5ef53de",
+      "pins.vlt": "0ec8a1076d1d0b9ec50395cff92e6f5b19838cd82d1ac7ca6345997baf2264d4",
+      "rebuild.sh": "3adfea74b4a9bc1bd51003724aa68fc0e1d3a7d1d7016e327e9d82c99e904ec2",
+      "std_abi_wrapper_s1_top.cpp": "6c2d67474418cddb99081b9fb8186f7cbe0726704b1ab2d039f1e86d410bb0ba",
+      "std_abi_wrapper_s1_top.h": "688769911498e5523a42618b9a7526c4dc8cd5939e63063872eae2e98aac0e26"
+    },
+    "ports": "9b820547dcdab7081c9ff66fde748baa111f06c4af8a63aa72ffe17e6575292a"
+  }
 }

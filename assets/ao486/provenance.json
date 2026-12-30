@@ -6,5 +6,20 @@
   "ruby": "045f8d8aa8ad12a4c52158b228fbc0dab03d1da141211b98f535bf47c060d7e7",
   "firrtl": "20f4c3112577b95b38fc9c1b006eb55f6182edc095ae57d1ac2aa4c1ce49c65b",
   "mlir": "a2284bbd578830113e5c32091061128119b61fa2c0136ba43efc1edc53dbc0f7",
-  "verilog": "ca3e4312608210a192104c3ab373e46346c9461ee151b2bf2ae5a3fbe8bc9029"
+  "verilog": "ca3e4312608210a192104c3ab373e46346c9461ee151b2bf2ae5a3fbe8bc9029",
+  "abi": {
+    "web": {
+      "adapter.cpp": "ab773422fded0a25224836e7bfb8cf0066c060cfaab9f624ac659c120cec9fcb",
+      "build.rb": "f6edfce8e6bba27dfb56d1a589eca6dedbea0ffd30fa85bd29eea3cc85a3f08c"
+    },
+    "workspace": {
+      "examples/ao486/utilities/runners/hdl_model.rb": "b6452880046cad1805fe3c6ab000cec4c973a249e4f802cd058fce479953d61a",
+      "lib/rhdl/cli/tasks/utilities/web_verilator_build.rb": "00610802c83a973a3ce3d6f663ef8ea451907d5f750b6db181c4aa90506451d2"
+    },
+    "generated": {
+      "adapter.cpp": "8d6373bde636ee6a101764504bf3ea1ead6478f24fbe0c34963a5361b7c04148",
+      "compat.cpp": "0af9984a5da39e4c2e9bcebfcdd0feb4e7b31379f98d0bb7a39cae26d2d3d068"
+    },
+    "ports": "10c200a0f502abd1ae12f29fcfb0e2f59da21ac743444413137486f53a698cdf"
+  }
 }

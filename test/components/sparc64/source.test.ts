@@ -22,6 +22,13 @@ test('the GPL archive contains the editable SPARC64 tree and its exact compilati
   assert.deepEqual([source.top, source.frontend, source.lowering], ['s1_top', 'ruby', 'firrtl']);
   assert.ok(source.modules > 1);
   verifyDigest(await read('rtl/s1_top.sv'), source.verilog, 'SPARC64 generated SystemVerilog');
+  for (const [name, sha] of Object.entries<string>(source.abi.generated)) {
+    verifyDigest(await read(name), sha, 'SPARC64 ' + name);
+  }
+  for (const [name, sha] of Object.entries<string>(source.abi.web)) {
+    verifyDigest(await read('tools/sparc64/' + name), sha, 'SPARC64 build input ' + name);
+  }
+  verifyDigest(load('ports.json'), source.abi.ports, 'SPARC64 generated pins');
   const hashes: Record<string, string> = {};
   const names = [...files.keys()].filter(path => path.startsWith('sparc64/raised/') && path.endsWith('.rb'))
     .map(path => path.slice('sparc64/raised/'.length)).sort();

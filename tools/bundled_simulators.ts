@@ -127,15 +127,23 @@ function sameFiles(web: string, dist: string, paths: string[]) {
 function checkFixedBoard(web: string, dist: string, preset: typeof ao486Preset | typeof sparcPreset) {
   const { id, simIrPath, explorerIrPath, simulators: { verilator } } = preset;
   verifyDigest(readFileSync(resolve(dist, verilator.path)), verilator.sha256, id);
-  const pins = JSON.parse(readFileSync(resolve(dist, simIrPath), "utf8"));
+  const pinFile = readFileSync(resolve(dist, simIrPath));
+  const pins = JSON.parse(pinFile.toString());
   verifyDigest(new TextEncoder().encode(JSON.stringify(pins)), verilator.pins, id + " pins");
   const path = `assets/${id}/provenance.json`;
   const source = readFileSync(resolve(dist, path));
   verifyDigest(source, verilator.provenance, id + " provenance");
   verifyDigest(readFileSync(resolve(dist, explorerIrPath)), verilator.hierarchy, id + " hierarchy");
   const record = JSON.parse(source.toString());
+  verifyDigest(pinFile, record.abi.ports, id + " generated pins");
+  // A standalone checkout lacks the native runner sources. Its board
+  // adapters and build recipes must still match the shipped WebAssembly.
+  const inputs = id === "sparc64" ? ["adapter.cpp", "build.rb", "rebuild.sh"] : ["adapter.cpp", "build.rb"];
+  for (const file of inputs) {
+    verifyDigest(readFileSync(resolve(web, "tools", id, file)), record.abi.web[file], id + " " + file);
+  }
   return record.frontend === "ruby" && record.lowering === "firrtl" && record.top === pins.name &&
-    sameFiles(web, dist, [path, explorerIrPath]);
+    sameFiles(web, dist, [path, explorerIrPath, simIrPath]);
 }
 
 export function hasBundledAo486(web: string, dist: string): boolean {

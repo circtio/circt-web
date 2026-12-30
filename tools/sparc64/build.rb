@@ -99,12 +99,6 @@ module WebSparc64
     raise 'SPARC64 Ruby changed during elaboration. Rebuild the board.' unless record.fetch('ruby') == digest
 
     hierarchy = RaisedHierarchy.generate(design, depth: 2)
-    if check
-      assets = File.expand_path('../../assets/sparc64', __dir__)
-      return RaisedBoard.verify_fresh!(assets, record, hierarchy)
-    end
-
-    File.write(File.join(output, 'hierarchy.json'), hierarchy)
     FileUtils.cp(%w[adapter.cpp rebuild.sh].map { |file| File.join(__dir__, file) }, dir)
     # Keep only the three probes required for the dual-core display.
     flags = Runner::VERILATOR_WARNING_FLAGS - ['--public-flat-rw']
@@ -118,7 +112,17 @@ module WebSparc64
     const_set(:COMPAT_SOURCE, File.join(dir, 'compat.cpp'))
     generate_compat_source
     bundle = Runner::GeneratedSourceBundle.new(top_module: top, top_file: verilog, fast_boot: true)
-    File.write(File.join(output, 'ports.json'), wrapper(bundle, dir) + "\n")
+    ports = wrapper(bundle, dir) + "\n"
+    files = %w[adapter.cpp compat.cpp files.f layout.hpp pins.vlt rebuild.sh
+               std_abi_wrapper_s1_top.cpp std_abi_wrapper_s1_top.h]
+    record['abi'] = RaisedBoard.abi('sparc64', workspace: workspace, directory: dir, files: files, ports: ports)
+    if check
+      assets = File.expand_path('../../assets/sparc64', __dir__)
+      return RaisedBoard.verify_fresh!(assets, record, hierarchy)
+    end
+
+    File.write(File.join(output, 'hierarchy.json'), hierarchy)
+    File.write(File.join(output, 'ports.json'), ports)
     SourceArchive.write(workspace, dir, root, record)
   end
 end

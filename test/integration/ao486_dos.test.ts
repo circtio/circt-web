@@ -45,6 +45,13 @@ test('the packaged AO486 requires the verified model and disk', { skip: process.
   }
   const verify = () => hasBundledAo486(webRoot, dist);
   assert.equal(verify(), true);
+  cpSync(join(webRoot, 'tools/ao486'), join(dist, 'tools/ao486'), { recursive: true });
+  assert.equal(hasBundledAo486(dist, dist), true);
+  for (const path of ['tools/ao486/adapter.cpp', 'tools/ao486/build.rb']) {
+    writeFileSync(join(dist, path), 'stale');
+    assert.equal(hasBundledAo486(dist, dist), false, path);
+    cpSync(join(webRoot, path), join(dist, path));
+  }
   for (const path of ['assets/ao486/provenance.json', ao486Preset.explorerIrPath]) {
     writeFileSync(join(dist, path), '{}');
     assert.equal(hasBundledAo486(dist, dist), false, 'a stale ' + path + ' in both copies');

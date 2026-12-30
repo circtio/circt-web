@@ -8,6 +8,42 @@ require_relative '../../tools/ao486/build'
 require_relative '../../tools/sparc64/build'
 
 RSpec.describe 'Web models built from raised Ruby' do
+  %w[ao486 sparc64].each do |id|
+    it "rejects a changed #{id} adapter, generator or pin file before compiling a design" do
+      Dir.mktmpdir do |tmp|
+        tools = File.join(tmp, 'tools')
+        FileUtils.mkdir_p(tools)
+        FileUtils.cp_r(File.join(WEB, 'tools', id), tools)
+        assets = File.join(WEB, 'assets', id)
+        ports = File.join(tmp, 'ports.json')
+        FileUtils.cp(File.join(assets, 'ports.json'), ports)
+        record = JSON.parse(File.read(File.join(assets, 'provenance.json')))
+        verify = -> { RaisedBoard.verify_build!(record, id: id, workspace: ROOT, tools: tools, assets: tmp) }
+        expect(verify.call).to be(true)
+        [File.join(tools, id, 'adapter.cpp'), File.join(tools, id, 'build.rb'), ports].each do |path|
+          original = File.binread(path)
+          File.binwrite(path, original + 'changed')
+          expect { verify.call }.to raise_error(/stale/i)
+          File.binwrite(path, original)
+        end
+      end
+    end
+  end
+
+  it 'ties the AO486 binary to the actual generated wrapper, even with identical adapter and pins' do
+    assets = Web486::DIR
+    record = JSON.parse(File.read(File.join(assets, 'provenance.json')))
+    hierarchy = File.read(File.join(assets, 'hierarchy.json'))
+    Dir.mktmpdir do |dir|
+      allow(Web486).to receive(:wrapper).and_return(Web486.wrapper + "\n// changed generated ABI\n")
+      generated = Web486.prepare(dir)
+      expected = record.fetch('abi')
+      expect(generated.except('generated')).to eq(expected.except('generated'))
+      expect(generated.dig('generated', 'adapter.cpp')).not_to eq(expected.dig('generated', 'adapter.cpp'))
+      expect { RaisedBoard.verify_fresh!(assets, record.merge('abi' => generated), hierarchy) }.to raise_error(/abi/)
+    end
+  end
+
   it 'observes the two SPARC64 cores at generated hardware boundaries' do
     runner = WebSparc64::Runner.new(source_kind: :rhdl_verilog, compile_now: false,
                                    source_bundle: WebSparc64::Runner::GeneratedSourceBundle.new(top_module: 's1_top'))

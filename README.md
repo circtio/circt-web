@@ -190,8 +190,11 @@ bundle exec ruby tools/rv32_pipeline/generate.rb "$CIRCT_WORKSPACE_ROOT"
 To verify the AO486 and SPARC64 models without a reference checkout or a
 WASM toolchain, run
 `bundle exec ruby tools/raised_board.rb "$CIRCT_WORKSPACE_ROOT" --fresh`.
-This checks both hierarchies and all four source hashes against new
-compilations of the tracked Ruby.
+This recompiles the tracked Ruby and regenerates the explorer hierarchies,
+pin tables and C++ wrappers. The check covers the adapters, Verilator
+build settings and compatibility code as well as the RTL. Omit `--fresh`
+to compare just the source files, build inputs and shipped pin tables
+without invoking CIRCT. Rebuild the affected board after an ABI change.
 
 ### Other views
 

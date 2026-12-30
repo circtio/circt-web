@@ -39,31 +39,38 @@ module Web486
     CPU.verilator_source + File.read(File.join(__dir__, 'adapter.cpp'))
   end
 
-  def self.compile(verilog)
-    Dir.mktmpdir('ao486-web') do |dir|
-      # These two source paths are part of the workspace compiler's interface.
-      const_set(:WRAPPER_SOURCE, File.join(dir, 'adapter.cpp'))
-      const_set(:COMPAT_SOURCE, File.join(dir, 'compat.cpp'))
-      output = File.join(dir, 'ao486_verilator.wasm')
-      FileUtils.cp(verilog, File.join(dir, 'ao486.sv'))
-      File.write(WRAPPER_SOURCE, wrapper)
-      generate_compat_source
-      run_tool!('verilator', '--cc', 'ao486.sv', '--top-module', TOP_MODULE, '--Mdir', dir,
-                '--prefix', VERILATOR_PREFIX, '--x-assign', '0', '--x-initial', '0', '--noassert', '-O3',
-                '-Wno-UNOPTFLAT', '-Wno-PINMISSING', '-Wno-WIDTHEXPAND', '-Wno-WIDTHTRUNC', chdir: dir)
-      objects = compile_objects(dir, optimization: '-O3')
-      run_tool!('em++', '-O2', '--no-entry', '-Wl,--export-memory', '-sASSERTIONS=0', '-sWASM_BIGINT',
-                '-sSTACK_SIZE=1048576', "-sINITIAL_MEMORY=#{INITIAL_MEMORY}",
-                *LINK_EXPORTS.map { |name| "-Wl,--export=#{name}" }, '-o', output, *objects)
-      File.binread(output)
-    end
-  end
-
-  def self.save(wasm, hierarchy, provenance)
+  def self.port_json
     ports = PINS.map do |name, width|
       { name: name, direction: CPU::INPUTS.key?(name) ? 'in' : 'out', width: width }
     end
-    json = JSON.generate(name: TOP_MODULE, ports: ports)
+    JSON.generate(name: TOP_MODULE, ports: ports)
+  end
+
+  def self.prepare(dir)
+    # These two source paths are part of the workspace compiler's interface.
+    const_set(:WRAPPER_SOURCE, File.join(dir, 'adapter.cpp'))
+    const_set(:COMPAT_SOURCE, File.join(dir, 'compat.cpp'))
+    File.write(WRAPPER_SOURCE, wrapper)
+    generate_compat_source
+    RaisedBoard.abi('ao486', workspace: ROOT, directory: dir,
+                   files: %w[adapter.cpp compat.cpp], ports: port_json + "\n")
+  end
+
+  def self.compile(verilog, dir)
+    output = File.join(dir, 'ao486_verilator.wasm')
+    FileUtils.cp(verilog, File.join(dir, 'ao486.sv'))
+    run_tool!('verilator', '--cc', 'ao486.sv', '--top-module', TOP_MODULE, '--Mdir', dir,
+              '--prefix', VERILATOR_PREFIX, '--x-assign', '0', '--x-initial', '0', '--noassert', '-O3',
+              '-Wno-UNOPTFLAT', '-Wno-PINMISSING', '-Wno-WIDTHEXPAND', '-Wno-WIDTHTRUNC', chdir: dir)
+    objects = compile_objects(dir, optimization: '-O3')
+    run_tool!('em++', '-O2', '--no-entry', '-Wl,--export-memory', '-sASSERTIONS=0', '-sWASM_BIGINT',
+              '-sSTACK_SIZE=1048576', "-sINITIAL_MEMORY=#{INITIAL_MEMORY}",
+              *LINK_EXPORTS.map { |name| "-Wl,--export=#{name}" }, '-o', output, *objects)
+    File.binread(output)
+  end
+
+  def self.save(wasm, hierarchy, provenance)
+    json = port_json
     record = JSON.pretty_generate(provenance) + "\n"
     FileUtils.mkdir_p(DIR)
     File.binwrite(File.join(WEB, 'assets/pkg/ao486_verilator.wasm'), wasm)
@@ -91,12 +98,14 @@ if $PROGRAM_NAME == __FILE__
   raise 'AO486 Ruby changed during elaboration. Rebuild the board.' unless record.fetch('ruby') == digest
 
   hierarchy = RaisedHierarchy.generate(package.design)
-  if ARGV.include?('--check')
-    RaisedBoard.verify_fresh!(Web486::DIR, record, hierarchy)
-    exit
+  Dir.mktmpdir('ao486-web') do |dir|
+    record['abi'] = Web486.prepare(dir)
+    if ARGV.include?('--check')
+      RaisedBoard.verify_fresh!(Web486::DIR, record, hierarchy)
+      next
+    end
+    wasm = Web486.compile(package.verilog_path, dir)
+    RaisedBoard.verify!(record, root: root, top: Web486::TOP_MODULE)
+    Web486.save(wasm, hierarchy, record)
   end
-
-  wasm = Web486.compile(package.verilog_path)
-  RaisedBoard.verify!(record, root: root, top: Web486::TOP_MODULE)
-  Web486.save(wasm, hierarchy, record)
 end

@@ -211,6 +211,13 @@ test('the W1 bundle requires the matching GPL source and the RV32 pipeline requi
     pipelinePreset.simulators.interpreter.path]) copy(file);
   assert.equal(w1(), true);
   assert.equal(pipeline(), true);
+  copy('tools/sparc64');
+  assert.equal(hasBundledSparc64(dist, dist), true);
+  for (const file of ['tools/sparc64/adapter.cpp', 'tools/sparc64/rebuild.sh', 'tools/sparc64/build.rb']) {
+    writeFileSync(join(dist, file), 'stale');
+    assert.equal(hasBundledSparc64(dist, dist), false, file);
+    copy(file);
+  }
   for (const file of ['assets/sparc64/COPYING', 'assets/sparc64/source.tar.gz', sparcPreset.simIrPath]) {
     writeFileSync(join(dist, file), 'stale');
     assert.equal(w1(), false, file);

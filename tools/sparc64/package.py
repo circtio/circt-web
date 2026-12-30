@@ -37,6 +37,11 @@ def package(build, guest):
     record = json.loads(provenance)
     if record['verilog'] != sha((source / 'rtl/s1_top.sv').read_bytes()):
         raise ValueError('SystemVerilog and Ruby build record do not match')
+    for name, expected in record['abi']['generated'].items():
+        if sha((source / name).read_bytes()) != expected:
+            raise ValueError(f'SPARC64 ABI input changed after generation: {name}')
+    if sha((build / 'ports.json').read_bytes()) != record['abi']['ports']:
+        raise ValueError('SPARC64 pins changed after generation')
     hierarchy = (build / 'hierarchy.json').read_bytes()
     (ASSETS / 'hierarchy.json').write_bytes(hierarchy)
     (ASSETS / 'provenance.json').write_bytes(provenance)
