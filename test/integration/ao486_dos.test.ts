@@ -154,13 +154,14 @@ test('board=cpu keeps the original CPU-only DOS runner available', { timeout: 90
   await page.close();
 });
 
-test('the CPU-only DOS demo also skips the startup wait and accepts VER',
+test('the CPU-only DOS demo honors the startup key setting and runs VER and ECHO',
   { timeout: 900000, skip: process.env.CIRCT_TEST_DOS_BOOT !== '1' }, async t => {
     const session = await startBrowserTest(t);
     if (!session) return;
     const page = await session.browser.newPage();
     const autoStartup = process.env.CIRCT_DOS_STARTUP_KEY !== 'off';
-    await page.goto(session.baseUrl + route + '&board=cpu' + (autoStartup ? '' : '&startupKey=off'));
+    await page.goto(session.baseUrl + '/?runner=ao486_cpu&demo=dos-cpu' + (autoStartup ? '' : '&startupKey=off'));
+    await page.waitForSelector('#ioTab.active[data-runner=ao486_cpu] .map-node[data-block=input]');
     await page.locator(stage).filter({ hasText: 'Prompt' }).waitFor({ timeout: 720000 });
     const keyboard = page.locator('.map-node[data-block=input]');
     assert.equal((await keyboard.getAttribute('title'))?.includes('automatic Backspace'), autoStartup);
@@ -168,6 +169,10 @@ test('the CPU-only DOS demo also skips the startup wait and accepts VER',
     await page.fill('#apple2KeyInput', 'VER');
     await page.click('#apple2SendKeyBtn');
     await page.waitForFunction(() => /MS-DOS Version 6\.22\s+A:\\>\s*$/.test(
+      document.getElementById('apple2TextScreen')!.textContent!), null, { timeout: 120000 });
+    await page.fill('#apple2KeyInput', 'ECHO CIRCT');
+    await page.click('#apple2SendKeyBtn');
+    await page.waitForFunction(() => /\nCIRCT\s+A:\\>\s*$/.test(
       document.getElementById('apple2TextScreen')!.textContent!), null, { timeout: 120000 });
     await page.close();
   });

@@ -109,6 +109,7 @@ export class MemoryActivity {
   // Establish a fresh baseline on its next frame.
   forgetScreen() {
     this.previous = undefined;
+    this.level.fill(0);
   }
 
   // Screen reads are already needed for painting. Never issue a second read,

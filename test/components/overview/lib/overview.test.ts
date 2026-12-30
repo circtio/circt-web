@@ -194,6 +194,7 @@ test('returning to a hidden VGA page does not light up changes that were never o
   page[0] = 65;
   assert.equal(memory.screenBytes(0xb8000, page), true);
   memory.forgetScreen();
+  assert.ok(memory.level.every(value => !value), 'a paint before the next VGA sample must not replay old writes');
   page[20] = 66;
   assert.equal(memory.screenBytes(0xb8000, page), false);
   assert.ok(memory.level.every(value => !value));
