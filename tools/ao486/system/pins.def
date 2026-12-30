@@ -122,3 +122,6 @@ PIN(pic_io, 32, activity.pic_io)
 PIN(pit_irq_edges, 32, activity.pit_irq_edges)
 PIN(rtc_irq_edges, 32, activity.rtc_irq_edges)
 PIN(vga_reads, 32, activity.vga_reads)
+
+// The write-stage EIP is the resolved next instruction, including redirects.
+PIN(trace_wr_finished, 1, BOARD_NET(cpu_trace_wr_finished))

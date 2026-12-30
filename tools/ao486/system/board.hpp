@@ -67,6 +67,15 @@ class Board {
     top->eval();
   }
 
+  // An editor image is a cold-boot payload. After the first edge, writes
+  // must go through the design so they remain coherent with its L2 cache.
+  bool load_program(uint32_t address, const uint8_t* bytes, uint32_t size) {
+    if (cycles || !bytes || !size || address < 0x20000 || address >= 0x30000
+        || size > 0x30000 - address) return false;
+    std::memcpy(ram.data() + address, bytes, size);
+    return true;
+  }
+
   // The native benchmark does not need the browser's activity counters.
   template<bool observe = false> void run(uint32_t ticks) {
     auto& t = *top;

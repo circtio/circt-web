@@ -22,7 +22,7 @@ VFLAGS = ["--top-module", "system", "--prefix", "Vsystem", "-f", "files.f", "-Wn
           "--x-initial", "0", "--x-assign", "0", "--noassert", "-O3"]
 EXPORTS = """sim_wasm_alloc sim_wasm_dealloc sim_create sim_destroy sim_free_error sim_get_caps
              sim_signal sim_exec sim_trace sim_blob runner_get_caps runner_probe runner_run
-             ao486_mount ao486_key ao486_screen ao486_read_memory""".split()
+             ao486_mount ao486_load_program ao486_key ao486_screen ao486_read_memory""".split()
 CXX = os.environ.get("CXX", "c++")
 VL = os.environ.get("VERILATOR", "verilator")
 

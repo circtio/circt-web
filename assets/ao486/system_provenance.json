@@ -16,17 +16,17 @@
       "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109",
       "../verilator_hierarchy.py": "a267a55a1de0be15f800146db0259d472f06376d08788f23d3461a3851b9287b",
       "raised_cpu.rb": "020583fcdafd4ee784ce6283b917c6799463c37cf266ea7a9b579530e4e08635",
-      "system/build.py": "adbe59ad435f2a59a3a94e73d3ca88be131dca2e8ab03c89722a1057a8483502",
+      "system/build.py": "1cc02aa539d8a765a75442dbddfbf78a4d201ee0334581e20402554a3ebc910b",
       "system/metadata.py": "f3c925de4a59b24180657692b1288d3d90b330846100fa234079710fe277564c",
       "system/source.py": "e783c128640530b18cb8becb1f640526208ecf35df42233f2b20882f518b0d12",
       "system/rtl/prepare.py": "0759500e7abb9483edde5ab0c14dc9730b9d480cdf3686dfe58782b4d847092e",
       "system/rtl/memories.sv": "0b207977022bb29551e7e0856701c2a3ad1d4290a695ff386a5097a7df13a333",
-      "system/board.hpp": "525474f3cf349eb798c53d7d220d307a4b41bd107a767cc7eb2ab74f66783ab0",
+      "system/board.hpp": "7502e77c666833fff35e6dee6df36dd94430e64ee8f96bddfb6556b57a9eb738",
       "system/devices.hpp": "07d09d7d0b39732dd363075cae2f816d6c6b2520684106140f45317a3ec53590",
       "system/activity.hpp": "db24fab8a0c7efd5e92d50b7c99e70ff13b91b44bac64b2b4c8a41e6ca4e51ca",
       "system/compat.cpp": "0af9984a5da39e4c2e9bcebfcdd0feb4e7b31379f98d0bb7a39cae26d2d3d068",
-      "system/wasm.cpp": "88fdd94e2b1bcc54af65cbcdb3701c25b7e2195cff136e0b978487d2915355f3",
-      "system/pins.def": "68292db0782104febf6a97d732f572a950b363892b717feccc12e066130d4059",
+      "system/wasm.cpp": "478c4030a52b57f2e6fba102473e24694479bd6b7feac77c70155e2f1cd0ed25",
+      "system/pins.def": "03cbd053f356e91e5e5097a391525e457034708ff5d83fd17784646c052f6716",
       "system/probes.vlt": "ff971ba182de10f00020421dc16c87f5430cdde52869334aa9426c74454b6610"
     },
     "workspace": {
@@ -93,7 +93,7 @@
       "uart0.v": "b23c66f3c734c7dae1c9e78195454a5e8bc2d9964afc6e91386e30fa3db289f2",
       "uart1.v": "8d555c6d62ec89ceec699bc53f69d3853f6901e22beb079a11d4b76557628ed1"
     },
-    "ports": "2b8d9a3aa96c386ae53a1d94e1f7a46405190f5872cd3d02ed307da70cd47e6c"
+    "ports": "acbc203af0bed3eb35391edfc784b9cef79eef2dbe44f2a288395bd1a5e74a0e"
   },
   "reference_sha256": "46d06849a619b1fcf8f8152ea3bad0b810d0e03df75d9c97b746331b5d58d516"
 }

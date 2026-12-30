@@ -31,7 +31,7 @@ module Web486
   CXX_FLAGS = %w[-include cstdint -std=c++17].freeze
   LINK_EXPORTS = %w[sim_wasm_alloc sim_wasm_dealloc sim_create sim_destroy sim_free_error
                     sim_get_caps sim_signal sim_exec sim_trace sim_blob runner_get_caps runner_probe
-                    runner_run ao486_pc_mount ao486_key ao486_counter].freeze
+                    runner_run ao486_pc_mount ao486_program_pc ao486_key ao486_counter].freeze
   # The simulation worker uses 32-bit samples. Wider pins remain visible in
   # the structural hierarchy, without presenting a truncated sample as valid.
   PINS = CPU::PORTS.select { |_, bits| bits <= 32 }.freeze

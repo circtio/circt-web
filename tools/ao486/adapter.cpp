@@ -18,6 +18,15 @@ uint8_t *ao486_pc_mount(Model *m, const uint8_t *disk, const uint8_t *boot_map,
   return m->pc.memory.web_ram();
 }
 
+// Return the resolved real-mode address without truncating the 64-bit
+// descriptor to one 32-bit signal slot. Used only for editor programs.
+uint32_t ao486_program_pc(Model *m) {
+  if (!m) return 0;
+  const uint64_t cs = m->read(P_trace_cs_cache);
+  return uint32_t(((cs >> 16) & 0xffffff) | ((cs >> 32) & 0xff000000)) +
+         uint32_t(m->read(P_trace_wr_eip));
+}
+
 int ao486_key(Model *m, unsigned byte) {
   return m && byte <= 255 && m->pc.io.enqueue(byte);
 }

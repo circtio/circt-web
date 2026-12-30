@@ -32,6 +32,16 @@ module WebSparc64
         FileUtils.cp_r(bundle.fetch(:staged_root), input_dir)
       end
 
+      # Ruby json versions differ in how they indent empty arrays. Validate
+      # the staged manifest, then use the import's exact spelling in both
+      # locations to keep source archives reproducible across SDKs.
+      manifest = File.join(input_dir, 'source_manifest.json')
+      recorded = File.join(root, 'source_manifest.json')
+      unless JSON.parse(File.read(manifest)) == JSON.parse(File.read(recorded))
+        raise 'SPARC64 staged input manifest differs from the raised source'
+      end
+      FileUtils.cp(recorded, manifest)
+
       raised_dir = File.join(dir, 'raised')
       RaisedBoard.source_paths(root).each do |name|
         target = File.join(raised_dir, name)

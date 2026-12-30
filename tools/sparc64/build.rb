@@ -36,8 +36,12 @@ module WebSparc64
     %w[wb_addr wb_data].each { |name| split.call(name, "ctx->web.#{name}") }
     2.times do |i|
       ifu = "sparc_#{i}__ifu"
-      split.call("core#{i}_pc", runner.send(:debug_signal_expression, "#{ifu}__errdp__fdp_erb_pc_f"), 48)
-      pins["core#{i}_completion"] = [4, runner.send(:debug_signal_expression, "#{ifu}__swl__completion")]
+      sample = ->(path) { runner.send(:debug_signal_expression, "#{ifu}__#{path}") }
+      split.call("core#{i}_pc", sample.call('errdp__fdp_erb_pc_f'), 48)
+      pins["core#{i}_completion"] = [4, sample.call('swl__completion')]
+      # Fetch can lead by several instructions, including squashed paths.
+      split.call("core#{i}_execute_pc", sample.call('fdp__pc_e'), 49)
+      pins["core#{i}_execute_valid"] = [1, sample.call('fcl__ifu_exu_inst_vld_e')]
     end
     pins
   end
@@ -98,17 +102,19 @@ module WebSparc64
     record = RaisedBoard.record(root: root, top: top, design: design, verilog_path: verilog)
     raise 'SPARC64 Ruby changed during elaboration. Rebuild the board.' unless record.fetch('ruby') == digest
 
-    hierarchy = RaisedHierarchy.generate(design, depth: 2)
+    hierarchy = RaisedHierarchy.generate(design)
     record['hierarchy'] = Digest::SHA256.hexdigest(hierarchy)
     FileUtils.cp(File.expand_path('../verilator.version', __dir__), dir)
     FileUtils.cp(%w[adapter.cpp rebuild.sh].map { |file| File.join(__dir__, file) }, dir)
-    # Keep only the three probes required for the dual-core display.
+    # Keep only the probes required for the dual-core display and source stops.
     flags = (Runner::VERILATOR_DEFAULT_FLAGS + Runner::VERILATOR_WARNING_FLAGS).uniq - ['--public-flat-rw']
     File.write(File.join(dir, 'files.f'), (flags + ["rtl/#{top}.sv"]).join("\n") + "\n")
     File.write(File.join(dir, 'pins.vlt'), <<~VLT)
       `verilator_config
       public_flat_rd -module "sparc_ifu_errdp" -var "fdp_erb_pc_f"
       public_flat_rd -module "sparc_ifu_thrcmpl" -var "completion"
+      public_flat_rd -module "sparc_ifu_fdp" -var "pc_e"
+      public_flat_rd -module "sparc_ifu_fcl" -var "ifu_exu_inst_vld_e"
       public_flat_rd -module "os2wb_dual" -var "cpu"
     VLT
     const_set(:COMPAT_SOURCE, File.join(dir, 'compat.cpp'))

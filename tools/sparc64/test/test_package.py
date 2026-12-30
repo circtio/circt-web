@@ -12,7 +12,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from package import VERILATOR_VERSION, package, resolve_aliases, verify_hierarchy
+from package import VERILATOR_VERSION, normalize_lowering, package, resolve_aliases, verify_hierarchy
 
 
 def pin(name, direction, net, width=1):
@@ -61,6 +61,89 @@ class SparcHierarchyTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 's1_top'):
             verify_hierarchy(model, rtl)
 
+    def test_logic_keyword_renamed_before_resolving_alu_drivers(self):
+        logic = dict(name='logic_0', module_name='sparc_exu_alulogic',
+                     ports=[dict(name='logic_out', direction='out', width=64)],
+                     connections=[pin('logic_out', 'out', 'result', 64)])
+        mux = dict(name='output_mux', module_name='mux4ds_92',
+                   ports=[dict(name='in3', direction='in', width=64)],
+                   connections=[pin('in3', 'in', 'result', 64)])
+        alu = dict(name='alu', module_name='sparc_exu_alu', connections=[], instances=[mux, logic],
+                   ports=[dict(name='result', direction='out', width=64)])
+        rtl = dict(name='exu', module_name='sparc_exu', instances=[alu], ports=[])
+        raised = copy.deepcopy(rtl)
+        raised['instances'][0]['instances'][1]['name'] = 'logic'
+        resolve_aliases(raised)
+
+        normalize_lowering(rtl)
+        resolve_aliases(rtl)
+        verify_hierarchy(raised, rtl)
+        self.assertEqual(logic['connections'][0]['signal'], 'logic.logic_out')
+        self.assertEqual(mux['connections'], [pin('in3', 'in', 'logic.logic_out', 64)])
+        self.assertEqual(alu['assigns'][0]['expr']['name'], 'logic.logic_out')
+        mux['connections'][0] = pin('in3', 'in', 'logic_0.logic_out', 64)
+        with self.assertRaisesRegex(ValueError, 'output_mux.in3'):
+            verify_hierarchy(raised, rtl)
+
+    def test_logic_rename_is_specific_to_the_w1_alu(self):
+        for owner, module, name in [('other', 'sparc_exu_alulogic', 'logic_0'),
+                                    ('sparc_exu_alu', 'other', 'logic_0'),
+                                    ('sparc_exu_alu', 'sparc_exu_alulogic', 'logic_1')]:
+            with self.subTest(owner=owner, module=module, name=name):
+                child = dict(name=name, module_name=module)
+                normalize_lowering(dict(module_name=owner, instances=[child]))
+                self.assertEqual(child['name'], name)
+
+    @staticmethod
+    def memory():
+        ports = []
+        for group in ('R0', 'R1', 'W0'):
+            ports.extend([dict(name=group + '_addr', direction='in', width=7),
+                          dict(name=group + '_en', direction='in', width=1),
+                          dict(name=group + '_clk', direction='in', width=1),
+                          dict(name=group + '_data', direction='out' if group[0] == 'R' else 'in', width=39)])
+        return dict(name='regfile_low_ext', module_name='regfile_128x39', ports=ports)
+
+    def test_only_extra_lowered_memories_are_ignored(self):
+        declared = self.memory()
+        owner = dict(name='frf', module_name='bw_r_frf', ports=[], instances=[declared])
+        model = dict(name='core', module_name='sparc', ports=[], instances=[owner])
+        rtl = copy.deepcopy(model)
+        children = rtl['instances'][0]['instances']
+        for bank in ('regfile_ext', 'regfile1_ext', 'regfile_high_ext'):
+            children.append(dict(self.memory(), name=bank))
+        verify_hierarchy(model, rtl)
+        children[0]['ports'][0]['width'] = 8
+        with self.assertRaisesRegex(ValueError, 'regfile_low_ext'):
+            verify_hierarchy(model, rtl)
+        children.pop(0)
+        with self.assertRaisesRegex(ValueError, 'frf'):
+            verify_hierarchy(model, rtl)
+
+    def test_rejects_malformed_lowered_memories(self):
+        owner = dict(name='frf', module_name='bw_r_frf', ports=[])
+        memory = self.memory()
+        ports = memory['ports']
+        for case, extra in {
+            'unrelated cell': dict(memory, name='unrelated_ext'),
+            'no suffix': dict(memory, name='regfile'),
+            'zero depth': dict(memory, module_name='regfile_0x39',
+                               ports=[dict(p, width=1) if p['name'].endswith('_addr') else p for p in ports]),
+            'wrong depth': dict(memory, module_name='regfile_64x39'),
+            'wrong width': dict(memory, module_name='regfile_128x40'),
+            'nonleaf': dict(memory, instances=[owner]),
+            'missing write': dict(memory, ports=ports[:-4]),
+            'missing read index': dict(memory, ports=ports[4:]),
+            'missing data': dict(memory, ports=ports[:-1]),
+            'wrong direction': dict(memory, ports=ports[:-1] + [dict(ports[-1], direction='out')]),
+            'duplicate pin': dict(memory, ports=ports + [ports[0]]),
+            'extra pin': dict(memory, ports=ports + [dict(name='reset', direction='in', width=1)]),
+        }.items():
+            with self.subTest(case=case), self.assertRaisesRegex(ValueError, 'frf'):
+                verify_hierarchy(owner, dict(owner, instances=[extra]))
+        with self.assertRaisesRegex(ValueError, 'frf'):
+            verify_hierarchy(owner, dict(owner, instances=[memory, memory]))
+
     def test_rejects_stale_staged_source_before_packaging(self):
         with tempfile.TemporaryDirectory() as tmp:
             build = Path(tmp)
@@ -105,6 +188,14 @@ class SparcHierarchyTest(unittest.TestCase):
             self.assertEqual(record['abi']['generated']['verilator.version'], hashlib.sha256(pin).hexdigest())
             graph = (web / 'assets/sparc64/hierarchy.json').read_bytes()
             self.assertEqual(record['hierarchy'], hashlib.sha256(graph).hexdigest())
+            cores = {c['name']: c for c in json.loads(graph)['instances']}
+            for core in ('sparc_0', 'sparc_1'):
+                node = cores[core]
+                for child in ('exu', 'alu', 'logic'):
+                    node = next(n for n in node['instances'] if n['name'] == child)
+                self.assertEqual(node['module_name'], 'sparc_exu_alulogic')
+            self.assertEqual(archive.extractfile('sparc64/inputs/source_manifest.json').read(),
+                             archive.extractfile('sparc64/raised/source_manifest.json').read())
             self.assertIn(b'Verilator ' + pin.strip(), archive.extractfile('sparc64/BUILD.txt').read())
             files = archive.extractfile('sparc64/files.f').read().decode().splitlines()
             self.assertEqual([arg for arg in files if not arg.startswith('-')], ['rtl/s1_top.sv'])

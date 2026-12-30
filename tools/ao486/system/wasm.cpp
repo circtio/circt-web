@@ -141,6 +141,10 @@ int ao486_mount(SystemModel* m, const uint8_t* boot0, const uint8_t* boot1,
   return 1;
 }
 
+int ao486_load_program(SystemModel* m, uint32_t address, const uint8_t* bytes, uint32_t size) {
+  return m && m->load_program(address, bytes, size);
+}
+
 int ao486_key(SystemModel* m, unsigned byte) {
   if (!m || byte > 255 || !Devices::supports(byte)) return -1;
   return m->devices.enqueue(byte);
