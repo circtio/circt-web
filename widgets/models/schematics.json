@@ -874,7 +874,7 @@
         "port": "pc_inc_en"
       },
       "to": {
-        "block": "= pc_update_en",
+        "block": "= pc_next",
         "port": "in1"
       }
     },
@@ -886,8 +886,8 @@
         "port": "q"
       },
       "to": {
-        "block": "= mem_addr",
-        "port": "in9"
+        "block": "= operand_16",
+        "port": "in2"
       }
     },
     "mem_data_in": {
@@ -922,7 +922,7 @@
         "port": "pc_load_en"
       },
       "to": {
-        "block": "= pc_update_en",
+        "block": "= pc_next",
         "port": "in2"
       }
     },
@@ -2190,7 +2190,7 @@
         "port": "imm"
       },
       "to": {
-        "block": "= jal_target",
+        "block": "= jalr_target",
         "port": "in1"
       }
     },
@@ -2250,8 +2250,8 @@
         "port": "out"
       },
       "to": {
-        "block": "= data_ptw_addr1_calc",
-        "port": "in1"
+        "block": "= data_walk_ppn",
+        "port": "in4"
       }
     },
     "data_paddr": {
@@ -2298,7 +2298,7 @@
         "port": "mode"
       },
       "to": {
-        "block": "= priv_is_u",
+        "block": "= priv_is_m",
         "port": "in1"
       }
     },

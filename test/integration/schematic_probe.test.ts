@@ -43,10 +43,14 @@ test('a Game Boy display link opens sampled LCD pins and clearing focus returns 
   }, path, { timeout: 60000 });
   await routed('gb_core.video_unit');
   assert.ok(await page.locator('#ioTab.is-inset').isVisible());
-  const pins = await page.evaluate(() => {
-    const { nets } = (window as Simulator).__RHDL_UX_STATE__!.components.graph!.renderList!;
-    return nets.filter(n => n.displayValue != null).map(n => n.signalName);
+  const { pins, routedAll } = await page.evaluate(() => {
+    const { nets, wires } = (window as Simulator).__RHDL_UX_STATE__!.components.graph!.renderList!;
+    return {
+      pins: nets.filter(n => n.displayValue != null).map(n => n.signalName),
+      routedAll: wires.length > 0 && wires.every(w => (w.bendPoints?.length ?? 0) >= 2)
+    };
   });
+  assert.ok(routedAll, 'each LCD wire has a complete route');
   for (const pin of ['lcd_data', 'lcd_data_gb', 'lcd_vsync']) assert.ok(pins.includes(pin), pin);
   assert.equal(await page.locator('.schematic-actions [data-trace]').getAttribute('aria-pressed'), 'false');
   await page.click('#returnToSystem');

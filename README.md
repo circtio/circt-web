@@ -144,10 +144,18 @@ including stalls, branch redirects and register forwarding. The bundled
 UART program uses 32-bit instructions. The Memory and Writeback addresses
 are recovered from its saved next addresses by subtracting four bytes.
 
-To regenerate both boards from the CIRCT workspace used for AO486, install
-the workspace native IR tools, the SPARCV9 and RISC-V LLVM 19 toolchains,
-Verilator and Emscripten. Initialize `examples/sparc64/reference` in the
-workspace before running these commands from the web checkout.
+The checked-in RV32 model uses the FIRRTL compiler in
+[circt-rb 127fc15](https://github.com/circtio/circt-rb/tree/127fc15d8c5268c5fe06e1fdbfe084bbf844f94b)
+and [circt-rb-examples 4d38a00](https://github.com/circtio/circt-rb-examples/tree/4d38a0074c6c8deb88a7926d16e3aa8010788e7a).
+The workspace's `bundle exec rake web:verify` checks the model, hierarchy,
+schematic and simulator ID against a fresh compilation. You can run just
+that check with `ruby tools/rv32_pipeline/generate.rb "$CIRCT_WORKSPACE_ROOT" --check`
+from the web checkout. It leaves the UART guest unchanged.
+
+To regenerate both boards, install the workspace native IR tools, the
+SPARCV9 and RISC-V LLVM 19 toolchains, Verilator and Emscripten. Initialize
+`examples/sparc64/reference` in the workspace before running these commands
+from the web checkout.
 
 ```sh
 out=$(mktemp -d)

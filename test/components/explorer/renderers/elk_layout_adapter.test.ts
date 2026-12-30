@@ -112,6 +112,18 @@ test('buildElkGraph includes layout options', () => {
 
   assert.equal(graph.layoutOptions.algorithm, 'layered');
   assert.equal(graph.layoutOptions['elk.direction'], 'RIGHT');
+  assert.equal(graph.layoutOptions['elk.layered.nodePlacement.strategy'], 'NETWORK_SIMPLEX');
+  assert.equal(graph.layoutOptions['elk.layered.considerModelOrder.strategy'], 'NODES_AND_EDGES');
+});
+
+test('dense schematics let ELK reorder the layout without dropping parallel wires', () => {
+  const list = makeRenderList();
+  list.wires = Array.from({ length: 848 }, (_, i) => ({ ...list.wires[i % 2], id: `w${i}` }));
+  const graph = buildElkGraph(list);
+  assert.equal(graph.layoutOptions['elk.layered.nodePlacement.strategy'], 'BRANDES_KOEPF');
+  assert.equal(graph.layoutOptions['elk.layered.considerModelOrder.strategy'], 'NONE');
+  assert.equal(graph.layoutOptions['elk.edgeRouting'], 'ORTHOGONAL');
+  assert.deepEqual(graph.edges.map(edge => edge.id), list.wires.map(wire => wire.id));
 });
 
 test('applyElkResult positions symbols, pins, and nets', () => {
