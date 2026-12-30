@@ -158,6 +158,11 @@ module rtl_test;
         send(0, 8'h31);
         repeat (1500) tick();
         receive(0, 8'h31);
+        // MPU-401 has a fixed 8N1 format. Check the high bit as well so a
+        // folded word-length setting cannot silently truncate MIDI status.
+        send(0, 8'h90);
+        repeat (1500) tick();
+        receive(0, 8'h90);
         midi_cs = 0;
     endtask
 

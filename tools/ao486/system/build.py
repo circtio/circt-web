@@ -13,6 +13,8 @@ import tempfile
 import time
 
 sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from verilator_hierarchy import check_verilator
 from metadata import HERE, WEB, assets
 from source import source_archive
 
@@ -56,7 +58,11 @@ def compile_model(build, jobs, wasm, *, target=None, compiler=None, extra=(), pr
              "-std=c++17", "-O3", "-DNDEBUG"]
     runtime = [include / "verilated.cpp", include / "verilated_threads.cpp"]
     if wasm:
-        flags.extend(["-DVL_IGNORE_UNKNOWN_ARCH", "-fno-stack-protector", "-frtti"])
+        # Paths such as __FILE__ in runtime diagnostics must not encode the
+        # build host's installation prefix or staging directory in the module.
+        flags.extend(["-DVL_IGNORE_UNKNOWN_ARCH", "-fno-stack-protector", "-frtti",
+                      f"-ffile-prefix-map={include.parent}=verilator",
+                      f"-ffile-prefix-map={build}=build", f"-ffile-prefix-map={HERE}=system"])
         host = [HERE / "compat.cpp", HERE / "wasm.cpp"]
     else:
         flags.extend(["-march=native", "-pthread", *extra])
@@ -181,6 +187,7 @@ def tests(build, jobs):
 
 
 def build_all(args, reference, build):
+    check_verilator(VL)
     start = time.monotonic()
     if build.is_relative_to(reference):
         raise ValueError("The build directory must be outside the reference checkout")
@@ -195,8 +202,8 @@ def build_all(args, reference, build):
     if args.native or not args.wasm:
         native = compile_pgo(build, args.jobs, args.software) if args.pgo else compile_model(build, args.jobs, False)
     if args.wasm or not args.native:
-        run(build, VL, "--xml-only", "--xml-output", "board.xml", "--Mdir", "view", *VFLAGS,
-            log="xml.log")
+        run(build, VL, "--json-only", "--json-only-output", "board.json", "--Mdir", "view", *VFLAGS,
+            log="json.log")
         compile_model(build, args.jobs, True)
         for path, data in assets(build, source_archive(reference)).items():
             if args.check:

@@ -18,7 +18,7 @@ export const boards = {
   gameboy: { name: 'Game Boy', cpu: 'SM83', input: 'Joypad', memory: 'Cartridge', display: 'LCD', sound: 'Audio',
     screen: 'Game Boy', note: 'The SM83 runs the cartridge program. The LCD controller scans a frame in 70,224 dots.' },
   sparc64: { name: 'SPARC64 · W1', cpu: 'Core 0', cpu1: 'Core 1', memory: 'Shared RAM', display: 'Mailbox', bus: 'Wishbone',
-    screen: 'Dual-core sum of squares', note: 'Each core processes four inputs. They exchange partial sums in RAM and check that their totals agree.' },
+    screen: 'Sierpiński triangle', note: 'Two SPARC cores draw alternating rows in shared RAM. Each dot is one bit written by a core.' },
   ao486: { name: 'AO486 · Full system', screen: 'MS-DOS 6.22',
     note: 'Follow the processor, memory and peripherals as DOS boots. Select a device to see what its counter measures.' },
   ao486_cpu: { name: 'AO486 · CPU only', cpu: 'AO486', input: 'Keyboard', memory: 'RAM', display: 'VGA text', floppy: 'Floppy',
@@ -69,11 +69,11 @@ export function describeBlock(runner: Runner, block: MapTarget) {
   if (runner === 'ao486') return systemComponents.find(c => c.id === block)?.description;
   if (runner === 'sparc64') {
     switch (block) {
-      case 'cpu': return 'Core 0 squares the first four inputs, publishes its sum and checks the two totals.';
-      case 'cpu1': return 'Core 1 squares the last four inputs and reads the other partial sum from shared memory.';
+      case 'cpu': return 'Core 0 starts with one lit cell and draws the even rows. It waits for both cores to verify their work.';
+      case 'cpu1': return 'Core 1 starts with two lit cells and draws the odd rows. It writes its verified row count to shared RAM.';
       case 'bus': return 'The Wishbone bridge serves both cores. The count advances when memory acknowledges a transfer.';
-      case 'memory': return 'The last acknowledged address appears here. Both cores share RAM starting at zero.';
-      case 'display': return 'Core 0 stores the result at $1008, then reports whether both totals passed its checks at $1000.';
+      case 'memory': return 'The cores share a 4 KiB framebuffer at $2000–$2FFF. Each row takes four 64-bit writes.';
+      case 'display': return 'Each core checks its rows. Core 0 publishes the total at $1008 and writes the final status at $1000.';
     }
   }
   if (runner === 'ao486_cpu') {
@@ -118,7 +118,7 @@ export const demos = [
   { id: 'mandelbrot', runner: 'cpu', block: 'cpu', title: 'Computing a fractal', note: 'The CPU8 uses fixed-point arithmetic to draw the Mandelbrot set. Each result becomes a dot or a # in screen RAM.' },
   { id: 'cycles', runner: 'mos6502', block: 'cpu', title: 'Inside the 6502', note: 'Follow the program counter and bus as a short program writes to screen memory.' },
   { id: 'lcd', runner: 'gameboy', block: 'display', title: 'Scanning the LCD', note: 'The CPU scrolls the skyline by one pixel every frame. Hold Right to invert the LCD palette.' },
-  { id: 'squares', runner: 'sparc64', block: 'bus', title: 'Two cores, one result', note: 'Follow the two partial sums into shared RAM. Each core reads the other sum and computes the total.' },
+  { id: 'triangle', runner: 'sparc64', block: 'memory', title: 'Two cores, one triangle', note: 'Core 0 draws even rows and core 1 draws odd rows. A cell lights up when exactly one of its two diagonal neighbors above is lit.' },
   { id: 'dos', runner: 'ao486', block: 'floppy', speed: 'max', title: 'Booting MS-DOS', note: 'Watch the full board read a floppy, move data through DMA and display the DOS prompt on VGA.' },
   { id: 'dos-cpu', runner: 'ao486_cpu', block: 'floppy', speed: 'max', title: 'DOS on the CPU core', note: 'Boot MS-DOS 6.22 on the AO486 CPU with simulated PC devices. At the A:\\> prompt, type VER and press Enter.' },
   { id: 'pipeline', runner: 'riscv_pipeline', block: 'cpu', title: 'Inside a five-stage CPU', note: 'Watch instructions move between stages. When Echo > appears, send a line to see it travel through the UART.' },
@@ -129,7 +129,8 @@ export type Demo = (typeof demos)[number];
 
 export function linkedDemo(search: string, runner: string) {
   const demo = new URLSearchParams(search).get('demo');
-  const id = runner === 'ao486_cpu' && demo === 'dos' ? 'dos-cpu' : demo;
+  const id = runner === 'sparc64' && demo === 'squares' ? 'triangle'
+    : runner === 'ao486_cpu' && demo === 'dos' ? 'dos-cpu' : demo;
   return demos.find(d => d.runner === runner && d.id === id);
 }
 

@@ -81,7 +81,12 @@ def adapt(path, text):
         # Align actual and formal integer ranges for the UART counters.
         top = path.name == "gh_uart_16550.vhd"
         replace(r"(num_bits +: (?:in )?integer)", r"\1 range 0 to 8", 3 if top else 1)
-        if not top:
+        if top:
+            # LCR fully drives num_bits, including constant 8N1 in MPU mode.
+            # GHDL otherwise emits an initial zero alongside an always @*
+            # that has no sensitivity once the MPU's LCR is constant.
+            replace(r"(signal num_bits +: integer range 0 to 8):=0;", r"\1;")
+        else:
             replace(r"(signal [TR]_WCOUNT : integer range 0 to )15", r"\g<1>8")
         if path.name == "gh_uart_Tx_8bit.vhd":
             replace("D_LD_v : integer range 1 to 15", "D_LD_v : integer range 0 to 15")

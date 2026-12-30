@@ -119,8 +119,12 @@ Only the CPU-only model uses host peripherals and BIOS patches.
 
 ## Build and verify
 
-Tested on Linux with Python 3.12.14, Verilator 5.032 and 5.048, GHDL 5.0.1 with
-Verilog synthesis support, Clang 19.1.7, GNU Make and Emscripten 3.1.69.
+Build with Verilator **5.048**. Run `bundle exec rake deps:verilator` from
+the workspace root and follow its PATH instructions. The compiler and runtime
+headers must both match [the pin](../../verilator.version). The tests used
+Linux, Python 3.12.14, GHDL 5.0.1 with Verilog synthesis support, Clang
+19.1.7, GNU Make and Emscripten 3.1.69. Historical measurements below
+include 5.032 for comparison.
 Use a C++17 compiler with C++20 coroutine support for the timing tests.
 Set `VERILATOR`, `GHDL` or `CXX` to override the default tools. The
 builder stages files outside the upstream checkout. Use `-j 2` to

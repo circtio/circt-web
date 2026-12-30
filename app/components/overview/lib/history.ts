@@ -166,7 +166,7 @@ export class MemoryActivity {
   get label() {
     if (this.runner === 'gameboy') return 'Cartridge bus';
     if (isAo486Runner(this.runner)) return 'VGA text RAM';
-    if (this.runner === 'sparc64') return 'Shared mailbox';
+    if (this.runner === 'sparc64') return 'Triangle framebuffer';
     return this.screen ? 'Screen RAM' : 'Data addresses';
   }
 }

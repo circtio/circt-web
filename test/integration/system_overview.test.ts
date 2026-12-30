@@ -163,7 +163,7 @@ test('hardware demos boot the selected board without external game media and acc
         await panel.getByRole('heading', { name: 'local.gb' }).waitFor();
         await panel.getByRole('button', { name: 'Moonlit skyline', exact: true }).click();
         await panel.getByRole('heading', { name: 'Moonlit skyline' }).waitFor();
-      } else if (demo.id === 'squares') {
+      } else if (demo.id === 'triangle') {
         await page.waitForSelector('#sparcDisplay [data-core="1"]');
         assert.equal(await page.isVisible('#apple2TextScreen'), false);
         assert.equal(await page.isVisible('#apple2KeyInput'), false);

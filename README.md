@@ -52,7 +52,7 @@ local build. Choosing a demo starts a new run in the same tab.
 | `?runner=cpu&demo=mandelbrot&speed=max` | Watch the CPU8 compute a fractal one character at a time. |
 | `?runner=mos6502&demo=cycles` | Follow the 6502 as it writes successive letters. |
 | `?runner=gameboy&demo=lcd` | Hold Right to invert the scrolling skyline's palette. |
-| `?runner=sparc64&demo=squares` | Follow the two cores as they exchange partial sums and verify the result in RAM. |
+| `?runner=sparc64&demo=triangle` | Watch both cores draw a Sierpiński triangle in shared RAM. |
 | `?runner=ao486&demo=dos` | Boot MS-DOS 6.22 on the full AO486 board. At `A:\>`, type `VER` and press Enter. |
 | `?runner=ao486_cpu&demo=dos-cpu` | Boot the same DOS floppy on the AO486 CPU with host peripherals. |
 | `?runner=riscv_pipeline&demo=pipeline` | Watch the five pipeline stages. At `Echo >`, send a line through the serial port. |
@@ -127,7 +127,8 @@ CIRCT_TEST_DOS_BOOT=1 RHDL_TEST_DIST_ONLY=1 RHDL_REQUIRE_CHROMIUM=1 bun test tes
 The optional CPU-only build uses the native AO486 runner’s C++ device
 model from `examples/ao486/utilities/runners` in circt-workspace. Use a
 checkout with `pc_memory.hpp` and the batched `runner_run` interface.
-Regenerate the module and BIOS patches with the workspace CIRCT tools.
+Use Verilator 5.048 to regenerate the module and the workspace CIRCT tools
+to regenerate the BIOS patches.
 
 ```sh
 ruby tools/ao486/build.rb "$CIRCT_WORKSPACE_ROOT"
@@ -136,20 +137,21 @@ ruby tools/ao486/generate_bootstrap.rb "$CIRCT_WORKSPACE_ROOT" > app/components/
 
 ### SPARC64 and five-stage RISC-V
 
-**Two cores, one result** runs the W1 dual-core sum-of-squares guest. Each
-core reads four operands, writes its partial sum to shared RAM and reads the
-other core’s sum. **From reads** shows a running calculation from observed
-inputs. **Partial** appears when the store is acknowledged. The simulation
-stops when the guest reports the outcome. The bundled program verifies
-87 + 940 = 1,027 at cycle 3,663. Choose **Run** to replay or **Reset** to
-inspect the starting state. The memory view is read-only for this guest.
+**Two cores, one triangle** runs a bare-metal SPARCV9 program. Each bit at
+`$2000–$2FFF` represents one pixel in a 256 × 128 Sierpiński triangle. Core 0
+writes even rows and core 1 writes odd rows. A row appears only after all
+four words are written and the guest publishes its count. The display
+colors the two cores' pixels cyan and purple. Both verify their row checksums
+before core 0 writes 128 to the mailbox and signals completion on clock
+94,039. Choose **Run** to replay or **Reset** to clear the framebuffer.
+Older `demo=squares` links start this program too.
 
 The [W1 model](assets/sparc64/NOTICE) is distributed under
 [GPLv2](assets/sparc64/COPYING). **Model source** in the display header
 downloads its [complete source archive](assets/sparc64/source.tar.gz).
 Extract it and follow `BUILD.txt` to rebuild the standalone WebAssembly module.
 The hierarchy shows two levels of hardware interfaces. The activity strip
-follows the mailbox at `$1000` and counts acknowledged Wishbone transfers.
+follows the framebuffer and counts acknowledged Wishbone transfers.
 
 **Inside a five-stage CPU** uses the RV32 pipeline design with the IR
 interpreter. Choose **Slow** to follow instructions through the five stages,
@@ -166,7 +168,7 @@ that check with `ruby tools/rv32_pipeline/generate.rb "$CIRCT_WORKSPACE_ROOT" --
 from the web checkout. It leaves the UART guest unchanged.
 
 To regenerate both boards, install the workspace native IR tools, the
-SPARCV9 and RISC-V LLVM 19 toolchains, Verilator and Emscripten. Initialize
+SPARCV9 and RISC-V LLVM 19 toolchains, Verilator 5.048 and Emscripten. Initialize
 `examples/sparc64/reference` in the workspace before running these commands
 from the web checkout.
 
@@ -223,9 +225,16 @@ DMG boot ROM. Complete builds keep the normal programs and checkpoints.
 
 ## Build and run the complete simulator
 
+The browser runs the packaged WebAssembly without a local compiler.
+Regenerating the Verilator models requires [5.048](tools/verilator.version).
+Run `bundle exec rake deps:verilator` from the workspace root and follow the
+printed PATH instructions. The SDK and this project check the compiler and
+runtime headers. `bun run verify:bundle` also checks the version embedded in
+all six binaries, including the separate W1 and AO486 builds.
+
 The [workspace](https://github.com/circtio/circt-workspace) pins the compiler,
 hardware examples and web projects as submodules. Follow its setup
-instructions and the [web simulator guide](https://github.com/circtio/circt-docs/blob/main/docs/web_simulator.md)
+instructions and the [web simulator guide](https://github.com/circtio/circt-docs/blob/main/docs/contributing/tools-web.md)
 for the pinned CIRCT tools. Run these commands from the workspace root.
 
 ```sh
@@ -244,7 +253,7 @@ in the web directory.
 
 Use `bun run test:med` here for Chromium coverage with available fixtures.
 `bun run test:full` requires all optional fixtures in both the source and
-production bundle. See the [test levels](https://github.com/circtio/circt-docs/blob/main/docs/web_simulator.md#run-tests)
+production bundle. See the [test levels](https://github.com/circtio/circt-docs/blob/main/docs/contributing/tools-web.md#browser-tests)
 for the required browser install and asset generation.
 
 After a production build, run `bun run bench:overview` to compare activity
@@ -261,6 +270,32 @@ Tools that read board software or write documentation look for the
 workspace two levels above this package. Set `CIRCT_WORKSPACE_ROOT` to
 the workspace's absolute path to run them from another checkout. The
 `desktop/` link points to the optional `../circt-desktop` sibling.
+
+### Compare Verilator releases
+
+See the [paired browser results](bench/results/verilator-5-048.md) for measurements and limitations.
+Start from a production build and install Playwright Chromium. Copy the
+previous release’s six WASM files and its matching Game Boy checkpoint into
+one directory. These commands use the last 5.032 build.
+
+```sh
+previous=$(mktemp -d)
+base=a3271a0c7ef72c00d7c5067fd2e6e7f007e56e37
+for model in apple2_verilator riscv_verilator gameboy_verilator sparc64_verilator ao486_verilator ao486_system; do
+  git show "$base:assets/pkg/$model.wasm" > "$previous/$model.wasm"
+done
+git show "$base:assets/fixtures/gameboy/roms/pop.verilator.checkpoints" > "$previous/pop.verilator.checkpoints"
+bun run bench:verilator "$previous" sparc64 apple2 riscv riscv_linux gameboy
+bun run bench:verilator "$previous" --boot ao486_cpu ao486
+```
+
+The benchmark uses the same browser adapters and guest media with both
+versions. It alternates which version runs first and checks pins and output
+after every batch. Each JSON line reports the elapsed milliseconds for the
+previous and current build, in that order. Time covers advancing the machine.
+Loading, rendering and comparing snapshots are outside the timed region.
+The DOS runs check the prompt, `VER` and `ECHO CIRCT` at fixed clock counts.
+Omit `--boot` for a shorter DOS comparison.
 
 ## Embeddable widgets
 

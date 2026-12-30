@@ -43,7 +43,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
       sparc = new SparcBoard(sim);
       io.enabled = true;
       watches.push(...io.ioConfig.watchSignals);
-      log.push('SPARC64 ready. Both cores will run the sum of squares program.');
+      log.push('SPARC64 ready. The two cores draw alternating rows of a Sierpiński triangle.');
     } else if (isAo486Runner(init.preset.id)) {
       if (!init.pcMedia || sim.runner_kind() !== 'ao486') throw new Error('AO486 requires its CPU and boot media');
       const autoStartupKey = init.preset.autoStartupKey !== false;
@@ -226,7 +226,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit) {
           ? readMemoryWindow(read, offset, length, addressSpace) : read(offset, length) };
       }
       case 'write': {
-        // Preserve W1's read witnesses and never bypass the AO486 HDL cache.
+        // Preserve W1's guest-owned framebuffer and never bypass the AO486 HDL cache.
         if (sparc || pc instanceof Ao486System) return { ok: false };
         const ok = pc ? pc.write(command.address, Uint8Array.of(command.value))
           : sim.memory_write_byte(command.address, command.value, { mapped: command.mapped });

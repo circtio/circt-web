@@ -5,11 +5,12 @@ import { guest } from './model';
 const boot = new Uint8Array(guest.boot);
 const program = new Uint8Array(guest.program);
 
-// One coherent sample of the two memory windows and the bus acknowledgments
-// that make the words valid. Clock and stores belong to the same worker tick.
-export const INPUTS = guest.mailboxSize;
-export const FLAGS = INPUTS + 64;
-export const PACKET_SIZE = FLAGS + 12;
+// The worker copies the mailbox, bus witnesses and 1-bit raster between
+// advances. Reading them in separate messages could expose a partial row.
+export const FLAGS = guest.mailboxSize;
+export const FRAME = FLAGS + 12;
+export const FRAME_SIZE = guest.width * guest.height / 8;
+export const PACKET_SIZE = FRAME + FRAME_SIZE;
 
 export class SparcBoard {
   private cycles = 0;
@@ -24,7 +25,7 @@ export class SparcBoard {
     const { sim } = this;
     const ok = sim.withAllocatedBytes(boot, (rom: number, size: number) =>
       sim.withAllocatedBytes(program, (code: number, length: number) =>
-        sim.instance.exports.sparc64_load(sim.ctx, rom, size, code, length, guest.inputBase)));
+        sim.instance.exports.sparc64_load(sim.ctx, rom, size, code, length, 0)));
     if (!ok) throw new Error('Could not load SPARC64 firmware');
     this.cycles = 0;
     this.finished = undefined;
@@ -46,10 +47,9 @@ export class SparcBoard {
   screen() {
     const packet = new Uint8Array(PACKET_SIZE);
     packet.set(this.sim.memory_read(guest.mailboxBase, guest.mailboxSize));
-    packet.set(this.sim.memory_read(guest.inputBase, 64), INPUTS);
+    packet.set(this.sim.memory_read(guest.frameBase, FRAME_SIZE), FRAME);
     const view = new DataView(packet.buffer, FLAGS);
-    view.setUint8(0, this.sim.peek('input_reads'));
-    view.setUint16(2, this.sim.peek('mailbox_writes'), true);
+    view.setUint16(0, this.sim.peek('mailbox_writes'), true);
     view.setUint32(4, this.sim.peek('wb_faults'), true);
     view.setUint32(8, this.cycles, true);
     return packet;

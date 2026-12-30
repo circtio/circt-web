@@ -106,6 +106,10 @@ module WebSparc64
     FileUtils.mkdir_p(dir)
     FileUtils.cp_r(bundle.staged_root + '/.', File.join(dir, 'rtl'))
     FileUtils.cp(%w[adapter.cpp rebuild.sh build.rb].map { |file| File.join(__dir__, file) }, dir)
+    # Also accept the standalone archive's adjacent pin when restaging.
+    pin = File.join(__dir__, 'verilator.version')
+    pin = File.expand_path('../verilator.version', __dir__) unless File.file?(pin)
+    FileUtils.cp(pin, dir)
     FileUtils.cp(File.join(workspace, 'LICENSE'), File.join(dir, 'LICENSE.workspace'))
     flags = Runner::VERILATOR_DEFAULT_FLAGS + (Runner::VERILATOR_WARNING_FLAGS - ['--public-flat-rw'])
     args = (flags + bundle.verilator_args + [bundle.top_file]).uniq.map { |arg| arg.sub(bundle.staged_root, 'rtl') }
@@ -143,7 +147,7 @@ module WebSparc64
     File.write(File.join(dir, 'BUILD.txt'), <<~TEXT)
       Rebuild the SPARC64 W1 model from this directory with
         bash rebuild.sh /path/to/output
-      This requires Bash, GNU xargs, Verilator 5.032 and Emscripten 3.1.69.
+      This requires Bash, GNU xargs, Verilator #{File.read(File.join(dir, 'verilator.version')).strip} and Emscripten 3.1.69.
       The included rtl directory contains the staged W1 fast-boot inputs.
       Original notices are preserved in each file. See stage.patch for the
       complete changes to the reference including the fast-boot patch,
