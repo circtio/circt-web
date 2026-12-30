@@ -34,8 +34,10 @@ program at its first instruction. Rebuild and reload after editing.
 ## Images and source maps
 
 The assembler produces a flat binary of at most 65,536 bytes. Board memory
-and loader limits also apply. It accepts a single source buffer, with no
-includes, macros or external linker. Sections stay in source order.
+and loader limits also apply. The editor accepts a single file of up to
+262,144 characters. If a paste would exceed this limit, the editor leaves
+the file unchanged. Sections stay in source order. The assembler has no
+includes, macros or external linker.
 
 Each map row holds a one-based source line, zero-based binary offset, physical
 address, byte count and kind. Only instruction starts are breakpoint targets.

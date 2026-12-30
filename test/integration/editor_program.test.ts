@@ -112,6 +112,53 @@ test('Program editor follows real instructions, pauses across tabs and resumes o
     await page.close();
   });
 
+test('a whole-program paste is undoable and an oversized paste preserves the running image',
+  { timeout: 60000 }, async t => {
+    const session = await startBrowserTest(t);
+    if (!session) return;
+    const page = await session.browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'] });
+    await page.goto(session.baseUrl + '/?runner=cpu&view=editor');
+    await page.waitForSelector('#editorProgram[data-runner=cpu] #programLoad:enabled');
+    const source = page.locator('#programSource');
+    const original = await source.inputValue();
+    await page.click('#programHint');
+    assert.ok(await page.isVisible('#programHelp'));
+    await page.click('#programHint');
+    assert.equal(await page.isVisible('#programHelp'), false);
+    const paste = async (text: string) => {
+      await page.evaluate(text => navigator.clipboard.writeText(text), text);
+      await source.press('Control+v');
+    };
+    await page.click('#programLoad');
+    await page.locator('#editorProgram[data-loaded=true]').waitFor();
+    await page.click('#programGutter [data-line="2"]');
+    await source.selectText();
+    await paste('x'.repeat(262145));
+    assert.equal((await source.inputValue()).length, original.length);
+    assert.equal(await source.inputValue(), original);
+    assert.match(await source.evaluate((el: HTMLTextAreaElement) => el.validationMessage), /paste.*262,144/i);
+    assert.equal(await page.getAttribute('#editorProgram', 'data-loaded'), 'true');
+    assert.equal(await page.getAttribute('#programGutter [data-line="2"]', 'aria-pressed'), 'true');
+    const program = 'org 0\n' + 'nop\n'.repeat(5000) + 'hlt';
+    await source.selectText();
+    await paste(program);
+    assert.equal(await source.inputValue(), program);
+    assert.equal(await source.evaluate((el: HTMLTextAreaElement) => el.validationMessage), '');
+    assert.equal(await page.getAttribute('#editorProgram', 'data-loaded'), 'false');
+    await source.press('Control+z');
+    assert.equal(await source.inputValue(), original);
+    assert.equal(await page.getAttribute('#editorProgram', 'data-loaded'), 'true');
+    await source.press('Control+Shift+z');
+    assert.equal(await source.inputValue(), program);
+    await page.click('#programBuild');
+    assert.equal(await page.innerText('#programSize'), '5001 B');
+    await source.press('Control+a');
+    await paste('x'.repeat(262145));
+    assert.equal(await source.inputValue(), program);
+    assert.ok(await page.isEnabled('#programLoad'));
+    await page.close();
+  });
+
 test('Source, display and build output stay separate on small screens', { timeout: 60000 }, async t => {
   const session = await startBrowserTest(t);
   if (!session) return;

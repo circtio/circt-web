@@ -152,6 +152,8 @@ export const PROGRAM_STYLE = `
   #programMap button[data-kind="data"] span:last-child { color: var(--live); }
   #programMap button[aria-current="step"] span { color: var(--ink); }
   .program-guide { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+  /* Chromium otherwise checks the collapsed help for every selected line. */
+  .program-guide:not([open])::details-content { display: none; }
   .program-guide summary { cursor: pointer; }
   .program-guide p { max-width: 85ch; line-height: 1.6; }
   @container (max-width: 1080px) {

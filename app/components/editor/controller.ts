@@ -111,7 +111,22 @@ export class MachineEditor {
     this.follow.addEventListener('change', () => {
       if (this.follow.checked) this.reveal();
     }, options);
-    this.source.addEventListener('input', () => this.edit(), options);
+    this.source.addEventListener('paste', event => {
+      if (this.source.readOnly || !event.clipboardData) return;
+      const text = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+      const { textLength, maxLength, selectionStart, selectionEnd } = this.source;
+      // A truncated paste could still assemble and replace the running program.
+      if (textLength - (selectionEnd - selectionStart) + text.length > maxLength) {
+        event.preventDefault();
+        this.source.setCustomValidity('Paste would exceed the ' + maxLength.toLocaleString('en-US') + '-character source limit.');
+        this.source.reportValidity();
+      }
+    }, options);
+    this.source.addEventListener('blur', () => this.source.setCustomValidity(''), options);
+    this.source.addEventListener('input', () => {
+      this.source.setCustomValidity('');
+      this.edit();
+    }, options);
     this.source.addEventListener('keydown', event => {
       if (event.isComposing) return;
       if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
