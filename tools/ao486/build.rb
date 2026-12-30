@@ -15,7 +15,7 @@ require File.join(ROOT, 'examples/ao486/utilities/runners/runtime_design')
 require File.join(ROOT, 'examples/ao486/utilities/runners/hdl_model')
 require File.join(ROOT, 'lib/rhdl/cli/tasks/utilities/web_verilator_build')
 require_relative '../raised_hierarchy'
-require_relative '../raised_board'
+require_relative 'raised_cpu'
 
 module Web486
   extend RHDL::CLI::Tasks::WebVerilatorBuild
@@ -26,17 +26,21 @@ module Web486
   DEFAULT_VERILATOR_ROOT = '/usr/share/verilator'
   TOP_MODULE = 'ao486'
   VERILATOR_PREFIX = 'Vao486'
-  INITIAL_MEMORY = 16 * 1024 * 1024
+  # Fixed memory keeps the worker's 16 MiB guest RAM view valid across
+  # batches, including while copying the floppy and allocating the model.
+  INITIAL_MEMORY = 32 * 1024 * 1024
   CXX_FLAGS = %w[-include cstdint -std=c++17].freeze
   LINK_EXPORTS = %w[sim_wasm_alloc sim_wasm_dealloc sim_create sim_destroy sim_free_error
                     sim_get_caps sim_signal sim_exec sim_trace sim_blob runner_get_caps runner_probe
-                    ao486_low ao486_high ao486_read].freeze
+                    runner_run ao486_pc_mount ao486_key ao486_counter].freeze
   # The simulation worker uses 32-bit samples. Wider pins remain visible in
   # the structural hierarchy, without presenting a truncated sample as valid.
   PINS = CPU::PORTS.select { |_, bits| bits <= 32 }.freeze
 
   def self.wrapper
-    CPU.verilator_source + File.read(File.join(__dir__, 'adapter.cpp'))
+    # Do not embed the absolute checkout in the generated wrapper's SHA.
+    header = File.join(File.dirname(CPU::HEADER), 'pc.hpp')
+    CPU.verilator_source.sub(header.dump, '"pc.hpp"') + File.read(File.join(__dir__, 'adapter.cpp'))
   end
 
   def self.port_json
@@ -51,6 +55,9 @@ module Web486
     const_set(:WRAPPER_SOURCE, File.join(dir, 'adapter.cpp'))
     const_set(:COMPAT_SOURCE, File.join(dir, 'compat.cpp'))
     File.write(WRAPPER_SOURCE, wrapper)
+    RaisedBoard::PC_HEADERS.each do |name|
+      FileUtils.cp(File.join(File.dirname(CPU::HEADER), name), dir)
+    end
     generate_compat_source
     RaisedBoard.abi('ao486', workspace: ROOT, directory: dir,
                    files: %w[adapter.cpp compat.cpp], ports: port_json + "\n")
@@ -92,11 +99,7 @@ end
 
 if $PROGRAM_NAME == __FILE__
   root = RHDL::Examples::AO486::RuntimeDesign::ROOT
-  digest = RaisedBoard.source_digest(root)
-  package = RHDL::Examples::AO486::RuntimeDesign.load(root: root)
-  record = RaisedBoard.record(root: root, top: Web486::TOP_MODULE, design: package.design, verilog_path: package.verilog_path)
-  raise 'AO486 Ruby changed during elaboration. Rebuild the board.' unless record.fetch('ruby') == digest
-
+  package, record = RaisedCpu.elaborate(root)
   hierarchy = RaisedHierarchy.generate(package.design)
   Dir.mktmpdir('ao486-web') do |dir|
     record['abi'] = Web486.prepare(dir)

@@ -53,7 +53,8 @@ local build. Choosing a demo starts a new run in the same tab.
 | `?runner=mos6502&demo=cycles` | Follow the 6502 as it writes successive letters. |
 | `?runner=gameboy&demo=lcd` | Hold Right to invert the scrolling skyline's palette. |
 | `?runner=sparc64&demo=squares` | Follow the two cores as they exchange partial sums and verify the result in RAM. |
-| `?runner=ao486&demo=dos` | Watch the floppy boot MS-DOS 6.22. At `A:\>`, type `VER` and press Enter. |
+| `?runner=ao486&demo=dos` | Boot MS-DOS 6.22 on the full AO486 board. At `A:\>`, type `VER` and press Enter. |
+| `?runner=ao486_cpu&demo=dos-cpu` | Boot the same DOS floppy on the AO486 CPU with host peripherals. |
 | `?runner=riscv_pipeline&demo=pipeline` | Watch the five pipeline stages. At `Echo >`, send a line through the serial port. |
 | `?runner=riscv&demo=xv6` | Wait for the xv6 shell and type `ls`. |
 | `?runner=riscv_linux&demo=linux` | Follow Linux boot messages on the serial console. Booting can take many minutes. |
@@ -74,56 +75,88 @@ Two board-specific details can affect what you see.
 
 ### AO486 floppy boot
 
-Open **Demos → Booting MS-DOS**. The demo starts at **Max** and can take
-a few minutes to reach the prompt. It uses the CIRCT-imported AO486 CPU
-compiled with Verilator, the workspace runner’s BIOS startup patches,
-16 MiB of RAM, a read-only 1.44 MB floppy, an 80 × 25 VGA text screen and a
-US keyboard. The map counts real sector transfers. The boot indicator uses
-FAT12 file reads and the prompt printed after the workspace boot script.
-The CPU readout shows the instruction offset within the current code segment.
+Open **Demos → Booting MS-DOS** or use `?runner=ao486&demo=dos` on
+this build. The simulator automatically loads the two BIOS ROMs and
+read-only 1.44 MB floppy and starts at **Max**. Allow several minutes
+for a cold boot. Watch the DDR requests and VGA frames during POST, then
+follow the disk reads, DMA transfers and interrupts. At the final `A:\>`
+prompt, type `VER` and press Enter or use **Send line**. **Reset** starts
+the same board from reset with the disk mounted.
 
-[Open the DOS demo](https://circt.io/simulator/?runner=ao486&demo=dos).
-The browser loads both BIOS ROMs and the boot floppy automatically from the
-simulator site. Other runners do not request them. **Reset** restarts the
-same board with the floppy mounted. Type on the display or use **Send line**.
+The default board runs the MiSTer [system.v](https://github.com/MiSTer-devel/ao486_MiSTer/blob/7429fac61c51356d88a1caed49d079f7ce439479/rtl/system.v)
+with the CPU, caches, PC chipset and peripherals in HDL. The display reads
+the VGA controller's 80 × 25 text and attribute planes. The memory view
+shows read-only external RAM, which can lag cached CPU writes.
+
+Choose **AO486 · Full system** in the runner selector or open
+`?runner=ao486_system`. Click a block on the system map to see which
+hardware events it counts. The map tracks all 17 components in
+`system.v` plus the external DDR interface. For example, DMA counts
+register accesses and bytes written to memory. An idle device can
+stay at zero throughout boot.
+
+Choose **AO486 · CPU only** or open `?runner=ao486_cpu` to run the CPU
+and host I/O in WebAssembly batches with BIOS patches that shorten POST.
+Older `?runner=ao486&board=cpu` links still select this model. Both
+boards automatically mount the same DOS floppy.
+
+DOS checks for startup keys after reading `CONFIG.SYS`. The simulator
+sends one Backspace at that point unless you have already typed. The
+automatic key appears in the keyboard count. Append `&startupKey=off`
+to either board's link to let the whole timer interval elapse.
 
 The build uses `rom/boot0.rom`, `rom/boot1.rom` and `bin/msdos622_boot.img`
 from the workspace’s [AO486 software](https://github.com/circtio/circt-workspace/tree/2955f0cee99118559d8b091dca342403f3cd1bb8/examples/ao486/software).
-A standalone build fetches the same pinned files at build time. Set
-`CIRCT_WORKSPACE_ROOT` to a local workspace for an offline build. The build
-and browser check the size and SHA-256 of each file, including the patched
-floppy. To test the boot through the DOS prompt and run `VER` and `ECHO`:
+A standalone build fetches the pinned files at build time. For offline
+builds, set `CIRCT_WORKSPACE_ROOT` to a local checkout. The build and
+browser validate file sizes and SHA-256 digests. Other runners never
+request the files.
+
+See the [system.v build and benchmarks](tools/ao486/system/README.md)
+for native Verilator, WebAssembly regeneration and the exact simulation
+boundary. The [source archive](assets/ao486/system_source.tar.gz) and
+[license notices](assets/ao486/system_licenses/NOTICE.txt) accompany
+the model. With Bun dependencies and Playwright Chromium installed, test
+a full boot, `VER`, `ECHO CIRCT`, pause, step and reset with
 
 ```sh
 bun run build:prod
 CIRCT_TEST_DOS_BOOT=1 RHDL_TEST_DIST_ONLY=1 RHDL_REQUIRE_CHROMIUM=1 bun test test/integration/ao486_dos.test.ts
 ```
 
-The desktop and browser share the CPU compiled from the workspace's
-`examples/ao486/raised` Ruby files. The builder emits FIRRTL and lowers it
-to CIRCT hardware. It generates the explorer diagram from those modules
-and compiles their SystemVerilog to WebAssembly. Changes to the editable
-Ruby take effect on the next rebuild. The original
-[AO486 checkout](https://github.com/MiSTer-devel/ao486_MiSTer/tree/7429fac61c51356d88a1caed49d079f7ce439479)
-is needed only when repeating the import. See the
-[hardware license](assets/ao486/LICENSE) and
-[source and compilation hashes](assets/ao486/provenance.json).
+Both desktop and browser boards compile the CPU from the workspace's
+`examples/ao486/raised` Ruby files through FIRRTL, CIRCT and Verilator.
+The full system pairs that CPU with the
+[pinned MiSTer board](https://github.com/MiSTer-devel/ao486_MiSTer/tree/7429fac61c51356d88a1caed49d079f7ce439479).
+The CPU-only build uses the C++ devices in
+`examples/ao486/utilities/runners/pc*.hpp`. The
+[CPU-only](assets/ao486/provenance.json) and
+[full-system](assets/ao486/system_provenance.json) records identify the
+same generated CPU and the inputs to their respective adapters.
+Keep the [hardware license](assets/ao486/LICENSE) with the models.
 
 Use the workspace's Ruby bundle and pinned CIRCT tools with Verilator
-5.032 and Emscripten 4.0.12. From the web checkout, rebuild and verify
-the source digest with these commands.
+5.032 and Emscripten 4.0.12. The full system also requires Python 3.9+,
+GHDL 5.0.1 and the workspace's `examples/ao486/reference` submodule.
+From the web checkout, rebuild and verify both boards.
 
 ```sh
+export CIRCT_WORKSPACE_ROOT=/absolute/path/to/circt-workspace
 export BUNDLE_GEMFILE="$CIRCT_WORKSPACE_ROOT/Gemfile"
 bundle exec ruby tools/ao486/build.rb "$CIRCT_WORKSPACE_ROOT"
 bundle exec ruby tools/ao486/generate_bootstrap.rb "$CIRCT_WORKSPACE_ROOT" > app/components/ao486/boot_patches.ts
+python3 tools/ao486/system/build.py --workspace "$CIRCT_WORKSPACE_ROOT" --wasm -j 2
 bundle exec ruby tools/raised_board.rb "$CIRCT_WORKSPACE_ROOT" ao486 --fresh
 ```
 
-The `--fresh` check regenerates FIRRTL, MLIR, SystemVerilog and the
-explorer hierarchy in a clean process. It compares each result with the
-shipped build record and leaves the assets untouched. Omit `--fresh` to
-check the editable sources and import metadata using Ruby alone.
+The CPU-only startup patches come from `generate_bootstrap.rb`. The
+full system starts from the unmodified BIOS. The `--fresh` check
+regenerates FIRRTL, MLIR, SystemVerilog and the
+CPU-only explorer hierarchy in a clean process. It checks both CPU
+records and adapter inputs without changing the assets. Omit `--fresh`
+for a static check using Ruby alone. To rebuild and compare every
+full-system asset, run the Python command with `--check` in place of
+`--wasm`.
 
 ### SPARC64 and five-stage RISC-V
 

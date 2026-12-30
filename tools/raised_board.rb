@@ -13,8 +13,9 @@ module RaisedBoard
   # These are inputs to the Verilator ABI in addition to the generated RTL.
   # Keep the paths relative to their checkouts. Neither model.ts nor the
   # packaged archive is an input to its own provenance.
+  PC_HEADERS = %w[pc.hpp pc_disk.hpp pc_io.hpp pc_memory.hpp pc_video.hpp].freeze
   RUNNERS = {
-    'ao486' => %w[examples/ao486/utilities/runners/hdl_model.rb],
+    'ao486' => (%w[hdl_model.rb hdl_abi.hpp runtime_design.rb] + PC_HEADERS).map { |name| "examples/ao486/utilities/runners/#{name}" },
     'sparc64' => %w[examples/sparc64/utilities/runners/verilator_runner.rb
                     examples/sparc64/utilities/integration/constants.rb]
   }.freeze
@@ -26,6 +27,7 @@ module RaisedBoard
   def build_inputs(id, workspace:, tools: __dir__)
     scripts = %w[adapter.cpp build.rb]
     scripts << 'rebuild.sh' if id == 'sparc64'
+    scripts << 'raised_cpu.rb' if id == 'ao486'
     sources = RUNNERS.fetch(id) + %w[lib/rhdl/cli/tasks/utilities/web_verilator_build.rb]
     { 'web' => hashes(File.join(tools, id), scripts), 'workspace' => hashes(workspace, sources) }
   end
@@ -42,6 +44,29 @@ module RaisedBoard
     current['ports'] = Digest::SHA256.file(File.join(assets, 'ports.json')).hexdigest
     current.each do |name, value|
       raise "#{id} has stale #{name} ABI inputs. Rebuild the board." unless abi[name] == value
+    end
+    true
+  end
+
+  # A fresh CPU-only compile verifies both boards' CPU, including its
+  # exact emitted SystemVerilog. The board shell has its own inputs.
+  SYSTEM_INPUTS = %w[raised_cpu.rb system/build.py system/metadata.py system/source.py
+                     system/rtl/prepare.py system/rtl/memories.sv system/board.hpp system/devices.hpp
+                     system/activity.hpp system/compat.cpp system/wasm.cpp system/pins.def system/probes.vlt].freeze
+
+  def verify_system!(assets, cpu:, workspace:, tools: __dir__)
+    record = JSON.parse(File.read(File.join(assets, 'system_provenance.json')))
+    abi = record.fetch('abi')
+    unless record.fetch('top') == 'system' && record.fetch('cpu') == cpu.except('abi') &&
+           abi.dig('generated', 'ao486.sv') == cpu.fetch('verilog')
+      raise 'AO486 system CPU differs from the CPU-only Ruby build'
+    end
+
+    current = { 'web' => hashes(File.join(tools, 'ao486'), SYSTEM_INPUTS),
+                'workspace' => hashes(workspace, %w[examples/ao486/utilities/runners/runtime_design.rb]),
+                'ports' => Digest::SHA256.file(File.join(assets, 'system_ports.json')).hexdigest }
+    current.each do |key, value|
+      raise "AO486 full-system has stale #{key} inputs. Rebuild the board." unless abi[key] == value
     end
     true
   end
@@ -110,6 +135,9 @@ if $PROGRAM_NAME == __FILE__
     record = JSON.parse(File.read(File.join(__dir__, '../assets', id, 'provenance.json')))
     RaisedBoard.verify!(record, root: File.join(workspace, 'examples', relative), top: top)
     RaisedBoard.verify_build!(record, id: id, workspace: workspace, assets: File.join(__dir__, '../assets', id))
+    if id == 'ao486'
+      RaisedBoard.verify_system!(File.join(__dir__, '../assets/ao486'), cpu: record, workspace: workspace)
+    end
     if fresh
       # Match the build entry point, dependencies and clean-process loading
       # of the release script without invoking Verilator or Emscripten.

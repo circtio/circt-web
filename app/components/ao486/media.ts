@@ -11,7 +11,7 @@ export function validateMedia(media: BootMedia) {
   for (const file of firmware) {
     const bytes = media[file.id];
     if (bytes?.length !== file.size) throw new Error('Expected ' + file.name + ' (' + file.size + ' bytes)');
-    // Both the ROM patches and the DOS prompt detector assume the workspace revisions.
+    // The startup key timing and prompt detector assume the workspace revisions.
     verifyDigest(bytes, file.sha256, file.name);
   }
 }

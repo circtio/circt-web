@@ -39,7 +39,7 @@ const hasRequiredDist = (): boolean => {
     return false;
   }
   if (!hasBundledAo486(webDir, distDir)) {
-    console.warn("[verify:bundle] Missing or stale AO486 CPU, hierarchy or boot files");
+    console.warn("[verify:bundle] Missing or stale AO486 board, hierarchy, licenses or boot files");
     return false;
   }
   if (!hasBundledSparc64(webDir, distDir)) {

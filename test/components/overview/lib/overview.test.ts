@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ActivitySampler } from '../../../../app/components/overview/lib/activity';
 import { blocksFor, boards, demos, knownRunner, linkedDemo, viewLink, views } from '../../../../app/components/overview/lib/catalog';
-import { ActivityTime, formatValue, HISTORY_SIZE, History, MemoryActivity } from '../../../../app/components/overview/lib/history';
+import { ActivityTime, EventHistory, formatValue, HISTORY_SIZE, History, MemoryActivity } from '../../../../app/components/overview/lib/history';
 import { demoImage, demoPreset } from '../../../../app/components/overview/lib/programs';
 import { lcdProgram } from '../../../../app/components/overview/lib/lcd';
 import { RUNNER_ORDER, RUNNER_PRESETS, startupRunnerId } from '../../../../app/components/runner/config/presets';
@@ -34,9 +34,18 @@ test('every bundled runner has a map and shares only safe view choices', () => {
 
 test('AO486 offers a bootable DOS link and a distinct, shareable floppy target', () => {
   const runner = knownRunner('ao486');
-  assert.deepEqual(blocksFor(runner), {
+  const cpu = knownRunner('ao486_cpu');
+  assert.deepEqual(blocksFor(cpu), {
     input: 'Keyboard', cpu: 'AO486', memory: 'RAM', display: 'VGA text', floppy: 'Floppy'
   });
+  assert.equal(Object.keys(blocksFor(runner)).length, 18);
+  assert.equal(linkedDemo('?demo=dos', cpu)?.runner, 'ao486_cpu');
+  assert.equal(linkedDemo('?demo=dos-cpu', cpu)?.runner, 'ao486_cpu');
+  assert.equal(linkedDemo('?demo=dos-cpu', runner), undefined);
+  assert.equal(viewLink('https://example.org/', runner, 'componentGraphTab', 'normal', { focus: 'dma' }),
+    'https://example.org/?runner=ao486&view=schematic&focus=dma');
+  assert.equal(viewLink('https://example.org/', cpu, 'ioTab', 'normal', { focus: 'dma' }),
+    'https://example.org/?runner=ao486_cpu&view=system');
   const demo = linkedDemo('?demo=dos', runner);
   assert.ok(demo?.id === 'dos');
   assert.equal(viewLink('https://example.org/', runner, 'ioTab', demo.speed, { focus: demo.block, demo: demo.id }),
@@ -45,6 +54,16 @@ test('AO486 offers a bootable DOS link and a distinct, shareable floppy target',
     'https://example.org/?runner=ao486&view=schematic&focus=floppy&inset=1');
   assert.equal(viewLink('https://example.org/', runner, 'ioTab', 'normal', { demo: demo.id }),
     'https://example.org/?runner=ao486&view=system&demo=dos&speed=normal');
+  const legacy = 'https://example.org/?board=cpu&file=secret';
+  assert.equal(viewLink(legacy, runner, 'ioTab', 'max'), 'https://example.org/?runner=ao486&view=system&speed=max');
+  assert.ok(!viewLink(legacy, 'apple2', 'ioTab', 'max').includes('board='));
+  const fullWait = legacy + '&startupKey=off';
+  assert.equal(viewLink(fullWait, runner, 'ioTab', 'max'),
+    'https://example.org/?runner=ao486&view=system&startupKey=off&speed=max');
+  assert.equal(viewLink(fullWait, cpu, 'ioTab', 'max', { demo: 'dos-cpu' }),
+    'https://example.org/?runner=ao486_cpu&view=system&startupKey=off&demo=dos-cpu&speed=max');
+  assert.ok(!viewLink(fullWait, 'apple2', 'ioTab', 'max').includes('startupKey='));
+  assert.ok(!viewLink('https://example.org/?board=unknown', runner, 'ioTab', 'max').includes('board='));
   assert.equal(linkedDemo('?demo=dos', 'cpu'), undefined);
 });
 
@@ -71,6 +90,26 @@ test('complete packages keep stock media and only named demos can override them'
   assert.equal(board.cartridge.length, 32768);
   assert.equal(board.boot.length, 256);
   assert.equal(board.checkpoints, null);
+});
+
+test('board history preserves brief transfers between UI updates and freezes when paused', () => {
+  const events = new EventHistory();
+  events.add(0, 0);
+  assert.equal(events.path(), '');
+  events.add(1, 25);
+  events.add(1, 50);
+  const path = events.path();
+  const batched = new EventHistory();
+  batched.add(2, 50);
+  assert.equal(path, batched.path());
+  events.add(0, 50);
+  assert.equal(events.path(), path);
+  events.add(16000, 200);
+  assert.equal(events.path().split('M').length - 1, 2);
+  events.add(0, 6000);
+  assert.equal(events.path().split('M').length - 1, 1);
+  events.add(0, 6125);
+  assert.equal(events.path(), '');
 });
 
 test('history counts observed changes only and keeps a six-second window across long runs', () => {
@@ -146,6 +185,21 @@ test('AO486 history tracks transfers and compares both VGA characters and attrib
   assert.equal(history.path(), '');
   history.observe({ ...r, value: 11 }, 200);
   assert.ok(history.path());
+});
+
+test('returning to a hidden VGA page does not light up changes that were never observed', () => {
+  const memory = new MemoryActivity('ao486');
+  const page = new Uint8Array(4000);
+  memory.screenBytes(0xb8000, page);
+  page[0] = 65;
+  assert.equal(memory.screenBytes(0xb8000, page), true);
+  memory.forgetScreen();
+  assert.ok(memory.level.every(value => !value), 'a paint before the next VGA sample must not replay old writes');
+  page[20] = 66;
+  assert.equal(memory.screenBytes(0xb8000, page), false);
+  assert.ok(memory.level.every(value => !value));
+  page[21] = 7;
+  assert.equal(memory.screenBytes(0xb8000, page), true);
 });
 
 test('bus strips light only for a confirmed transfer inside the displayed region', () => {

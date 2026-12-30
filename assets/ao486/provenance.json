@@ -9,15 +9,23 @@
   "verilog": "ca3e4312608210a192104c3ab373e46346c9461ee151b2bf2ae5a3fbe8bc9029",
   "abi": {
     "web": {
-      "adapter.cpp": "ab773422fded0a25224836e7bfb8cf0066c060cfaab9f624ac659c120cec9fcb",
-      "build.rb": "f6edfce8e6bba27dfb56d1a589eca6dedbea0ffd30fa85bd29eea3cc85a3f08c"
+      "adapter.cpp": "44c3486000ffde83b0c13209bc0e84a09da8e1019648c5673b42afea2dd1c7e1",
+      "build.rb": "27faab8b9dd11f7e59bc87878c8341c0b9dabc825705c396f3641dde03fed7c9",
+      "raised_cpu.rb": "020583fcdafd4ee784ce6283b917c6799463c37cf266ea7a9b579530e4e08635"
     },
     "workspace": {
-      "examples/ao486/utilities/runners/hdl_model.rb": "b6452880046cad1805fe3c6ab000cec4c973a249e4f802cd058fce479953d61a",
+      "examples/ao486/utilities/runners/hdl_model.rb": "579f1a6f85470ab9a3f32ce2f3718187b74a121450a120cc9f74fea034a72850",
+      "examples/ao486/utilities/runners/hdl_abi.hpp": "bf974b07708a0f519ffef6f337c99f9f4c222c10f821108cad5145f5d3ad020d",
+      "examples/ao486/utilities/runners/runtime_design.rb": "551910dc206cfd5e0862145c0cfd0cca6bb56611efa7faeaa139b9256b8534a3",
+      "examples/ao486/utilities/runners/pc.hpp": "e30afb5984972d3851d575cee4d3ce291d7aa12a83dfc3b69aab97381a468546",
+      "examples/ao486/utilities/runners/pc_disk.hpp": "6611843fae46294f3bdd6faa9c9f5e501093995bb2bc35f8af80acc7d8efd324",
+      "examples/ao486/utilities/runners/pc_io.hpp": "d868ae8fd1ec1ed980c9293be5763bfacfe7ebf5eae6709fce8c0b7665d7b3cb",
+      "examples/ao486/utilities/runners/pc_memory.hpp": "e6158a74cf61e886663dfd8d00eed0f2dbc6e0e2dea8f9584eda75649d58753b",
+      "examples/ao486/utilities/runners/pc_video.hpp": "569a0df0be8d74b370f5ed6ec0d801d5bb16ac6dddd54533efa4c2424aedc101",
       "lib/rhdl/cli/tasks/utilities/web_verilator_build.rb": "00610802c83a973a3ce3d6f663ef8ea451907d5f750b6db181c4aa90506451d2"
     },
     "generated": {
-      "adapter.cpp": "8d6373bde636ee6a101764504bf3ea1ead6478f24fbe0c34963a5361b7c04148",
+      "adapter.cpp": "6c33aac8d6c0eee907f7c1331278e248efa2cdbc6739e61902aaef4b480707e1",
       "compat.cpp": "0af9984a5da39e4c2e9bcebfcdd0feb4e7b31379f98d0bb7a39cae26d2d3d068"
     },
     "ports": "10c200a0f502abd1ae12f29fcfb0e2f59da21ac743444413137486f53a698cdf"

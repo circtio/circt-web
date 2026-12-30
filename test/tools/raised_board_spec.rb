@@ -3,7 +3,11 @@
 # Run with the workspace's bundle. The standalone web CI verifies the
 # checked-in binaries without requiring a second repository or toolchain.
 require 'fileutils'
+require 'open3'
 require 'tmpdir'
+require 'rubygems/package'
+require 'stringio'
+require 'zlib'
 require_relative '../../tools/ao486/build'
 require_relative '../../tools/sparc64/build'
 
@@ -44,6 +48,66 @@ RSpec.describe 'Web models built from raised Ruby' do
     end
   end
 
+  it 'rejects a stale full-system adapter, generated CPU or source manifest' do
+    Dir.mktmpdir do |tmp|
+      tools = File.join(tmp, 'tools')
+      FileUtils.mkdir_p(tools)
+      FileUtils.cp_r(File.join(WEB, 'tools/ao486'), tools)
+      assets = Web486::DIR
+      %w[system_ports.json system_provenance.json].each { |name| FileUtils.cp(File.join(assets, name), tmp) }
+      cpu = JSON.parse(File.read(File.join(assets, 'provenance.json')))
+      verify = -> { RaisedBoard.verify_system!(tmp, cpu: cpu, workspace: ROOT, tools: tools) }
+      expect(verify.call).to be(true)
+      %w[board.hpp rtl/prepare.py pins.def].each do |name|
+        path = File.join(tools, 'ao486/system', name)
+        original = File.binread(path)
+        File.binwrite(path, original + 'changed')
+        expect { verify.call }.to raise_error(/stale/)
+        File.binwrite(path, original)
+      end
+      path = File.join(tmp, 'system_provenance.json')
+      record = JSON.parse(File.read(path))
+      record.fetch('abi').fetch('generated')['ao486.sv'] = 'changed'
+      File.write(path, JSON.generate(record))
+      expect { verify.call }.to raise_error(/CPU differs/)
+      FileUtils.cp(File.join(assets, 'system_provenance.json'), path)
+      cpu['ruby'] = 'changed'
+      expect { verify.call }.to raise_error(/CPU differs/)
+    end
+  end
+
+  it 'uses the current CPU-only startup writes in the browser' do
+    patches, err, status = Open3.capture3(RbConfig.ruby, File.join(WEB, 'tools/ao486/generate_bootstrap.rb'), ROOT)
+    expect(status).to be_success, err
+    expect(patches).to eq(File.read(File.join(WEB, 'app/components/ao486/boot_patches.ts')))
+  end
+
+  it 'ships the editable CPU and the generated SV in the full-system source offer' do
+    assets = Web486::DIR
+    record = JSON.parse(File.read(File.join(assets, 'system_provenance.json')))
+    source = Zlib::GzipReader.open(File.join(assets, 'system_source.tar.gz'), &:read)
+    hashes = {}
+    Gem::Package::TarReader.new(StringIO.new(source)) do |tar|
+      tar.each do |entry|
+        name = entry.full_name.delete_prefix('ao486-system/')
+        data = entry.read
+        expect(hashes).not_to have_key(name)
+        hashes[name] = Digest::SHA256.hexdigest(data)
+        expect(JSON.parse(data)).to eq(record.fetch('cpu')) if name == 'derived/cpu.json'
+      end
+    end
+    expect(hashes).to include('derived/cpu.json', 'BUILD.txt')
+    expect(hashes.fetch('derived/ao486.sv')).to eq(record.fetch('cpu').fetch('verilog'))
+    expect(hashes.keys.grep(/\.(?:rom|img|gb)$/i)).to be_empty
+    scripts = Dir.glob('tools/ao486/system/{*,{rtl,test}/*}.{hpp,cpp,py,def,vlt,sv}', base: WEB)
+    scripts.concat(%w[tools/raised_board.rb tools/ao486/raised_cpu.rb tools/ao486/system/rtl/README.md])
+    expect(hashes.slice(*scripts)).to eq(RaisedBoard.hashes(WEB, scripts))
+    root = 'examples/ao486/raised'
+    files = RaisedBoard.source_paths(File.join(ROOT, root)).map { |name| File.join(root, name) }
+    files << 'examples/ao486/utilities/runners/runtime_design.rb'
+    expect(hashes.slice(*files)).to eq(RaisedBoard.hashes(ROOT, files))
+  end
+
   it 'observes the two SPARC64 cores at generated hardware boundaries' do
     runner = WebSparc64::Runner.new(source_kind: :rhdl_verilog, compile_now: false,
                                    source_bundle: WebSparc64::Runner::GeneratedSourceBundle.new(top_module: 's1_top'))
@@ -71,7 +135,8 @@ RSpec.describe 'Web models built from raised Ruby' do
 
   it 'shares the AO486 host ABI including public history pins without Verilator internals' do
     wrapper = Web486.wrapper
-    expect(wrapper).to start_with(Web486::CPU.verilator_source)
+    expect(wrapper).to include('#include "pc.hpp"')
+    expect(wrapper).not_to include(File.dirname(Web486::CPU::HEADER))
     expect(wrapper).not_to match(/rootp|___024root/)
     Web486::CPU::HISTORY_PINS.each_value do |pin|
       expect(Web486::PINS).to include(pin)

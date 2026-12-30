@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { pipelinePreset } from "../app/components/rv32_pipeline/preset";
 import { sparcPreset } from "../app/components/sparc64/preset";
-import { ao486Preset } from "../app/components/ao486/preset";
+import { ao486CpuPreset, ao486Preset } from "../app/components/ao486/preset";
 import { mediaPath } from "../app/components/ao486/media";
 import { loadMedia } from "./ao486/media";
 import { selectCheckpoint } from "../app/components/gameboy/lib/checkpoints";
@@ -124,13 +124,15 @@ function sameFiles(web: string, dist: string, paths: string[]) {
   });
 }
 
-function checkFixedBoard(web: string, dist: string, preset: typeof ao486Preset | typeof sparcPreset) {
+function checkFixedBoard(web: string, dist: string, preset: typeof ao486Preset | typeof ao486CpuPreset | typeof sparcPreset) {
   const { id, simIrPath, explorerIrPath, simulators: { verilator } } = preset;
   verifyDigest(readFileSync(resolve(dist, verilator.path)), verilator.sha256, id);
   const pinFile = readFileSync(resolve(dist, simIrPath));
   const pins = JSON.parse(pinFile.toString());
   verifyDigest(new TextEncoder().encode(JSON.stringify(pins)), verilator.pins, id + " pins");
-  const path = `assets/${id}/provenance.json`;
+  const system = id === "ao486";
+  const board = id === "ao486_cpu" ? "ao486" : id;
+  const path = `assets/${board}/${system ? "system_" : ""}provenance.json`;
   const source = readFileSync(resolve(dist, path));
   verifyDigest(source, verilator.provenance, id + " provenance");
   verifyDigest(readFileSync(resolve(dist, explorerIrPath)), verilator.hierarchy, id + " hierarchy");
@@ -138,17 +140,32 @@ function checkFixedBoard(web: string, dist: string, preset: typeof ao486Preset |
   verifyDigest(pinFile, record.abi.ports, id + " generated pins");
   // A standalone checkout lacks the native runner sources. Its board
   // adapters and build recipes must still match the shipped WebAssembly.
-  const inputs = id === "sparc64" ? ["adapter.cpp", "build.rb", "rebuild.sh"] : ["adapter.cpp", "build.rb"];
+  const inputs = system ? ["raised_cpu.rb", ...[
+    "build.py", "metadata.py", "source.py", "rtl/prepare.py", "rtl/memories.sv", "board.hpp", "devices.hpp",
+    "activity.hpp", "compat.cpp", "wasm.cpp", "pins.def", "probes.vlt"
+  ].map(name => "system/" + name)] : ["adapter.cpp", "build.rb", id === "sparc64" ? "rebuild.sh" : "raised_cpu.rb"];
   for (const file of inputs) {
-    verifyDigest(readFileSync(resolve(web, "tools", id, file)), record.abi.web[file], id + " " + file);
+    verifyDigest(readFileSync(resolve(web, "tools", board, file)), record.abi.web[file], id + " " + file);
   }
-  return record.frontend === "ruby" && record.lowering === "firrtl" && record.top === pins.name &&
-    sameFiles(web, dist, [path, explorerIrPath, simIrPath]);
+  if (record.top !== pins.name || !sameFiles(web, dist, [path, explorerIrPath, simIrPath])) return false;
+  if (!system) return record.frontend === "ruby" && record.lowering === "firrtl";
+
+  // Only the peripherals come from the Quartus file list. Both boards
+  // must name the same freshly lowered CPU and use the identical SV file.
+  const cpu = JSON.parse(readFileSync(resolve(dist, "assets/ao486/provenance.json"), "utf8"));
+  return record.abi.generated["ao486.sv"] === cpu.verilog &&
+    ["top", "modules", "frontend", "lowering", "ruby", "firrtl", "mlir", "verilog"]
+      .every(key => record.cpu[key] === cpu[key]);
 }
 
 export function hasBundledAo486(web: string, dist: string): boolean {
   try {
-    if (!checkFixedBoard(web, dist, ao486Preset) || !sameFiles(web, dist, ["assets/ao486/LICENSE"])) return false;
+    if (!checkFixedBoard(web, dist, ao486Preset) || !checkFixedBoard(web, dist, ao486CpuPreset)) return false;
+    verifyDigest(readFileSync(resolve(dist, "assets/ao486/system_source.tar.gz")),
+      ao486Preset.simulators.verilator.source, "AO486 system source");
+    const licenses = ["NOTICE", "GPL-2.0", "GPL-3.0", "LGPL-3.0", "Artistic-2.0", "Apache-2.0", "musl"];
+    if (!sameFiles(web, dist, ["assets/ao486/LICENSE",
+      ...licenses.map(name => `assets/ao486/system_licenses/${name}.txt`)])) return false;
     loadMedia(resolve(dist, mediaPath));
     return true;
   } catch {

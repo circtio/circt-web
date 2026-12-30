@@ -1,3 +1,5 @@
+import { isAo486Runner } from '../../ao486/preset';
+import { SystemActivitySampler, systemComponents, type SystemActivity } from '../../ao486/system_activity';
 import type { ActivitySnapshot, Reading } from './activity';
 import { isSerial, type Block, type Runner } from './catalog';
 
@@ -19,17 +21,14 @@ export class ActivityTime {
   pause() { this.last = undefined; }
 }
 
-// Each column counts observed changes over 125 ms of running time. Retain
-// aggregate counts only, even if the worker is delivering thousands of batches.
-export class History {
+// Each column covers 125 ms of running time. Accumulate the events in each
+// batch so that a short burst survives until the next paint.
+export class EventHistory {
   private cursor = 0;
   private time = -1;
-  private counts = new Uint8Array(HISTORY_SIZE);
-  private previous: number | null = null;
+  private counts = new Float64Array(HISTORY_SIZE);
 
-  constructor(readonly source: Block) {}
-
-  observe(reading: Reading, now: number) {
+  add(events: number, now: number) {
     if (this.time < 0) this.time = now;
     const advance = Math.floor((now - this.time) / 125);
     if (advance > 0) {
@@ -39,24 +38,51 @@ export class History {
         this.counts[this.cursor] = 0;
       }
     }
-    // An idle bus has no driven data. Compare the next transfer against the
-    // previous known byte even when there were idle cycles in between.
-    if (reading.value === null) return;
-    if (reading.value !== this.previous && this.previous !== null) {
-      if (this.counts[this.cursor] < 255) this.counts[this.cursor]++;
-    }
-    this.previous = reading.value;
+    this.counts[this.cursor] += events;
   }
 
   // A single SVG path per history avoids updating dozens of nodes per paint.
-  path() {
+  path(scale = 1.65) {
     let path = '';
     for (let i = 0; i < HISTORY_SIZE; i++) {
       const count = this.counts[(this.cursor + i + 1) % HISTORY_SIZE];
-      if (count) path += `M${i * 4 + 2} 28v-${Math.min(28, 4 + Math.round(6 * Math.log2(count + 1)))}`;
+      if (count) path += `M${i * 4 + 2} 28v-${Math.min(28, 4 + Math.round(scale * Math.log2(count + 1)))}`;
     }
     return path;
   }
+}
+
+// Other map probes expose sampled values. Count changes, retaining the
+// previous known byte across idle cycles with no driven data.
+export class History extends EventHistory {
+  private previous: number | null = null;
+
+  constructor(readonly source: Block) { super(); }
+
+  observe(reading: Reading, now: number) {
+    const changed = reading.value !== null && this.previous !== null && reading.value !== this.previous;
+    this.add(Number(changed), now);
+    if (reading.value !== null) this.previous = reading.value;
+  }
+
+  path() { return super.path(6); }
+}
+
+export class BoardHistory {
+  private readonly sampler: SystemActivitySampler;
+  private readonly histories = new Map(systemComponents.map(({ id }) => [id, new EventHistory()]));
+  activity?: SystemActivity;
+
+  constructor(pins: ConstructorParameters<typeof SystemActivitySampler>[0]) {
+    this.sampler = new SystemActivitySampler(pins);
+  }
+
+  sample(cycle: number, elapsed: number) {
+    this.activity = this.sampler.sample(cycle, elapsed);
+    for (const [id, history] of this.histories) history.add(this.activity[id].delta, elapsed);
+  }
+
+  path(id: keyof SystemActivity) { return this.histories.get(id)?.path() ?? ''; }
 }
 
 export class MemoryActivity {
@@ -69,7 +95,7 @@ export class MemoryActivity {
   private time = -1;
 
   constructor(private readonly runner: Runner) {
-    this.screen = runner === 'cpu' || runner === 'apple2' || runner === 'mos6502' || runner === 'ao486' || runner === 'sparc64';
+    this.screen = runner === 'cpu' || runner === 'apple2' || runner === 'mos6502' || isAo486Runner(runner) || runner === 'sparc64';
     if (runner === 'gameboy') this.length = 65536;
     if (isSerial(runner)) {
       this.start = 0x80000000;
@@ -77,6 +103,13 @@ export class MemoryActivity {
       // with the full 128 MiB region described by its device tree.
       this.length = runner === 'riscv_linux' ? 0x8000000 : 0x200000;
     }
+  }
+
+  // A screen that wasn't being sampled may have changed minutes ago.
+  // Establish a fresh baseline on its next frame.
+  forgetScreen() {
+    this.previous = undefined;
+    this.level.fill(0);
   }
 
   // Screen reads are already needed for painting. Never issue a second read,
@@ -132,7 +165,7 @@ export class MemoryActivity {
 
   get label() {
     if (this.runner === 'gameboy') return 'Cartridge bus';
-    if (this.runner === 'ao486') return 'VGA text RAM';
+    if (isAo486Runner(this.runner)) return 'VGA text RAM';
     if (this.runner === 'sparc64') return 'Shared mailbox';
     return this.screen ? 'Screen RAM' : 'Data addresses';
   }

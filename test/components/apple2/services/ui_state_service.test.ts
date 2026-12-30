@@ -89,6 +89,14 @@ test('Game Boy allows RAM writes, SPARC64 is read-only, and switching restores a
   assert.equal(dom.memoryWriteBtn.disabled, true);
   assert.equal(dom.memoryRefreshBtn.disabled, false);
   assert.match(dom.memoryDumpStatus.textContent, /SPARC64 memory is read-only/);
+  state.apple2.ioConfig.api = 'ao486_system';
+  service.updateIoToggleUi();
+  assert.equal(dom.memoryWriteBtn.disabled, true);
+  assert.equal(dom.memoryRefreshBtn.disabled, false);
+  assert.match(dom.memoryDumpStatus.textContent, /AO486.*read-only/);
+  state.apple2.ioConfig.api = 'ao486';
+  service.updateIoToggleUi();
+  assert.equal(dom.memoryWriteBtn.disabled, false);
   state.apple2.ioConfig.api = 'gameboy';
   service.updateIoToggleUi();
   assert.equal(dom.memoryWriteBtn.disabled, false);

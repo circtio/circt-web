@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { RUNNER_PRESETS, startupRunnerId } from '../../../../app/components/runner/config/presets';
+import { RUNNER_PRESETS, RUNNER_SELECT_OPTIONS, startupRunnerId } from '../../../../app/components/runner/config/presets';
 import { resolveRunnerIoConfig } from '../../../../app/components/runner/lib/io_config';
 
 test('a direct link loads only an installed board and preserves the normal default', () => {
-  for (const id of ['cpu', 'apple2', 'mos6502', 'riscv', 'riscv_linux', 'gameboy']) {
+  for (const id of ['cpu', 'apple2', 'mos6502', 'riscv', 'riscv_linux', 'gameboy', 'ao486', 'ao486_cpu']) {
     assert.equal(startupRunnerId('?runner=' + id, 'generic'), id);
   }
   for (const search of ['', '?runner=bad', '?runner=generic', '?runner=__proto__', '?runner=https://example.org/rogue.gb']) {
@@ -13,6 +13,34 @@ test('a direct link loads only an installed board and preserves the normal defau
   }
   assert.equal(RUNNER_PRESETS.gameboy.autoLoadOnBoot, true);
   assert.equal(RUNNER_PRESETS.gameboy.defaults.runOnLoad, true);
+});
+
+test('both AO486 boards have distinct selector entries and stable model bindings', () => {
+  const boards = RUNNER_SELECT_OPTIONS.filter(option => option.value.startsWith('ao486'));
+  assert.deepEqual(boards.map(option => option.value), ['ao486', 'ao486_cpu']);
+  assert.match(boards[0].label, /Full system/);
+  assert.match(boards[1].label, /CPU only/);
+  const { ao486: system, ao486_cpu: cpu } = RUNNER_PRESETS;
+  assert.equal(system.id, 'ao486');
+  assert.equal(cpu.id, 'ao486_cpu');
+  assert.equal(system.simulators.verilator.path, './assets/pkg/ao486_system.wasm');
+  assert.equal(cpu.simulators.verilator.path, './assets/pkg/ao486_verilator.wasm');
+  assert.equal(resolveRunnerIoConfig(system).keyboard.mode, 'ps2');
+  assert.equal(resolveRunnerIoConfig(cpu).keyboard.mode, 'bios');
+  assert.notEqual(system.simIrPath, cpu.simIrPath);
+  assert.notEqual(system.explorerIrPath, cpu.explorerIrPath);
+});
+
+test('DOS links normalize legacy board choices and explicit runner names', () => {
+  const resolve = (query: string) => startupRunnerId('?' + query + '&startupKey=off', 'apple2');
+  assert.equal(resolve('runner=ao486&demo=dos'), 'ao486');
+  assert.equal(resolve('runner=ao486_system&board=cpu'), 'ao486');
+  assert.equal(resolve('runner=ao486&demo=dos&board=cpu'), 'ao486_cpu');
+  assert.equal(resolve('runner=ao486_cpu&board=system'), 'ao486_cpu');
+  assert.equal(resolve('runner=ao486&board=custom'), 'ao486');
+  assert.equal(resolve('runner=ao486_custom&board=cpu'), 'apple2');
+  assert.equal(resolve('board=cpu'), 'apple2');
+  assert.equal(resolve('runner=gameboy&board=cpu'), 'gameboy');
 });
 
 test('the Game Boy runner has an LCD, joypad and a default cartridge separate from the boot ROM', () => {

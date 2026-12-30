@@ -322,6 +322,27 @@ test('keyboard activity indicates accepted UART and mapped writes, once per inpu
   assert.equal(events, 3);
 });
 
+test('DOS on the PS/2 board sends unmodified ASCII to the worker keyboard', () => {
+  const { controller, state, runtime } = createHarness();
+  Object.assign(state.apple2.ioConfig, { keyboard: { mode: 'ps2' } });
+  const keys: number[] = [];
+  Object.assign(runtime.sim, { queueInput: (key: number) => keys.push(key) });
+  for (const key of 'vEr\n') controller.queueApple2Key(key);
+  assert.deepEqual(keys, [118, 69, 114, 13]);
+});
+
+test('a board with audio disabled still reports its speaker transitions without driving Apple II audio', () => {
+  const { controller, calls, state, runtime } = createHarness();
+  Object.assign(state.apple2.ioConfig, { sound: { enabled: false } });
+  runtime.sim.runner_run_cycles = cycles => ({ cycles_run: cycles, key_cleared: false, speaker_toggles: 4 });
+  controller.runApple2Cycles(100);
+  assert.equal(state.apple2.lastSpeakerToggles, 4);
+  assert.ok(!calls.includes('updateApple2SpeakerAudio'));
+  Object.assign(state.apple2.ioConfig, { sound: { enabled: true } });
+  controller.runApple2Cycles(100);
+  assert.ok(calls.includes('updateApple2SpeakerAudio'));
+});
+
 test('runFrame updates cycles-per-second sampling', () => {
   const { controller, runtime } = createHarness({
     runBatch: '20',
