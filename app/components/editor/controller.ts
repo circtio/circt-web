@@ -104,7 +104,6 @@ export class MachineEditor {
     click('programSystem', () => this.app.shell.setActiveTab('ioTab'));
     click('programPC', () => this.reveal());
     click('sourceStop', () => {
-      button('editorProgramBtn').click();
       this.app.shell.setActiveTab('editorTab');
       this.reveal();
     });
@@ -140,7 +139,6 @@ export class MachineEditor {
         this.toggle(this.source.value.slice(0, this.source.selectionStart).split('\n').length);
       }
     }, options);
-    el('editorTab').addEventListener('editor-mode', () => this.onTab(), options);
     this.ready = true;
     this.onTab();
   }
@@ -185,7 +183,7 @@ export class MachineEditor {
     this.onTab();
   }
 
-  get visible() { return !!this.target && this.state.activeTab === 'editorTab' && !this.root.hidden; }
+  get visible() { return !!this.target && this.state.activeTab === 'editorTab'; }
   get image() { return this.installed?.image; }
   get pcs(): number[] {
     if (!this.installed || this.runtime.sim !== this.machine) return [];

@@ -141,10 +141,10 @@ test('hidden panels stop rendering during live simulation and resume on demand',
       assert.match(await page.innerText('#traceStatus'), /Trace disabled/);
     }
     if (tab === 'editorTab') {
-      await page.click('#editorWorkspaceBtn');
-      await page.waitForSelector('#editorTerminalOutput canvas');
-      // The Vim worker may finish its first paint well after Ghostty mounted.
-      await page.waitForFunction(() => document.getElementById('editorStatus')?.textContent === 'vim.wasm ready');
+      await page.waitForSelector('#programSource');
+      await page.waitForSelector('#programDisplay .screen-bezel');
+      await page.waitForFunction(() => window.rendererCounts['ioTab:text'] > 0);
+      continue;
     }
     const key = tab === 'memoryTab' ? 'memoryTab:render:memoryDump'
       : tab === 'componentTab' ? 'componentTab:render:componentTree' : tab;
@@ -160,7 +160,7 @@ test('hidden panels stop rendering during live simulation and resume on demand',
   await page.waitForFunction(() => document.getElementById('terminalOutput')?.dataset.terminalText?.includes('runner=apple2'));
   await page.click('#terminalToggleBtn');
   const after = await samplePanel(page);
-  assert.equal(await page.locator('#terminalOutput canvas, #editorTerminalOutput canvas').count(), 0);
+  assert.equal(await page.locator('#terminalOutput canvas').count(), 0);
   assert.equal(after['ioTab:render:apple2DebugBody'] || 0, 0, 'collapsed signals table should stay idle');
   await page.click('.io-details summary');
   await page.click('#traceStartBtn');
@@ -228,9 +228,6 @@ test('hidden panels stop rendering during live simulation and resume on demand',
   assert.ok(tracing['ioTab:render:apple2DebugBody'] > 0);
   assert.equal(signals.ioTab || 0, 0, 'hidden I/O canvas painted');
   assert.equal(signals['ioTab:render:apple2DebugBody'] || 0, 0, 'hidden I/O debug table rendered');
-  const vimSize = await page.locator('#editorVimCanvas').evaluate((canvas: HTMLCanvasElement) =>
-    [canvas.width, canvas.height]);
-  assert.ok(vimSize.every(size => size > 0), 'hidden Vim canvas was resized to zero');
   for (const sample of [signals, paused, inspector, graph]) {
     for (const key of ['ioTab:text', 'ioTab:hires', 'ioTab:batchScreens']) {
       assert.equal(sample[key] || 0, 0, 'hidden screen data transferred for ' + key);
@@ -249,17 +246,11 @@ test('hidden panels stop rendering during live simulation and resume on demand',
   assert.equal(await page.locator('#terminalOutput canvas').count(), 1);
   assert.match(await page.getAttribute('#terminalOutput', 'data-terminal-text') || '', /runner=apple2/);
   await page.click('#terminalToggleBtn');
-  for (const tab of ['vcdTab', 'editorTab']) {
-    await page.evaluate(() => { window.rendererCounts = {}; });
-    await page.click('[data-tab="' + tab + '"]');
-    await page.waitForFunction(id => window.rendererCounts[id] > 0, tab);
-  }
-  await page.waitForFunction(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>('#editorVimCanvas')!;
-    const bounds = canvas.getBoundingClientRect();
-    return bounds.width > 0 && bounds.height > 0
-      && Math.abs(bounds.width * devicePixelRatio - canvas.width) < 1
-      && Math.abs(bounds.height * devicePixelRatio - canvas.height) < 1;
-  });
+  await page.evaluate(() => { window.rendererCounts = {}; });
+  await page.click('[data-tab="vcdTab"]');
+  await page.waitForFunction(() => window.rendererCounts.vcdTab > 0);
+  await page.click('[data-tab="editorTab"]');
+  await page.waitForSelector('#programDisplay .screen-bezel');
+  assert.ok(await page.locator('#programSource').isVisible());
   assert.deepEqual(errors, []);
 });

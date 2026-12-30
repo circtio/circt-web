@@ -6,10 +6,10 @@ test('waveform repaint requests only reach subscribed surfaces for the current s
   const runtime = {};
   const calls: string[] = [];
   const closeSignals = observeWaveformChanges(runtime, () => calls.push('signals'));
-  const closeEditor = observeWaveformChanges(runtime, () => calls.push('editor'));
+  const closeSecond = observeWaveformChanges(runtime, () => calls.push('second'));
   invalidateWaveforms({});
   invalidateWaveforms(runtime);
-  closeEditor();
+  closeSecond();
   invalidateWaveforms(runtime);
   closeSignals();
   invalidateWaveforms(runtime);
@@ -17,5 +17,5 @@ test('waveform repaint requests only reach subscribed surfaces for the current s
   closeSignals();
   invalidateWaveforms(runtime);
   closeNew();
-  assert.deepEqual(calls, ['signals', 'editor', 'signals', 'reopened']);
+  assert.deepEqual(calls, ['signals', 'second', 'signals', 'reopened']);
 });

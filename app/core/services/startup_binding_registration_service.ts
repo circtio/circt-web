@@ -53,7 +53,6 @@ export function createStartupBindingRegistrationService({
     bindComponentBindings,
     bindIoBindings,
     bindSimBindings,
-    bindEditorBindings,
     bindCollapsiblePanels,
     COLLAPSIBLE_PANEL_SELECTOR,
     registerUiBinding,
@@ -98,7 +97,6 @@ export function createStartupBindingRegistrationService({
   requireFn('bindComponentBindings', bindComponentBindings);
   requireFn('bindIoBindings', bindIoBindings);
   requireFn('bindSimBindings', bindSimBindings);
-  requireFn('bindEditorBindings', bindEditorBindings);
   requireFn('bindCollapsiblePanels', bindCollapsiblePanels);
   requireFn('registerUiBinding', registerUiBinding);
   requireFn('disposeUiBindings', disposeUiBindings);
@@ -145,7 +143,6 @@ export function createStartupBindingRegistrationService({
   const bindComponentBindingsFn = bindComponentBindings;
   const bindIoBindingsFn = bindIoBindings;
   const bindSimBindingsFn = bindSimBindings;
-  const bindEditorBindingsFn = bindEditorBindings;
   const bindCollapsiblePanelsFn = bindCollapsiblePanels;
 
   function resetBindingLifecycle() {
@@ -277,17 +274,6 @@ export function createStartupBindingRegistrationService({
           hexByte
         },
         scheduleReduxUxSync
-      }))
-    );
-
-    registerUiBinding(
-      toTeardown(bindEditorBindingsFn({
-        dom: resolvedDom,
-        state: resolvedState,
-        runtime: resolvedRuntime,
-        sim,
-        watch,
-        log
       }))
     );
   }

@@ -43,12 +43,7 @@ export const SHELL_RESPONSIVE_STYLE = String.raw`
       --dashboard-columns: 1;
       grid-template-columns: minmax(0, 1fr);
     }
-    #editorTab { grid-template-rows: max-content max-content; }
-    .editor-top-layout { grid-template-rows: 425px 375px; }
-    .editor-top-layout, .component-layout { grid-template-columns: minmax(0,1fr); }
-    .editor-code-panel { min-height: 420px; }
-    .editor-terminal-panel { min-height: 375px; }
-    .editor-trace-panel { min-height: 340px; }
+    .component-layout { grid-template-columns: minmax(0,1fr); }
     .io-debug-panel rhdl-apple2-debug { max-height: 325px; }
     .component-graph-layout { min-height: 0; min-width: 0; }
     .component-left, .component-right { grid-template-rows: auto; }

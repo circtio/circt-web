@@ -10,7 +10,6 @@ import { bindMemoryBindings } from '../components/memory/bindings/bindings';
 import { bindComponentBindings } from '../components/explorer/bindings/bindings';
 import { bindIoBindings } from '../components/apple2/bindings/bindings';
 import { bindSimBindings } from '../components/sim/bindings/bindings';
-import { bindEditorBindings } from '../components/editor/bindings/bindings';
 import { bindCollapsiblePanels } from '../components/shell/bindings/collapsible_bindings';
 import { startApp } from './controllers/startup';
 import { createStoreDispatchers, createReduxSyncHelpers, installReduxGlobals } from './state/store_bridge';
@@ -151,7 +150,6 @@ export async function startMainApp() {
       bindComponentBindings,
       bindIoBindings,
       bindSimBindings,
-      bindEditorBindings,
       bindCollapsiblePanels,
       COLLAPSIBLE_PANEL_SELECTOR,
       registerUiBinding,

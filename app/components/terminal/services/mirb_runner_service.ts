@@ -11,9 +11,6 @@ const STDIN_CTRL_READ_IDX = 1;
 const STDIN_CTRL_SIGNAL_IDX = 2;
 const STDIN_CTRL_CLOSED_IDX = 3;
 
-let sharedWorkerClient: unknown = null;
-let sharedWorkerClientKey = '';
-
 function sanitizeMirbOutput(text: unknown) {
   const lines = String(text || '').replace(/\r/g, '').split('\n');
   const cleaned = [];
@@ -453,46 +450,7 @@ function createWorkerClient({
     return runQueue;
   }
 
-  return {
-    run,
-    dispose: resetWorker
-  };
-}
-
-function sharedWorkerKey({
-  absoluteScriptUrl,
-  absoluteWorkerScriptUrl,
-  timeoutMs,
-  stdinBufferBytes
-}: unknown = {}) {
-  return `${absoluteScriptUrl}::${absoluteWorkerScriptUrl}::${timeoutMs}::${stdinBufferBytes}`;
-}
-
-function getSharedWorkerClient({
-  globalRef,
-  absoluteScriptUrl,
-  absoluteWorkerScriptUrl,
-  timeoutMs,
-  stdinBufferBytes
-}: unknown = {}) {
-  const key = sharedWorkerKey({
-    absoluteScriptUrl,
-    absoluteWorkerScriptUrl,
-    timeoutMs,
-    stdinBufferBytes
-  });
-  if (sharedWorkerClient && sharedWorkerClientKey === key) {
-    return sharedWorkerClient;
-  }
-  sharedWorkerClient = createWorkerClient({
-    globalRef,
-    absoluteScriptUrl,
-    absoluteWorkerScriptUrl,
-    timeoutMs,
-    stdinBufferBytes
-  });
-  sharedWorkerClientKey = key;
-  return sharedWorkerClient;
+  return { run };
 }
 
 export function createMirbCommandRunner({
@@ -501,37 +459,22 @@ export function createMirbCommandRunner({
   scriptUrl = DEFAULT_MIRB_JS_PATH,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   stdinBufferBytes = DEFAULT_STDIN_BUFFER_BYTES,
-  workerScriptUrl = DEFAULT_MIRB_WORKER_SCRIPT_PATH,
-  isolated = false
+  workerScriptUrl = DEFAULT_MIRB_WORKER_SCRIPT_PATH
 }: unknown = {}) {
   const absoluteScriptUrl = resolveScriptUrl(scriptUrl, { documentRef, globalRef });
   const absoluteWorkerScriptUrl = resolveScriptUrl(workerScriptUrl, { documentRef, globalRef });
-  const options = {
+  const workerClient = createWorkerClient({
     globalRef,
     absoluteScriptUrl,
     absoluteWorkerScriptUrl,
     timeoutMs,
     stdinBufferBytes
-  };
-  const shared = isolated ? null : getSharedWorkerClient(options);
+  });
 
   return async function runMirb(source: unknown) {
-    // Replaying only the latest source still leaves earlier Ruby constants,
-    // methods and globals in a persistent VM. Tests get a fresh process.
-    const workerClient = isolated ? createWorkerClient(options) : shared;
     if (!workerClient) {
       throw new Error('mirb worker is unavailable in this environment. SharedArrayBuffer support is required.');
     }
-
-    // Cover a stalled worker startup as well as a long-running Ruby command.
-    const timer = isolated
-      ? setTimeout(() => workerClient.dispose(new Error('mirb execution timed out')), timeoutMs)
-      : null;
-    try {
-      return normalizeMirbResult(await workerClient.run(String(source ?? '')));
-    } finally {
-      if (timer !== null) clearTimeout(timer);
-      if (isolated) workerClient.dispose();
-    }
+    return normalizeMirbResult(await workerClient.run(String(source ?? '')));
   };
 }

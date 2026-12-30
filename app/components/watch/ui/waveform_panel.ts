@@ -14,8 +14,6 @@ export function setupWaveformP5({
   dom,
   state,
   runtime,
-  mountElement = null,
-  runtimeKey = 'waveformP5',
   waveformFontFamily,
   waveformPalette,
   formatValue,
@@ -32,7 +30,7 @@ export function setupWaveformP5({
     throw new Error('setupWaveformP5 requires p5Ctor');
   }
 
-  const hostElement = mountElement || dom.canvasWrap;
+  const hostElement = dom.canvasWrap;
   if (!hostElement) {
     throw new Error('setupWaveformP5 requires a mount element');
   }
@@ -77,7 +75,7 @@ export function setupWaveformP5({
       p.createCanvas(width, height).parent(hostElement);
       hostElement.setAttribute('role', 'region');
       hostElement.setAttribute('aria-label', 'Watched signal waveforms');
-      runtime[runtimeKey] = p;
+      runtime.waveformP5 = p;
       p.textFont(waveformFontFamily(state.theme));
       p.textSize(11);
       p.noLoop();

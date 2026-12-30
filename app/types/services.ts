@@ -311,7 +311,6 @@ export interface StartupBindings {
   bindComponentBindings: unknown;
   bindIoBindings: unknown;
   bindSimBindings: unknown;
-  bindEditorBindings: unknown;
   bindCollapsiblePanels: unknown;
   COLLAPSIBLE_PANEL_SELECTOR: string;
   registerUiBinding: (teardown: (() => void) | null | undefined) => void;

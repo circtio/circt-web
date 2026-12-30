@@ -88,7 +88,7 @@ export function createShellStateRuntimeService({
     if (tabId === 'vcdTab' && dom.waveformStatus && dom.traceStatus) {
       dom.waveformStatus.textContent = dom.traceStatus.textContent;
     }
-    if (tabId === 'vcdTab' || tabId === 'editorTab') {
+    if (tabId === 'vcdTab') {
       requestAnimationFrameImpl(() => {
         windowRef.dispatchEvent(new eventCtor('resize'));
       });
@@ -178,9 +178,7 @@ export function createShellStateRuntimeService({
     if (dom.themeSelect && dom.themeSelect.value !== nextTheme) {
       dom.themeSelect.value = nextTheme;
     }
-    for (const waveform of [runtime.waveformP5, runtime.editorWaveformP5]) {
-      waveform?.textFont?.(waveformFontFamily(state.theme));
-    }
+    runtime.waveformP5?.textFont?.(waveformFontFamily(state.theme));
     invalidateWaveforms(runtime);
     if (persist) {
       try {

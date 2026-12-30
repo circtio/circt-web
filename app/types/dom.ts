@@ -29,16 +29,6 @@ export interface ShellDomRefs {
   terminalOutput: ValueDomElement;
   terminalInput: ValueDomElement;
   terminalRunBtn: DomElement;
-  editorTab: DomElement;
-  editorVimWrap: DomElement;
-  editorVimCanvas: DomElement;
-  editorVimInput: ValueDomElement;
-  editorFallback: ValueDomElement;
-  editorExecuteBtn: DomElement;
-  editorTerminalOutput: DomElement;
-  editorTraceWrap: DomElement;
-  editorStatus: DomElement;
-  editorTraceMeta: DomElement;
   themeSelect: ValueDomElement;
   tabButtons: HTMLElement[];
   tabPanels: HTMLElement[];

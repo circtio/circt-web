@@ -444,12 +444,6 @@
         </section>
 
         <section id="editorTab" role="tabpanel" aria-labelledby="tab-editorTab" class="tab-panel">
-          <div class="editor-modes" role="group" aria-label="Editor mode">
-            <button id="editorProgramBtn" type="button" aria-pressed="true" aria-controls="editorProgram">Program</button>
-            <button id="editorWorkspaceBtn" type="button" aria-pressed="false" aria-controls="editorWorkspace editorRunnerTrace">Ruby workspace</button>
-            <button id="editorExerciseBtn" type="button" aria-pressed="false" aria-controls="editorExercise">Half-adder regression</button>
-          </div>
-
           <div id="editorProgram">
             <div class="program-actions">
               <div class="program-id">
@@ -523,84 +517,6 @@
               <p>Click a source map row to go to its line. Select the source, binary or map filename to download it. Edits stay in this tab and are excluded from shared links.</p>
             </details>
           </div>
-
-          <div id="editorExercise" hidden>
-            <section class="subpanel exercise-source" aria-labelledby="exerciseFile">
-              <header>
-                <label id="exerciseFile" for="exerciseSource">half_adder.rb</label>
-                <span>Ruby · mruby</span>
-              </header>
-              <p id="exerciseTask">Fix the sum output. For each input pair, <code>2 × carry + sum</code> must equal <code>a + b</code>.</p>
-              <div class="exercise-buffer">
-                <pre id="exerciseLines" aria-hidden="true"></pre>
-                <textarea id="exerciseSource" aria-describedby="exerciseTask" rows="14" wrap="off"
-                  autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
-              </div>
-              <div class="exercise-actions">
-                <button type="button" id="exerciseRun" aria-controls="editorVerification" aria-keyshortcuts="Control+Enter Meta+Enter">
-                  <svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><path d="M6 4v16l13-8z" fill="currentColor" /></svg>
-                  Run tests
-                </button>
-                <button type="button" id="exerciseReset">Reset source</button>
-                <span class="exercise-shortcut">Ctrl / ⌘ + Enter</span>
-              </div>
-            </section>
-            <section id="editorVerification" class="subpanel" aria-label="Half-adder test results"></section>
-            <p class="exercise-scope">Each run evaluates the Ruby source in a fresh local worker. The simulator controls and VCD trace apply to the selected board.</p>
-          </div>
-
-          <div id="editorWorkspace" hidden class="editor-top-layout">
-            <section class="subpanel editor-code-panel">
-              <div class="editor-panel-header">
-                <h2>Editor</h2>
-                <button id="editorExecuteBtn" type="button">Execute in mirb</button>
-              </div>
-              <p id="editorStatus" class="status">Initializing editor…</p>
-              <div id="editorVimWrap" class="editor-vim-wrap">
-                <canvas id="editorVimCanvas" class="editor-vim-canvas"></canvas>
-                <input
-                  id="editorVimInput"
-                  aria-label="Vim input"
-                  class="editor-vim-input"
-                  type="text"
-                  autocomplete="off"
-                  autocapitalize="off"
-                  autocorrect="off"
-                  spellcheck="false"
-                />
-                <textarea
-                  id="editorFallback"
-                  aria-label="Ruby source"
-                  class="editor-fallback"
-                  spellcheck="false"
-                  autocomplete="off"
-                  autocapitalize="off"
-                  autocorrect="off"
-                ></textarea>
-              </div>
-            </section>
-
-            <section class="subpanel editor-terminal-panel">
-              <div class="editor-panel-header">
-                <h2>mirb terminal</h2>
-              </div>
-              <div
-                id="editorTerminalOutput"
-                class="terminal-output editor-terminal-output"
-                tabindex="0"
-                role="textbox"
-                aria-label="Editor mirb terminal"
-              ></div>
-            </section>
-          </div>
-
-          <section id="editorRunnerTrace" hidden class="subpanel editor-trace-panel">
-            <div class="editor-panel-header">
-              <h2>VCD trace</h2>
-              <p id="editorTraceMeta" class="status">Initialize a runner to trace I/O signals.</p>
-            </div>
-            <div id="editorCanvasWrap" class="editor-canvas-wrap"></div>
-          </section>
         </section>
 
         <section id="terminalPanel" class="terminal-panel" hidden>

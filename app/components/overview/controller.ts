@@ -11,7 +11,6 @@ import type { ControllerRegistry } from '../../types/services';
 import { bootFiles, reachedPrompt } from '../ao486/boot_progress';
 import { isAo486Runner } from '../ao486/preset';
 import { boardStatus, renderBoardStatus } from '../ao486/board_status';
-import { requestsHalfAdder } from '../editor/lib/half_adder';
 import type { RhdlHierarchy } from '../explorer/ui/outline_panel';
 import type { ExplorerStateLike } from '../explorer/lib/types';
 import { focusSchematic } from '../explorer/lib/schematic_focus';
@@ -177,8 +176,7 @@ export class SystemOverview {
     else if (focus) this.focus = mapTarget(this.runner, focus) ?? this.focus;
     const requested = this.params.get('view');
     const view = requested === 'components' ? 'hierarchy' : requested;
-    const exercise = requestsHalfAdder(location.search);
-    if (view && Object.hasOwn(views, view) && !exercise) {
+    if (view && Object.hasOwn(views, view)) {
       if (view === 'schematic' || view === 'hierarchy') {
         if (!focus) this.focus = undefined;
         const inset = this.params.get('inset');
@@ -186,7 +184,7 @@ export class SystemOverview {
       } else this.app.shell.setActiveTab(views[view as keyof typeof views]);
     }
     this.sync();
-    if (linkedDemo(location.search, this.runner) && !this.state.running && !exercise) {
+    if (linkedDemo(location.search, this.runner) && !this.state.running) {
       byId('runBtn').click();
     }
   }

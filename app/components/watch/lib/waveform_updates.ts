@@ -1,5 +1,4 @@
-// A page can have both Signals and editor waveforms. Subscribe only visible
-// views, without importing p5 or a DOM module into the simulator code.
+// Invalidate visible waveforms without importing p5 or DOM code into the simulator.
 const listeners = new WeakMap<object, Set<() => void>>();
 
 export function observeWaveformChanges(runtime: object, requestDraw: () => void) {

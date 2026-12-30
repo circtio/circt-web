@@ -35,8 +35,8 @@ async function prepare(page: Page, tab: string, trace: boolean) {
     await page.waitForSelector('#componentVisual canvas');
     await page.waitForFunction(() => document.querySelector('#componentGraphMeta')?.textContent?.includes('layout=elk'));
   } else if (tab === 'editorTab') {
-    await page.waitForSelector('#editorVimCanvas');
-    await page.waitForFunction(() => document.querySelector('#editorStatus')?.textContent === 'vim.wasm ready');
+    await page.waitForSelector('#editorProgram[data-runner=gameboy] #programSource');
+    await page.waitForSelector('#programLCD');
   }
 }
 
@@ -52,7 +52,11 @@ async function measure(page: Page, tab: string, trace: boolean) {
         board.start !== 'level1' || frame() !== options.scene.frame || pc() !== options.scene.pc ||
         sim.trace_enabled() !== options.trace) throw new Error('Unexpected Level 1 reset or trace state');
 
-    const ctx = shadowRoot!.querySelector('canvas')!.getContext('2d')!;
+    // Editor and System each present the board on their own LCD.
+    const lcd = options.tab === 'editorTab'
+      ? document.querySelector<HTMLCanvasElement>('#programLCD')
+      : shadowRoot!.querySelector('canvas');
+    const ctx = lcd!.getContext('2d')!;
     const clock = board.runWorker;
     const read = sim.runner_framebuffer;
     const paint = ctx.putImageData;
@@ -112,7 +116,7 @@ async function measure(page: Page, tab: string, trace: boolean) {
     const tracing = sim.trace_enabled();
     const [firstMs, lastMs] = await Promise.all([before, after]);
     return { work, tracing, changes, reads, paints, elapsedMs: last - begin, workerMs, cpuMs: lastMs - firstMs };
-  }, { frames, warmup, trace, scene: scenes.level1 });
+  }, { frames, warmup, trace, tab, scene: scenes.level1 });
   await page.click('#pauseBtn');
   return run;
 }
@@ -169,7 +173,7 @@ try {
           traceChanges ??= run.changes;
         }
         assert.equal(run.changes, trace ? traceChanges : 0);
-        assert.equal(run.paints, tab === 'ioTab' ? frames : 0);
+        assert.equal(run.paints, tab === 'ioTab' || tab === 'editorTab' ? frames : 0);
         assert.equal(run.reads, run.paints);
         assert(run.cpuMs > 0 && run.elapsedMs > 0 && run.workerMs > 0);
         runs.push(run);

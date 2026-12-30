@@ -244,7 +244,7 @@ without invoking CIRCT. Rebuild the affected board after an ABI change.
 
 ### Run your own program
 
-1. Open `?runner=apple2&view=editor`. **Program** starts with a 6502
+1. Open `?runner=apple2&view=editor`. **Editor** starts with a 6502
    example. Change the message, choose **Build .bin** or press Ctrl/⌘+Enter,
    then choose **Load into memory**. The machine starts paused.
 2. Click the line number for `sta $0400,x` or press **F9** on that line.
@@ -269,8 +269,11 @@ single file of up to 64 KiB of **output**, subject to board limits. Loading
 replaces the running software on that machine. The 486 runs 16-bit code
 without DOS and both W1 cores run the same image. Use **Load** in the
 header to return to the bundled software. Generic IR has no target CPU.
-The **Ruby workspace** and **Half-adder regression** remain separate
-modes of **Editor**.
+
+Open **Terminal** from any view to run Ruby. Enter `mirb`, then `n = 10`
+and `n + 5` on separate lines. The result is `15`. Enter `exit` to return
+to simulator commands. For a single expression, use `mirb 6 * 7` or
+`irb 6 * 7`. The assembly editor works without the optional Ruby runtime.
 
 ### Other views
 
@@ -356,8 +359,7 @@ plans, checkpoints and WASM. To package the Ruby terminal for the
 [desktop app](https://github.com/circtio/circt-desktop), activate Emscripten
 and run `bundle exec rake web:mruby web:check` before `bun run verify:bundle --desktop`
 in the web directory. Rebuild with `web:mruby` after changing the Ruby
-runtime or bundled Ruby files. The terminal and half-adder worker use the
-Ruby sources embedded in that build.
+runtime or the Ruby sources embedded in the terminal build.
 
 ### Refresh models after changing the compiler
 

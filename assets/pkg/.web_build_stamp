@@ -80,7 +80,7 @@
     "lib/rhdl/cli/tasks/utilities/web_riscv_arcilator_build.rb": "5bd30961eb1cc1e518fdbd1728d9bed2c2299e15e953204622ef898c27cd34fc",
     "lib/rhdl/cli/tasks/utilities/web_riscv_verilator_build.rb": "666edf05817f885def6f123078dd5b957dd0f9d92aa25d1e03920294fb221ed4",
     "lib/rhdl/cli/tasks/utilities/web_verilator_build.rb": "7dbbc8f8cbf19fc7140d8a63a028fcb959453c3d09dc4eef8161c25fb65f2003",
-    "lib/rhdl/cli/tasks/web_generate_task.rb": "e4246574ccd0a5e6139def2c8b5dd79c7166c52731398f3a9108852b0ffc47cc",
+    "lib/rhdl/cli/tasks/web_generate_task.rb": "46bde1a3c9e3d856fd6398b202f522b76a5ddacc8615d9b0dca5dfa7312e6ef5",
     "packages/circt-host/src/arc_presets.h": "a00d20252e0e6769cbfe254cda0eb8eb7bc4eea15f96c2a4d929c595ce12afaf",
     "packages/circt-host/src/arc_probes.h": "1fca88a5cb3fc9b6f360f8581d0e288b6fc7d5c0dc0915345f79fb96728ad9ae",
     "packages/circt-host/src/divider.h": "4c58e2470c10a0ed42c792a1442439b52acae4f4b813ac1b73863ac18cb0334a",

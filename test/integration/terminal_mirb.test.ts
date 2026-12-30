@@ -163,9 +163,17 @@ test('terminal mirb supports one-shot and session flows', { timeout: 300000 }, a
 
   await runTerminalCommand(page, 'mirb', 'mirb session started');
   await runTerminalCommand(page, 'n = 10', '=> 10');
+  // Hiding the terminal or opening the assembly editor must keep Ruby's session.
+  await page.click('#terminalToggleBtn');
+  await page.click('#tab-editorTab');
+  const source = page.locator('#programSource');
+  const draft = (await source.inputValue()) + '\n; local draft';
+  await source.fill(draft);
+  await ensureTerminalOpen(page);
   await runTerminalCommand(page, 'n + 5', '=> 15');
   await runTerminalCommand(page, 'exit', 'mirb session closed');
-  await runTerminalCommand(page, 'irb 9 - 4', '=> 5');
+  await runTerminalCommand(page, 'mirb 9 - 4', '=> 5');
+  assert.equal(await source.inputValue(), draft);
 
   const terminalOutput = await readTerminalOutput(page);
   assert.doesNotMatch(terminalOutput || '', /mirb execution timed out/);

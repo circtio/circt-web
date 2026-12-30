@@ -129,11 +129,9 @@ test('mobile navigation exposes every tool and keyboard selection follows the ac
       assert.ok(await page.locator('#' + id).evaluate(panel => panel.scrollWidth <= panel.clientWidth + 1), id);
       if (id === 'editorTab') {
         assert.equal(await page.locator('#programSource').isVisible(), true);
-        await page.locator('#editorWorkspaceBtn').tap();
-        await page.waitForFunction(() => document.querySelector('#editorStatus')?.textContent === 'vim.wasm ready');
-        const editor = await page.locator('.editor-code-panel').boundingBox();
-        const terminal = await page.locator('.editor-terminal-panel').boundingBox();
-        assert.ok(editor && terminal && editor.y + editor.height <= terminal.y);
+        const source = await page.locator('.program-source').boundingBox();
+        const output = await page.locator('.program-output').boundingBox();
+        assert.ok(source && output && source.y + source.height <= output.y);
       }
     }
     await tabs.last().press('Home');
@@ -143,6 +141,12 @@ test('mobile navigation exposes every tool and keyboard selection follows the ac
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-controls')), 'componentTab');
     await page.locator('#terminalToggleBtn').tap();
     await inView(page, '#terminalOutput');
+    const canvas = page.locator('#terminalOutput canvas');
+    await canvas.waitFor();
+    assert.ok(await canvas.evaluate(el => {
+      const host = el.closest('#terminalOutput')!;
+      return host.scrollWidth <= host.clientWidth && host.scrollHeight <= host.clientHeight;
+    }), 'Terminal should fit its drawer without a second scrollbar');
     await page.locator('#terminalToggleBtn').tap();
     await page.locator('#terminalPanel').waitFor({ state: 'hidden' });
     await page.close();

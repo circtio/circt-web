@@ -10,8 +10,3 @@
 !ghostty-web.js
 !ghostty-vt.wasm
 !__vite-browser-external-*.js
-!vim.data
-!vim.js
-!vim.wasm
-!vimwasm.js
-!vimwasm.js.map

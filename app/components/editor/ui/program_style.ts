@@ -1,14 +1,9 @@
 export const PROGRAM_STYLE = `
-  #editorTab[data-mode="program"] {
-    display: none;
-    grid-template-columns: auto 1fr;
-    grid-template-rows: auto minmax(540px, 1fr);
-    align-content: start;
+  #editorTab {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(540px, 1fr) auto;
     gap: 10px;
   }
-  #editorTab[data-mode="program"].active { display: grid; }
-  #editorTab[data-mode="program"] .editor-modes { align-self: center; }
-  #editorTab[data-mode="program"] .editor-modes button { padding-inline: 9px; font-size: 12px; }
   #editorProgram { display: contents; }
   #editorProgram [hidden], #programDisplay [hidden], #sourceStop[hidden] { display: none; }
   #programUnavailable { grid-column: 1 / -1; padding: 20px; color: var(--muted); }
@@ -157,11 +152,11 @@ export const PROGRAM_STYLE = `
   .program-guide summary { cursor: pointer; }
   .program-guide p { max-width: 85ch; line-height: 1.6; }
   @container (max-width: 1080px) {
-    #editorTab[data-mode="program"] { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto minmax(515px,1fr); }
+    #editorTab { grid-template-rows: auto minmax(515px,1fr) auto; }
     .program-id { padding-left: 0; }
   }
   @container (max-width: 770px) {
-    #editorTab[data-mode="program"] { grid-template-rows: max-content max-content max-content; }
+    #editorTab { grid-template-rows: max-content max-content max-content; }
     .program-grid {
       grid-template-columns: minmax(0, 1fr);
       grid-auto-rows: max-content;
@@ -174,7 +169,6 @@ export const PROGRAM_STYLE = `
     .program-actions { justify-content: start; }
     .program-pane header { padding-inline: 9px; }
     #programSource, #programInk { font-size: 13px; }
-    #editorTab[data-mode="program"] .editor-modes button { font-size: 11px; padding-inline: 5px; }
     .program-grid :is(.binary-name,footer) { padding-inline: 8px; }
     .byte-row, #programMap button, div.map-columns { font-size: 11px; padding-inline: 9px; }
     #sourceStop { font-size: 11px; min-width: 50px; padding-inline: 3px; }

@@ -475,110 +475,6 @@ export const SHELL_BASE_STYLE = String.raw`
     outline-offset: 0;
   }
 
-  #editorTab {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(420px, 1fr) minmax(300px, 0.8fr);
-    min-height: 0;
-  }
-
-  #editorTab.active {
-    min-height: 0;
-    height: 100%;
-  }
-
-  #editorTab.dashboard-layout-root {
-    grid-template-rows: none;
-    grid-auto-rows: auto;
-  }
-
-  .editor-top-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 10px;
-    min-height: 0;
-  }
-
-  .editor-code-panel,
-  .editor-terminal-panel,
-  .editor-trace-panel {
-    min-height: 0;
-  }
-
-  .editor-code-panel,
-  .editor-terminal-panel {
-    display: grid;
-    grid-template-rows: auto auto minmax(0, 1fr);
-  }
-
-  .editor-panel-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-
-  .editor-panel-header .status {
-    margin: 0;
-    margin-left: auto;
-    text-align: right;
-  }
-
-  .editor-vim-wrap {
-    position: relative;
-    min-height: 310px;
-    height: 100%;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    overflow: hidden;
-    background: #061321;
-  }
-
-  .editor-vim-wrap.is-unavailable {
-    background: #0a192c;
-  }
-
-  .editor-vim-canvas {
-    width: 100%;
-    height: 100%;
-    display: block;
-    min-height: 310px;
-  }
-
-  .editor-vim-input {
-    position: absolute;
-    left: -9999px;
-    top: 0;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .editor-fallback {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    min-height: 310px;
-    border: 0;
-    border-radius: 0;
-    resize: none;
-    background: #0a192c;
-    color: #d9ecff;
-    font-family: var(--mono);
-    font-size: 0.8rem;
-    line-height: 1.35;
-  }
-
-  .editor-fallback[hidden] {
-    display: none;
-  }
-
-  .editor-terminal-output {
-    min-height: 310px;
-    height: 100%;
-  }
-
   .ghostty-terminal-host {
     padding: 0;
     overflow: hidden;
@@ -591,20 +487,6 @@ export const SHELL_BASE_STYLE = String.raw`
     width: 100%;
     height: 100%;
     display: block;
-  }
-
-  .editor-trace-panel {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  .editor-canvas-wrap {
-    width: 100%;
-    min-height: 240px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    overflow: auto;
-    background: #061321;
   }
 
   #componentTab {
@@ -879,7 +761,7 @@ export const SHELL_BASE_STYLE = String.raw`
     border-radius: 8px;
   }
 
-  #canvasWrap canvas, .editor-canvas-wrap canvas { display: block; max-width: 100%; }
+  #canvasWrap canvas { display: block; max-width: 100%; }
   #canvasWrap {
     width: 100%;
     height: clamp(300px, 41vh, 500px);
@@ -952,11 +834,5 @@ export const SHELL_BASE_STYLE = String.raw`
   .memory-split { min-width: 0; }
   .memory-dump-tree { max-height: 360px; }
   .memory-dump-tree-file { white-space: normal; overflow-wrap: anywhere; }
-  .editor-code-panel, .editor-terminal-panel, .editor-trace-panel { min-width: 0; }
-  .editor-code-panel { grid-template-columns: minmax(0,1fr); }
-  .editor-terminal-panel { grid-template-rows: auto minmax(0, 1fr); }
-  .editor-panel-header { flex-wrap: wrap; }
-  #editorStatus { margin: 0 0 9px; }
-  .editor-panel-header .status { flex: 1 1 180px; }
   .terminal-panel-header .status { margin: 0; }
 `;

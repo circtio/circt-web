@@ -42,10 +42,6 @@ const cdnRewritePlugin: import("bun").BunPlugin = {
 
 function copyRuntimeDependencyAssets(distDir: string, webRoot: string) {
   const dependencies = [
-    ["vim-wasm/vimwasm.js", "vimwasm.js"],
-    ["vim-wasm/vim.js", "vim.js"],
-    ["vim-wasm/vim.wasm", "vim.wasm"],
-    ["vim-wasm/vim.data", "vim.data"],
     ["ghostty-web/dist/ghostty-web.js", "ghostty-web.js"],
     ["ghostty-web/dist/ghostty-vt.wasm", "ghostty-vt.wasm"],
     ["ghostty-web/dist/__vite-browser-external-2447137e.js", "__vite-browser-external-2447137e.js"],

@@ -7,7 +7,6 @@ import {
 import { setRunnerBusy } from '../../components/shell/services/runner_availability';
 import { COMPACT_WORKSPACE } from '../../components/shell/config/constants';
 import { supportsRunnerBackend } from '../../components/sim/runtime/backend_defs';
-import { requestsHalfAdder } from '../../components/editor/lib/half_adder';
 import type { SelectOption, ThemeId } from '../../types/models';
 import type {
   StartupInitializationService,
@@ -200,9 +199,6 @@ export function createStartupInitializationService({
     }
     try {
       await initializePreset();
-      // Loading a runner chooses its preferred tab. Only select the editor
-      // after that reset, so the exercise remains visible on first paint.
-      if (requestsHalfAdder(globalThis.location?.search || '')) resolvedShell.setActiveTab('editorTab');
     } finally {
       setRunnerBusy(resolvedDom, false);
       for (const control of controls) {

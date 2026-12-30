@@ -483,7 +483,7 @@ export function createControllerRegistry(
     lazy.getShellStateController().setActiveTab(tabId);
     runtime.program?.onTab();
     // Refresh on entry even when paused or when trace-follow is disabled.
-    if (tabId === 'vcdTab' || tabId === 'editorTab') refreshWatchTable();
+    if (tabId === 'vcdTab') refreshWatchTable();
     if (tabId === 'memoryTab') refreshMemoryView();
     if (tabId === 'ioTab' && runtime.sim) {
       refreshApple2Screen();
