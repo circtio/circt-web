@@ -56,7 +56,8 @@ test('Hierarchy navigates board, CPU, execution unit and the actual HDL without 
   }
   await viewer.getByRole('button', { name: 'Close source' }).click();
   await viewer.getByRole('button', { name: 'Show selected block in schematic' }).click();
-  await page.waitForSelector('#componentGraphTab.active');
+  // The tab activates before its deferred schematic render sets the title.
+  await page.waitForSelector('#componentGraphTab.active #componentVisual canvas');
   assert.match(await page.innerText('#componentGraphTitle'), /execute_shift_inst/);
   assert.deepEqual(errors, []);
 });
