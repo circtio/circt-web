@@ -398,8 +398,10 @@ for the required browser install and asset generation.
 After a production build, run `bun run bench:overview` to compare activity
 off and on in Chromium for the six generated presets, the five-stage
 pipeline and W1 with tracing off. Each W1 trial starts from reset to fit
-inside its finite run. Add `dos` to an explicit list of demo IDs to
-measure the 486 boot. The benchmark reports
+inside its finite run. Use `bun run bench:overview 2000 1000 4 dos dos-cpu`
+to compare activity sampling during the two 486 boots. The full-board
+check also bounds the activity history of each of its 18 devices.
+The benchmark reports
 median throughput, main-thread time and paired differences, and checks
 the bounds on history and DOM size. For a quick two-board check, use
 `bun run bench:overview 500 300 1 glider lcd` (sample milliseconds,
