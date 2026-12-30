@@ -25,7 +25,7 @@ module RaisedBoard
   end
 
   def build_inputs(id, workspace:, tools: __dir__)
-    scripts = %w[adapter.cpp build.rb]
+    scripts = %w[../verilator.version adapter.cpp build.rb]
     scripts << 'rebuild.sh' if id == 'sparc64'
     scripts << 'raised_cpu.rb' if id == 'ao486'
     sources = RUNNERS.fetch(id) + %w[lib/rhdl/cli/tasks/utilities/web_verilator_build.rb]
@@ -50,7 +50,8 @@ module RaisedBoard
 
   # A fresh CPU-only compile verifies both boards' CPU, including its
   # exact emitted SystemVerilog. The board shell has its own inputs.
-  SYSTEM_INPUTS = %w[raised_cpu.rb system/build.py system/metadata.py system/source.py
+  SYSTEM_INPUTS = %w[../verilator.version ../verilator_hierarchy.py raised_cpu.rb
+                     system/build.py system/metadata.py system/source.py
                      system/rtl/prepare.py system/rtl/memories.sv system/board.hpp system/devices.hpp
                      system/activity.hpp system/compat.cpp system/wasm.cpp system/pins.def system/probes.vlt].freeze
 

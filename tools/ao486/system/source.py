@@ -6,6 +6,7 @@ from io import BytesIO
 from pathlib import Path
 import tarfile
 
+from verilator_hierarchy import VERILATOR_VERSION
 from metadata import HERE, LOADER, WEB, cpu_record
 from rtl.prepare import REVISION, check_revision, sources
 
@@ -43,6 +44,8 @@ def source_archive(reference, workspace, build):
     # Include the original assembly inputs and preparation script. Exclude
     # the FPGA platform, compiled releases, BIOS ROMs and all disk images.
     files = {Path("LICENSE"): WEB / "LICENSE"}
+    for name in ("tools/verilator.version", "tools/verilator_hierarchy.py"):
+        files[Path(name)] = WEB / name
     for pattern in ("*.hpp", "*.cpp", "*.py", "*.def", "*.vlt", "rtl/*.sv", "rtl/*.py",
                     "rtl/README.md", "test/*.cpp", "test/*.sv", "test/*.py"):
         for path in HERE.glob(pattern):
@@ -79,7 +82,7 @@ def source_archive(reference, workspace, build):
 See assets/ao486/system_licenses/NOTICE.txt, assets/ao486/LICENSE, LICENSE
 and tools/ao486/system/rtl/README.md for source and licensing notes.
 
-Use Python 3.9+, GHDL 5.0.1 with synthesis support, Verilator 5.032,
+Use Python 3.9+, GHDL 5.0.1 with synthesis support, Verilator {VERILATOR_VERSION},
 Emscripten 4.0.12, Ruby 3.3.9 and CIRCT firtool-1.143.0. The SDK and its
 host and runtime dependencies are pinned by this workspace snapshot:
 https://github.com/circtio/circt-workspace/tree/0886985af0288e77186a532ce8ee622d8d922f76

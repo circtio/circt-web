@@ -13,6 +13,7 @@
     "build:prod": "NODE_ENV=production bun run build.ts",
     "build:widgets": "NODE_ENV=production bun run tools/build_widgets.ts",
     "verify:bundle": "bun run tools/verify_bundle.ts",
+    "bench:verilator": "bun run bench/verilator_compare.ts",
     "bench:ao486": "bun run bench/ao486_dos_bench.ts",
     "bench:apple2": "bun run bench/apple2_wasm_bench.ts",
     "bench:gameboy": "bun run bench/gameboy_wasm_bench.ts",

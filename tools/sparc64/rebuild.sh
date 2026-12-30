@@ -6,8 +6,18 @@ output=${1:?Specify an output directory}
 mkdir -p "$output"
 output=$(cd "$output" && pwd)
 cd "$(dirname "$0")"
-export VERILATOR_ROOT=${VERILATOR_ROOT:-$(verilator -V | sed -n 's|^ *VERILATOR_ROOT *= *\(/.*\)|\1|p' | tail -1)}
-test -f "$VERILATOR_ROOT/include/verilated.h" || { echo "Set VERILATOR_ROOT to the Verilator runtime directory" >&2; exit 1; }
+expected=$(<verilator.version)
+version=$(verilator --version)
+if [[ "$version" != "Verilator $expected "* ]]; then
+  echo "W1 requires Verilator $expected, found $version" >&2
+  exit 1
+fi
+VERILATOR_ROOT=$(verilator --getenv VERILATOR_ROOT)
+export VERILATOR_ROOT
+if ! grep -Fq "#define VERILATOR_VERSION \"$expected " "$VERILATOR_ROOT/include/verilated_config.h"; then
+  echo "Expected Verilator $expected headers in $VERILATOR_ROOT/include" >&2
+  exit 1
+fi
 obj=$(mktemp -d "$output/objects.XXXXXX")
 trap 'rm -rf -- "$obj"' EXIT
 verilator --cc --top-module s1_top --prefix Vs1_top --x-assign 0 --x-initial 0 \

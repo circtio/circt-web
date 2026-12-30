@@ -21,7 +21,7 @@ Preparation needs the workspace Ruby bundle and CIRCT tools, Python
 3.9 or newer and GHDL with Verilog synthesis output.
 Set `GHDL` to an absolute executable path if GHDL is outside `PATH`. The checks
 below also need Verilator, Make, and a C++ compiler with coroutine support.
-They were tested with GHDL 5.0.1, Verilator 5.032, and GCC 14.2.
+They were tested with GHDL 5.0.1, Verilator 5.048, and GCC 14.2.
 
 ## Standalone RTL checks
 
@@ -79,7 +79,9 @@ The staged sources use the following portability changes.
   and system control port. The SAA1099 constant arrays become local parameters.
 - GHDL synthesizes the upstream VHDL 16550 twice, once per `MPU_MODE` value.
   The staged VHDL makes the FIFO Gray-code operand widths and counter ranges
-  explicit. The Verilog wrapper selects the two specialized hierarchies and
+  explicit. It removes the redundant zero initializer on the UART word
+  length so the MPU’s fixed 8N1 setting survives constant folding.
+  The Verilog wrapper selects the two specialized hierarchies and
   supplies the default `DIV2` input on the serial ports.
 - [memories.sv](memories.sv) implements the Cyclone V configurations used
   by this revision. L1 (reference only) and L2 register their read addresses. L2 writes

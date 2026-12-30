@@ -1,82 +1,62 @@
-import { html, nothing, render } from 'lit';
-import type { SparcCore, SparcProgress } from './progress';
+import { html, render } from 'lit';
+import { guest } from './model';
+import { rowsPerCore } from './progress';
+import type { SparcScreen } from './screen';
 import { SPARC_STYLE } from './style';
 
+const colors = [[71, 226, 246], [193, 149, 255]];
+const status = { pending: 'Drawing', passed: 'Verified', failed: 'Check failed', timeout: 'Timed out' };
 const decimal = new Intl.NumberFormat('en-US');
-const formatWord = (value?: bigint | null) => value == null ? '—' : decimal.format(value);
 
-// The core reads, its store to shared RAM and the final mailbox write are
-// separate events. Never substitute a calculated answer for a missing store.
-function displayStage(progress: SparcProgress | null) {
-  if (!progress) return 'Awaiting data';
-  const { status, cores } = progress;
-  if (status === 'passed') return 'Verified';
-  if (status === 'failed') return 'Check failed';
-  if (status === 'timeout') return 'Timed out';
-  if (progress.result != null) return 'Result stored';
-  if (cores.every(c => c.reduction != null)) return 'Both totals stored';
-  if (cores.some(c => c.reduction != null)) return '1 of 2 totals';
-  if (cores.every(c => c.partial != null)) return 'Partials shared';
-  if (cores.some(c => c.partial != null)) return '1 of 2 partials';
-  const inputs = cores[0].inputs.length + cores[1].inputs.length;
-  return `${cores[0].count + cores[1].count} of ${inputs} read`;
+// Each set bit in the guest's framebuffer lights one pixel. Even and odd
+// lines come from different writers and may complete at different times.
+export function trianglePixels(screen: SparcScreen | null) {
+  const pixels = new Uint8ClampedArray(guest.width * guest.height * 4);
+  let lit = 0;
+  if (screen) {
+    for (let y = 0; y < guest.height; y++) {
+      const core = y % 2;
+      if ((y >> 1) >= screen.cores[core].rows) continue;
+      const [r, g, b] = colors[core];
+      for (let x = 0; x < guest.width; x++) {
+        const i = y * guest.width + x;
+        if (!(screen.frame[i >> 3] & (128 >> (i & 7)))) continue;
+        pixels[4 * i] = r;
+        pixels[4 * i + 1] = g;
+        pixels[4 * i + 2] = b;
+        pixels[4 * i + 3] = 255;
+        lit++;
+      }
+    }
+  }
+  return { pixels, lit };
 }
 
-export function sparcDisplayState(progress: SparcProgress | null) {
-  return { stage: displayStage(progress), result: formatWord(progress?.result) };
-}
-
-function corePanel(id: number, core?: SparcCore) {
-  const published = core?.partial != null;
-  const label = published ? 'Partial' : 'From reads';
-  const value = formatWord(core?.partial ?? core?.sum);
-  const inputs = core?.inputs ?? [null, null, null, null];
-  const count = core ? `${core.count}/${inputs.length} read` : '—';
-  return html`<section class="sp-core" data-core=${id} aria-label=${`Core ${id}`}>
-    <header>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/>
-      </svg>
-      <h3>Core ${id}</h3><span>Strand ${core?.strand ?? '—'}</span>
-    </header>
-    <div class="sp-inputs">
-      ${inputs.map((input, i) => {
-        const read = !!(core && core.readMask & (1 << i));
-        const text = input == null ? '—' : `${input}²`;
-        return html`${i ? html`<span aria-hidden="true">+</span>` : nothing}
-          <b data-read=${String(read)} title=${`${text} · ${read ? 'Read' : 'Pending'}`}>${text}</b>`;
-      })}
-    </div>
-    <div class="sp-work" role="group" aria-label=${`${count} · ${label} ${value}`}>
-      <span>${count}</span>
-      <span title=${published ? 'Partial sum written to shared RAM' : 'Sum of squares calculated from observed input reads'}>${label}</span>
-      <b data-stored=${String(published)} title=${value}>${value}</b>
-    </div>
-  </section>`;
-}
-
-function total(id: number, core?: SparcCore, peer?: SparcCore) {
-  const value = formatWord(core?.reduction);
-  return html`<div class="sp-total" data-core=${id} role="group" aria-label=${`Core ${id} total`}>
-    <span>${formatWord(core?.partial)}</span> + <span>${formatWord(peer?.partial)}</span> =
-    <b title=${value}>${value}</b>
-  </div>`;
-}
-
-export function renderSparcDisplay(container: HTMLElement, progress: SparcProgress | null) {
-  const [left, right] = progress?.cores ?? [];
-  const { stage, result } = sparcDisplayState(progress);
+export function renderSparcDisplay(container: HTMLElement, screen: SparcScreen | null) {
+  const { pixels, lit } = trianglePixels(screen);
+  const state = screen?.status ?? 'pending';
+  const label = state === 'pending' && !screen?.cycles ? 'Ready' : status[state];
+  const corePanel = (id: number) => {
+    const core = screen?.cores[id];
+    const rows = core?.rows ?? 0;
+    const parity = id ? 'Odd' : 'Even';
+    return html`<div class="sp-core" data-core=${id} style=${`--ink:rgb(${colors[id].join(',')})`}>
+      <div><i></i><b>Core ${id}</b><span>${parity} rows</span><strong>${rows}/${rowsPerCore}</strong></div>
+      <progress aria-label=${`Core ${id} completed rows`} max=${rowsPerCore} value=${rows}></progress>
+    </div>`;
+  };
   render(html`<style>${SPARC_STYLE}</style>
-    <div class="sp-board" data-status=${progress?.status ?? 'pending'}>
-      ${corePanel(0, left)}${corePanel(1, right)}
-      <div class="sp-shared">
-        ${progress?.cores.map((core, id) => html`<i data-core=${id} aria-hidden="true"
-          data-in=${String(core.partial != null)} data-out=${String(core.reduction != null)}></i>`)}
-        <span>Shared RAM</span>
+    <div class="sp-board" data-status=${state}>
+      <header>
+        <span>Rule 90 <small>· ${guest.width} × ${guest.height}</small></span>
+        <b>${decimal.format(lit)} pixels</b><strong role="status">${label}</strong>
+      </header>
+      <div class="sp-raster">
+        <canvas width=${guest.width} height=${guest.height} role="img"
+          aria-label="Sierpiński triangle drawn from shared RAM. Cyan pixels are even rows and purple pixels are odd rows."></canvas>
       </div>
-      ${total(0, left, right)}${total(1, right, left)}
-      <div class="sp-result" role="status" aria-atomic="true">
-        <span>Result</span><b title=${result}>${result}</b><strong>${stage}</strong>
-      </div>
+      <footer>${corePanel(0)}${corePanel(1)}</footer>
     </div>`, container);
+  const canvas = container.querySelector('canvas')!;
+  canvas.getContext('2d')!.putImageData(new ImageData(pixels, guest.width, guest.height), 0, 0);
 }

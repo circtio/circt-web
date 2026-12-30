@@ -18,6 +18,11 @@ from rtl import prepare
 
 class TestRaisedCpu(unittest.TestCase):
     def setUp(self):
+        # Exercise staging even on hosts without the pinned compiler. The
+        # executable and header checks are covered by test_pgo.py.
+        guard = patch.object(build, "check_verilator")
+        guard.start()
+        self.addCleanup(guard.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
@@ -83,9 +88,10 @@ class TestRaisedCpu(unittest.TestCase):
             argv = ["build.py", "--reference", str(self.reference), "--workspace", str(self.root),
                     "--build-dir", str(self.output), *flags]
             with self.subTest(flags=flags), patch.object(build, "run") as run, patch.object(sys, "argv", argv):
-                with patch("sys.stderr"), self.assertRaises(SystemExit) as error:
+                with patch("sys.stderr", new_callable=io.StringIO) as stderr, self.assertRaises(SystemExit) as error:
                     build.main()
                 self.assertEqual(error.exception.code, 1)
+                self.assertIn("unmodified board sources", stderr.getvalue())
                 run.assert_not_called()
         with self.assertRaisesRegex(ValueError, "unmodified board sources"):
             source.reference_inputs(self.reference)
@@ -119,6 +125,9 @@ class TestRaisedCpu(unittest.TestCase):
         hashes = metadata.hashes(package, files)
         self.record["ruby"] = hashlib.sha256(json.dumps(hashes, separators=(",", ":")).encode()).hexdigest()
         self.stage()
+        for name in ("probes.vlt", "uart0.v", "uart1.v"):
+            (self.output / name).touch()
+        web = metadata.provenance(self.output, self.root)["abi"]["web"]
         read = Path.read_bytes
 
         def edit_after_read(path):
@@ -127,8 +136,16 @@ class TestRaisedCpu(unittest.TestCase):
                 path.write_bytes(b"edited")
             return data
 
-        with patch.object(source, "reference_inputs", return_value={}), patch.object(Path, "read_bytes", edit_after_read):
-            archive = source.source_archive(self.reference, self.root, self.output)
+        with patch.object(source, "reference_inputs", return_value={}):
+            expected = source.source_archive(self.reference, self.root, self.output)
+            with patch.object(Path, "read_bytes", edit_after_read):
+                archive = source.source_archive(self.reference, self.root, self.output)
+            self.assertEqual(archive, expected)
         with tarfile.open(fileobj=io.BytesIO(archive)) as packed:
             cpu = packed.extractfile("ao486-system/examples/ao486/raised/ao486.rb")
             self.assertEqual(cpu.read(), b"original")
+            for name in ("verilator.version", "verilator_hierarchy.py"):
+                tool = packed.extractfile("ao486-system/tools/" + name).read()
+                self.assertEqual(hashlib.sha256(tool).hexdigest(), web["../" + name])
+            instructions = packed.extractfile("ao486-system/BUILD.txt").read().decode()
+            self.assertIn(f"Verilator {source.VERILATOR_VERSION}", instructions)

@@ -6,7 +6,7 @@ import { webRoot as webDir } from "./paths";
 import { GENERATED_RUNNER_PRESETS } from "../app/components/runner/config/generated_presets";
 import {
   hasBundledAo486, hasBundledSparc64, hasBundledPipeline, hasBundledTerminal, hasBundledEntry,
-  hasBundledSimulators, hasBundledPlan, hasBundledCheckpoints, hasBundledDefaults
+  hasBundledVerilator, hasBundledSimulators, hasBundledPlan, hasBundledCheckpoints, hasBundledDefaults
 } from "./bundled_simulators";
 
 const distDir = resolve(webDir, "dist");
@@ -36,6 +36,10 @@ const hasRequiredDist = (): boolean => {
   }
   if (!hasBundledTerminal(webDir, distDir, process.argv.includes("--desktop"))) {
     console.warn("[verify:bundle] Missing or stale terminal. Run bundle exec rake web:mruby before bundling.");
+    return false;
+  }
+  if (!hasBundledVerilator(webDir, resolve(distDir, "assets/pkg"), inputs)) {
+    console.warn("[verify:bundle] A simulator or the build stamp differs from tools/verilator.version");
     return false;
   }
   if (!hasBundledAo486(webDir, distDir)) {

@@ -42,7 +42,7 @@ module WebSparc64
       File.write(File.join(dir, 'provenance.json'), JSON.pretty_generate(record) + "\n")
       FileUtils.cp(File.join(workspace, 'LICENSE'), File.join(dir, 'LICENSE.workspace'))
       FileUtils.mkdir_p(File.join(dir, 'tools/sparc64'))
-      %w[raised_board.rb raised_hierarchy.rb sparc64/build.rb sparc64/source_archive.rb
+      %w[raised_board.rb raised_hierarchy.rb verilator.version sparc64/build.rb sparc64/source_archive.rb
          sparc64/adapter.cpp sparc64/rebuild.sh].each do |file|
         FileUtils.cp(File.join(__dir__, '..', file), File.join(dir, 'tools', file))
       end
@@ -68,7 +68,7 @@ module WebSparc64
 
           bash rebuild.sh /path/to/output
 
-        This requires Bash, GNU xargs, Verilator 5.032 and Emscripten 4.0.12.
+        This requires Bash, GNU xargs, Verilator #{File.read(File.join(dir, 'verilator.version')).strip} and Emscripten 4.0.12.
         The standalone build compiles rtl/s1_top.sv and the included C++
         adapter. It needs no Ruby, firmware or external repository. The
         web application supplies its guest program independently.

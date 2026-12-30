@@ -244,7 +244,7 @@ export class ActivitySampler {
         this.direction = () => count() ? (we() ? 'write' : 'read') : null;
         this.dataIn = this.dataOut = read('wb_data_lo');
         const stores = read('mailbox_writes'), result = read('mailbox_result');
-        this.display = new Meter('Result', 32, () => (stores() ?? 0) & 2 ? result() : null);
+        this.display = new Meter('Verified rows', 32, () => (stores() ?? 0) & 2 ? result() : null);
         break;
       }
       case 'ao486_cpu':

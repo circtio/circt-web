@@ -99,9 +99,11 @@ module WebSparc64
     raise 'SPARC64 Ruby changed during elaboration. Rebuild the board.' unless record.fetch('ruby') == digest
 
     hierarchy = RaisedHierarchy.generate(design, depth: 2)
+    record['hierarchy'] = Digest::SHA256.hexdigest(hierarchy)
+    FileUtils.cp(File.expand_path('../verilator.version', __dir__), dir)
     FileUtils.cp(%w[adapter.cpp rebuild.sh].map { |file| File.join(__dir__, file) }, dir)
     # Keep only the three probes required for the dual-core display.
-    flags = Runner::VERILATOR_WARNING_FLAGS - ['--public-flat-rw']
+    flags = (Runner::VERILATOR_DEFAULT_FLAGS + Runner::VERILATOR_WARNING_FLAGS).uniq - ['--public-flat-rw']
     File.write(File.join(dir, 'files.f'), (flags + ["rtl/#{top}.sv"]).join("\n") + "\n")
     File.write(File.join(dir, 'pins.vlt'), <<~VLT)
       `verilator_config
@@ -113,7 +115,7 @@ module WebSparc64
     generate_compat_source
     bundle = Runner::GeneratedSourceBundle.new(top_module: top, top_file: verilog, fast_boot: true)
     ports = wrapper(bundle, dir) + "\n"
-    files = %w[adapter.cpp compat.cpp files.f layout.hpp pins.vlt rebuild.sh
+    files = %w[adapter.cpp compat.cpp files.f layout.hpp pins.vlt rebuild.sh verilator.version
                std_abi_wrapper_s1_top.cpp std_abi_wrapper_s1_top.h]
     record['abi'] = RaisedBoard.abi('sparc64', workspace: workspace, directory: dir, files: files, ports: ports)
     if check

@@ -34,6 +34,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: python3 -B -m unittest discover -s tools/ao486/system/test
+      - run: python3 -B -m unittest discover -s tools/sparc64/test
       - run: bun run test:short
       - run: bun run build:prod
       - name: Package the standalone widgets without cartridge media
@@ -53,10 +54,11 @@ jobs:
         run: |
           bun -e '
             import {
-              hasBundledEntry, hasBundledSimulators, hasBundledAo486, hasBundledPipeline, hasBundledSparc64
+              hasBundledEntry, hasBundledVerilator, hasBundledSimulators, hasBundledAo486, hasBundledPipeline, hasBundledSparc64
             } from "./tools/bundled_simulators";
-            const { outputs } = await Bun.file("assets/pkg/.web_build_stamp").json();
-            if (!hasBundledEntry("dist") || !hasBundledSimulators("dist/assets/pkg", outputs) ||
+            const { inputs, outputs } = await Bun.file("assets/pkg/.web_build_stamp").json();
+            if (!hasBundledEntry("dist") || !hasBundledVerilator(".", "dist/assets/pkg", inputs) ||
+                !hasBundledSimulators("dist/assets/pkg", outputs) ||
                 ![hasBundledAo486, hasBundledPipeline, hasBundledSparc64].every(check => check(".", "dist"))) {
               throw new Error("Incomplete browser bundle or mismatched simulator binary");
             }

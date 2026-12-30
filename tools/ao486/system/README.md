@@ -146,9 +146,12 @@ Only the CPU-only model uses host peripherals and BIOS patches.
 
 ## Build and verify
 
-Use the workspace Ruby bundle and pinned CIRCT tools. The Linux web
-build uses Python 3.9+, Verilator 5.032, GHDL 5.0.1 with Verilog
-synthesis support, GNU Make and Emscripten 4.0.12.
+Use the workspace Ruby bundle and pinned CIRCT tools. Run
+`bundle exec rake deps:verilator` from the workspace root and follow
+its PATH instructions. Both the executable and runtime headers must
+match [Verilator 5.048](../../verilator.version). The Linux web build
+uses Python 3.9+, GHDL 5.0.1 with Verilog synthesis support, GNU Make
+and Emscripten 4.0.12.
 Use a C++17 compiler with C++20 coroutine support for the timing tests.
 Set `VERILATOR`, `GHDL` or `CXX` to override the default tools. The
 builder stages files outside the upstream checkout. Use `-j 2` to

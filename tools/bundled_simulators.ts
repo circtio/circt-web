@@ -49,6 +49,22 @@ export function hasBundledEntry(dist: string): boolean {
   }
 }
 
+// The W1 and both ao486 binaries have independent build recipes and digests.
+// Check the compiler string retained from verilated_config.h in every model,
+// including when a standalone web checkout has no compiler on PATH.
+export function hasBundledVerilator(web: string, pkg: string, inputs: Record<string, string>): boolean {
+  const release = readFileSync(resolve(web, "tools/verilator.version"), "utf8").trim();
+  if (!/^\d+\.\d{3}$/.test(release) || inputs.verilator !== release) return false;
+  const binaries = ["apple2_verilator", "riscv_verilator", "gameboy_verilator",
+    "sparc64_verilator", "ao486_verilator", "ao486_system"];
+  return binaries.every(name => {
+    const binary = resolve(pkg, name + ".wasm");
+    if (!nonEmptyFile(binary)) return false;
+    const version = /(?:^|[^\d.])(\d+\.\d{3}) \d{4}-\d{2}-\d{2}\0/.exec(readFileSync(binary, "latin1"));
+    return version?.[1] === release;
+  });
+}
+
 export function hasBundledSimulators(pkg: string, outputs: Record<string, string>): boolean {
   const binaries = Object.entries(outputs);
   if (!binaries.length) return false;

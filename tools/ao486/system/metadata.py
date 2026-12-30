@@ -2,9 +2,9 @@
 import hashlib
 import json
 import re
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from verilator_hierarchy import hierarchy
 from rtl.prepare import REVISION, cpu_source
 
 HERE = Path(__file__).resolve().parent
@@ -20,49 +20,8 @@ def samples():
     return {"name": "system", "ports": ports}
 
 
-def hierarchy(xml):
-    design = ET.parse(xml).find("netlist")
-    modules = {m.get("name"): m for m in design.findall("module")}
-    types = {t.get("id"): t for t in design.find("typetable")}
-
-    def width(key):
-        typ = types[key]
-        if typ.tag == "basicdtype":
-            return abs(int(typ.get("left", 0)) - int(typ.get("right", 0))) + 1
-        if typ.tag == "structdtype":
-            return sum(width(m.get("sub_dtype_id")) for m in typ)
-        size = width(typ.attrib["sub_dtype_id"])
-        if typ.tag in ("packarraydtype", "unpackarraydtype"):
-            a, b = [int(c.get("name").split("h")[-1], 16) for c in typ.find("range")]
-            size *= abs(a - b) + 1
-        return size
-
-    def children(node, prefix=""):
-        for child in node:
-            if child.tag == "instance":
-                yield cell(prefix + child.get("name"), child.get("defName"), child)
-            if child.tag == "begin":
-                yield from children(child, prefix + child.get("name", "") + ".")
-
-    def cell(name, definition, inst=None):
-        module = modules[definition]
-        ports = [{"name": v.get("name"), "width": width(v.get("dtype_id")),
-                  "direction": {"input": "in", "output": "out", "inout": "inout"}[v.get("dir")]}
-                 for v in module.findall("var[@dir]")]
-        data = {"name": name, "module_name": module.get("origName"), "ports": ports}
-        if inst is not None:
-            # A sliced or combined expression is not an alias for its inputs.
-            data["connections"] = [
-                {"port_name": p.get("name"), "direction": p.get("direction"),
-                 "signal": {"kind": "signal", "name": v.get("name"), "width": width(v.get("dtype_id"))}}
-                for p in inst.findall("port") for v in p.findall("varref")
-            ]
-        nodes = list(children(module))
-        if nodes:
-            data["instances"] = nodes
-        return data
-
-    root = cell("system", "system")
+def system_hierarchy(path):
+    root = hierarchy(path, "system")
     expected = "cache ao486 iobus dma floppy ide0 ide1 joystick pit ps2 rtc sound uart1 uart2 mpu vga pic"
     found = {child["name"] for child in root["instances"]}
     missing = set(expected.split()) - found
@@ -73,7 +32,7 @@ def hierarchy(xml):
 
 # Relative to tools/ao486 and the workspace. Neither generated model file
 # nor the corresponding-source archive participates in its own identity.
-WEB_INPUTS = ["raised_cpu.rb"] + ["system/" + name for name in (
+WEB_INPUTS = ["../verilator.version", "../verilator_hierarchy.py", "raised_cpu.rb"] + ["system/" + name for name in (
     "build.py", "metadata.py", "source.py", "rtl/prepare.py", "rtl/memories.sv",
     "board.hpp", "devices.hpp", "activity.hpp", "compat.cpp", "wasm.cpp", "pins.def", "probes.vlt")]
 LOADER = "examples/ao486/utilities/runners/runtime_design.rb"
@@ -105,7 +64,7 @@ def provenance(build, workspace):
 def assets(build, archive, record):
     wasm = (build / "ao486_system.wasm").read_bytes()
     pins = json.dumps(samples(), separators=(",", ":")).encode()
-    graph = json.dumps(hierarchy(build / "board.xml"), separators=(",", ":")).encode() + b"\n"
+    graph = json.dumps(system_hierarchy(build / "board.json"), separators=(",", ":")).encode() + b"\n"
     record["abi"]["ports"] = hashlib.sha256(pins + b"\n").hexdigest()
     receipt = (json.dumps(record, indent=2) + "\n").encode()
     model = f"""// Generated from MiSTer system.v and the raised Ruby CPU by tools/ao486/system/build.py.

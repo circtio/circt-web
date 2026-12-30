@@ -18,13 +18,15 @@ RSpec.describe 'Web models built from raised Ruby' do
         tools = File.join(tmp, 'tools')
         FileUtils.mkdir_p(tools)
         FileUtils.cp_r(File.join(WEB, 'tools', id), tools)
+        FileUtils.cp(File.join(WEB, 'tools/verilator.version'), tools)
         assets = File.join(WEB, 'assets', id)
         ports = File.join(tmp, 'ports.json')
         FileUtils.cp(File.join(assets, 'ports.json'), ports)
         record = JSON.parse(File.read(File.join(assets, 'provenance.json')))
         verify = -> { RaisedBoard.verify_build!(record, id: id, workspace: ROOT, tools: tools, assets: tmp) }
         expect(verify.call).to be(true)
-        [File.join(tools, id, 'adapter.cpp'), File.join(tools, id, 'build.rb'), ports].each do |path|
+        [File.join(tools, id, 'adapter.cpp'), File.join(tools, id, 'build.rb'),
+         File.join(tools, 'verilator.version'), ports].each do |path|
           original = File.binread(path)
           File.binwrite(path, original + 'changed')
           expect { verify.call }.to raise_error(/stale/i)
@@ -53,13 +55,15 @@ RSpec.describe 'Web models built from raised Ruby' do
       tools = File.join(tmp, 'tools')
       FileUtils.mkdir_p(tools)
       FileUtils.cp_r(File.join(WEB, 'tools/ao486'), tools)
+      %w[verilator.version verilator_hierarchy.py].each { |name| FileUtils.cp(File.join(WEB, 'tools', name), tools) }
       assets = Web486::DIR
       %w[system_ports.json system_provenance.json].each { |name| FileUtils.cp(File.join(assets, name), tmp) }
       cpu = JSON.parse(File.read(File.join(assets, 'provenance.json')))
       verify = -> { RaisedBoard.verify_system!(tmp, cpu: cpu, workspace: ROOT, tools: tools) }
       expect(verify.call).to be(true)
-      %w[board.hpp rtl/prepare.py pins.def].each do |name|
-        path = File.join(tools, 'ao486/system', name)
+      %w[ao486/system/board.hpp ao486/system/rtl/prepare.py ao486/system/pins.def
+         verilator.version verilator_hierarchy.py].each do |name|
+        path = File.join(tools, name)
         original = File.binread(path)
         File.binwrite(path, original + 'changed')
         expect { verify.call }.to raise_error(/stale/)

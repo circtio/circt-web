@@ -23,7 +23,6 @@ module Web486
   CPU = RHDL::Examples::AO486::HdlModel
   DIR = File.join(WEB, 'assets/ao486')
   PROJECT_ROOT = ROOT
-  DEFAULT_VERILATOR_ROOT = '/usr/share/verilator'
   TOP_MODULE = 'ao486'
   VERILATOR_PREFIX = 'Vao486'
   # Fixed memory keeps the worker's 16 MiB guest RAM view valid across
@@ -64,6 +63,9 @@ module Web486
   end
 
   def self.compile(verilog, dir)
+    # An independent circt-web checkout may differ from the workspace's web pin.
+    RHDL::CLI::Tasks::WebVerilatorBuild.release(WEB) unless File.identical?(WEB, File.join(ROOT, 'web'))
+    check_verilator!
     output = File.join(dir, 'ao486_verilator.wasm')
     FileUtils.cp(verilog, File.join(dir, 'ao486.sv'))
     run_tool!('verilator', '--cc', 'ao486.sv', '--top-module', TOP_MODULE, '--Mdir', dir,
