@@ -1,4 +1,4 @@
-import { chooseBootMedia } from '../../ao486/media_dialog';
+import { fetchBootMedia } from '../../ao486/media';
 import { bindPlan, readExecutionPlan } from '../runtime/execution_plan';
 import { WorkerSimulator } from '../runtime/worker_simulator';
 import {
@@ -212,12 +212,8 @@ export function createSimInitializerController({
       if (binding && typeof document !== 'undefined' && typeof Worker === 'undefined') {
         throw new Error('Web Workers are required to run this simulator.');
       }
-      const pcMedia = preset.id === 'ao486' ? await chooseBootMedia(fetchImpl) : undefined;
+      const pcMedia = preset.id === 'ao486' ? await fetchBootMedia(fetchImpl) : undefined;
       if (!isCurrent()) return false;
-      if (pcMedia === null) {
-        refreshStatus();
-        return false;
-      }
       const plan = await readExecutionPlan(simMeta.ir ?? {}, binding, fetchImpl);
       if (!isCurrent()) return false;
       const selectedInstance = await ensureBackendInstance(backend);
@@ -334,6 +330,7 @@ export function createSimInitializerController({
       log(message);
       if (gameBoy || typeof document !== 'undefined') {
         if (!runtime.sim) {
+          if (preset.id === 'ao486') runtime.workerError = message;
           runtime.irMeta = null;
           appStore.dispatch(storeActions.watchClear());
           renderWatchList();

@@ -298,7 +298,9 @@ export class SystemOverview {
     this.gliderZoom.hidden = this.gliderView.hidden = true;
     this.snapshot = undefined;
     this.metrics.hidden = true;
-    render(html`<p class="map-notice">Select a runner and choose Load. See the event log for details.</p>`, this.map);
+    const error = this.runtime.workerError;
+    render(html`<p class="map-notice">${error ? error + ' Choose Load to retry.' :
+      'Select a runner and choose Load. See the event log for details.'}</p>`, this.map);
     this.details.open = true;
   }
 
