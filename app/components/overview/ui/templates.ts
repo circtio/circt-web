@@ -1,7 +1,10 @@
 import { html, nothing, svg } from 'lit';
+import { isAo486Runner } from '../../ao486/preset';
+import { eventTotal, systemComponents } from '../../ao486/system_activity';
 import type { ActivitySnapshot } from '../lib/activity';
-import { blocksFor, boards, demos, describeBlock, isSerial, viewLink, type Block, type Demo, type Runner } from '../lib/catalog';
-import { formatValue, hex, type History, type MemoryActivity } from '../lib/history';
+import { blocksFor, boards, demos, describeBlock, isSerial, viewLink, type Block, type Demo, type MapTarget, type Runner } from '../lib/catalog';
+import { formatValue, hex, type BoardHistory, type History, type MemoryActivity } from '../lib/history';
+import { boardMap } from './board_map';
 
 const iconPaths = {
   input: 'M2 5h20v14H2z M5 9h1m3 0h1m3 0h1m3 0h1 M5 12h1m3 0h1m3 0h1m3 0h1 M8 15h8',
@@ -32,13 +35,15 @@ function wire(path: string, block: Block, snapshot?: ActivitySnapshot) {
 interface MapProps {
   runner: Runner;
   snapshot?: ActivitySnapshot;
-  focus?: Block;
+  focus?: MapTarget;
   demo?: Demo;
   sampling: boolean;
   complete?: boolean;
   bootFile?: string;
+  board?: BoardHistory;
+  startupKey?: boolean;
   promptReached?: boolean;
-  select: (block: Block) => void;
+  select: (block: MapTarget) => void;
   toggle: () => void;
   explore: () => void;
 }
@@ -53,7 +58,7 @@ function mapHint(runner: Runner, block: Block, snapshot?: ActivitySnapshot) {
     if (block === 'display') return reading.value.toLocaleString('en-US');
     return hex(reading.value, 4);
   }
-  if (runner === 'ao486') {
+  if (isAo486Runner(runner)) {
     if (block === 'floppy') {
       const { lastLba } = snapshot.floppy;
       return lastLba != null ? `LBA ${lastLba}` : reading.value === 0 ? 'Idle' : '—';
@@ -77,7 +82,8 @@ function mapHint(runner: Runner, block: Block, snapshot?: ActivitySnapshot) {
   return value;
 }
 
-export function systemMap({ runner, snapshot, focus, demo, sampling, complete, bootFile, promptReached, select, toggle, explore }: MapProps) {
+export function systemMap({ runner, snapshot, focus, demo, sampling, complete, bootFile, board, startupKey, promptReached, select, toggle, explore }: MapProps) {
+  const fullSystem = runner === 'ao486';
   const blocks = blocksFor(runner);
   const generic = runner === 'generic';
   const serial = isSerial(runner);
@@ -91,32 +97,41 @@ export function systemMap({ runner, snapshot, focus, demo, sampling, complete, b
     if (!label) return nothing;
     const reading = snapshot?.[block];
     const hint = mapHint(runner, block, snapshot);
+    const title = startupKey && block === 'input' ? 'Includes one automatic Backspace during DOS startup'
+      : reading ? `${reading.label} · ${hint}` : label;
     const symbol = block === 'cpu1' ? 'cpu'
       : dual && block === 'display' ? 'memory'
       : serial && (block === 'display' || block === 'input') ? 'serial'
       : runner === 'gameboy' && block === 'input' ? 'joypad' : block;
     return html`<button class="map-node ${block === center ? 'center-node' : ''}" data-block=${block} aria-pressed=${String(focus === block)}
-        @click=${() => select(block)} title=${reading ? `${reading.label} · ${hint}` : label}>
+        @click=${() => select(block)} title=${title}>
       <i class="map-light" style=${`--level:${(reading?.level || 0).toFixed(1)}`}></i>
       ${icon(symbol)}<strong>${label}</strong><span>${hint}</span>
     </button>`;
   }
   const guide = demo && focus === demo.block ? demo : undefined;
-  const dos = runner === 'ao486' && focus === 'floppy';
+  const device = fullSystem && systemComponents.find(d => d.id === focus);
+  const count = device ? board?.activity?.[device.id].value : null;
+  const dos = isAo486Runner(runner) && focus === 'floppy';
   const title = dos && promptReached ? 'DOS prompt reached' : guide?.title || (focus && blocks[focus]) || boards[runner].name;
   const note = complete && (guide || !focus) ? 'The program has stopped. Choose Run to replay it or Reset to return to the first cycle.'
     : dos && promptReached ? 'Type VER to check the DOS version or DIR to list the files on drive A.'
-    : dos && bootFile ? `DOS read ${bootFile} from drive A. Booting can take a few minutes at Max.`
+    : dos && startupKey && bootFile === 'CONFIG.SYS' ? 'The keyboard sent Backspace to skip the DOS startup wait.'
+    : dos && fullSystem && bootFile === 'CONFIG.SYS' ? 'DOS read CONFIG.SYS from drive A. Leave this tab visible to continue booting automatically.'
+    : dos && bootFile ? `DOS read ${bootFile} from drive A. Wait for the A:\\> prompt before typing.`
+    : dos && fullSystem ? 'The BIOS starts VGA, then reads drive A into RAM via DMA.'
+    : startupKey && (focus === 'input' || focus === 'ps2') ? 'The first key was an automatic Backspace to skip the DOS startup wait. Type a command at the prompt.'
     : guide?.note || (focus ? describeBlock(runner, focus) : boards[runner].note);
   return html`
     <div class="board-heading">
       <h2>System map</h2>
+      ${fullSystem && sampling ? html`<small class="board-key" title="Each counter shows events since reset. Bars show the last six seconds of running time.">Totals · Last 6 s</small>` : nothing}
       <label class="activity-toggle" title="Sample changes at the end of each batch without recording a trace">
         <input type="checkbox" role="switch" id="sampleActivity" .checked=${sampling} @change=${toggle}>
         <span>Activity</span>
       </label>
     </div>
-    <div class="map-space ${generic ? 'generic-map' : ''}" role="group" aria-label="Hardware blocks">
+    ${fullSystem ? boardMap(board, focus, select) : html`<div class="map-space ${generic ? 'generic-map' : ''}" role="group" aria-label="Hardware blocks">
       <svg class="map-routes" aria-hidden="true" viewBox="0 0 500 260" preserveAspectRatio="none">
         ${generic ? svg`
           ${wire('M90 125H230 M90 135H230', 'input', snapshot)}
@@ -129,13 +144,17 @@ export function systemMap({ runner, snapshot, focus, demo, sampling, complete, b
         `}
       </svg>
       ${node(leftTop)}${node(leftBottom)}${node(center)}${node('display')}${node(auxiliary)}
-    </div>
+    </div>`}
     <div class="map-info">
       <div><strong>${title}</strong>
+        ${device && count != null ? html`
+          <span class="device-total" title=${device.description}>${eventTotal(count, device.unit)}</span>
+        ` : nothing}
         ${focus === 'floppy' && snapshot?.floppy.value != null ? html`
           <span class="drive-stats">${snapshot.floppy.sectorsRead} ${snapshot.floppy.sectorsRead === 1 ? 'sector' : 'sectors'} read · Read-only</span>
+          ${fullSystem && snapshot.floppy.lastLba != null ? html`<span class="last-sector">LBA ${snapshot.floppy.lastLba}</span>` : nothing}
         ` : nothing}
-        <p>${note}</p>
+        <p>${device && device.description !== note ? device.description + ' ' : ''}${note}</p>
       </div>
       <button id="exploreBlock" ?disabled=${!snapshot && sampling}
           @click=${explore} title="Explore this block in the schematic with the display in view">Explore ${icon('arrow')}</button>

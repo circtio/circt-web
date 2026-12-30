@@ -99,6 +99,18 @@ test('DOS display preserves case, Enter and Backspace and reserves presentation 
   dispose();
 });
 
+test('the PS/2 board uses the same printable DOS lines and display keys as the CPU-only runner', () => {
+  const { canvas, config, input, send, keys, key, paste, dispose } = keyboard();
+  config.mode = 'ps2';
+  assert.equal(paste('VER\nDIR'), false);
+  input.value = 'Echo pS/2';
+  input.dispatchEvent(new Event('input'));
+  send.dispatchEvent(new Event('click'));
+  for (const k of ['a', 'Backspace', 'Escape']) assert.equal(key(canvas, k), false);
+  assert.equal(keys.join(''), 'Echo pS/2\ra\b\x1b');
+  dispose();
+});
+
 test('bindIoBindings sends a line on a serial console and a single key on other boards', () => {
   const input = Object.assign(new EventTarget(), { value: 'ls' });
   const button = makeTarget();

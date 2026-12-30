@@ -1,72 +1,94 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { Ao486Pc } from '../../../app/components/ao486/pc';
-import type { WasmIrSimulator } from '../../../app/components/sim/runtime/wasm_ir_simulator';
+import { board, input, out } from './cpu_fixture';
 
-function fixture() {
-  const pins: Record<string, number> = {};
-  const names: string[] = [];
-  const inputs: number[][] = [];
-  let low = 0, high = 0;
-  const sim = {
-    ctx: 1,
-    get_signal_idx(name: string) { return names.push(name) - 1; },
-    instance: { exports: {
-      ao486_read: (_: number, idx: number) => pins[names[idx]] || 0,
-      ao486_low: (_: number, ...args: number[]) => { inputs.push(args); return low; },
-      ao486_high: () => high
-    } }
-  } as unknown as WasmIrSimulator;
-  const pc = new Ao486Pc(sim, {
-    boot0: new Uint8Array(65536).fill(0xfe),
-    boot1: new Uint8Array(32768),
-    disk: new Uint8Array(1440 * 1024)
-  });
-  return { pc, pins, inputs, run(n: number, lo = 0, hi = 0) { low = lo; high = hi; pc.run(n); } };
-}
-
-test('AO486 holds reset a full cycle and delays a cache line fill by two cycles', () => {
-  const { pc, pins, run, inputs } = fixture();
-  pins.avm_address = 0x2000;
-  pins.avm_burstcount = 8;
-  pc.ram.fill(0xff, 0x8000, 0x8004);
-  pc.ram[0x8004] = 21;
-  run(2, 2);
-  run(10);
-  assert.deepEqual(inputs.map(input => input[0]), [1, ...Array(11).fill(0)]);
-  assert.deepEqual(inputs.map(input => input[2]), [-1, -1, -1, 0xffffffff, 21, 0, 0, 0, 0, 0, 0, -1]);
+test('AO486 CPU-only runs the entire guest program in one WASM batch', t => {
+  const { sim, pc, run } = board(t);
+  const calls: number[] = [];
+  const batch = sim.runner_run_cycles.bind(sim);
+  sim.runner_run_cycles = (n, ...args) => {
+    calls.push(n);
+    return batch(n, ...args);
+  };
+  run([...out(0x21, 0x5f), ...input(0x21, 0x8000)]);
+  assert.equal(pc.ram[0x8000], 0x5f);
+  assert.deepEqual(calls, [4096]);
+  assert.equal(typeof sim.instance.exports.runner_run, 'function');
+  assert.equal(sim.runnerCaps()?.memSpaces, 0); // Memory is shared with the worker directly.
+  assert.equal(sim.instance.exports.ao486_low, undefined);
+  assert.equal(sim.instance.exports.ao486_high, undefined);
 });
 
-test('AO486 honors byte lanes, both write phases, ROM protection and active page', () => {
-  const { pc, pins, run } = fixture();
-  run(1);
-  pins.avm_address = 0xb8000 / 4;
-  pins.avm_writedata = 0xffffffff;
-  pins.avm_byteenable = 5;
-  run(1, 1);
-  pins.avm_byteenable = 10;
-  pins.avm_writedata = 0x55112233;
-  run(1, 0, 1);
-  assert.deepEqual(Array.from(pc.screen().slice(0, 4)), [255, 0x22, 255, 0x55]);
-  pc.ram[0x462] = 1;
-  pc.ram[0x452] = 45;
+test('the CPU rejects short boot media before mounting and detects an incomplete batch', t => {
+  const { sim, pc } = board(t);
+  for (const file of ['boot0', 'boot1', 'disk']) {
+    assert.throws(() => new Ao486Pc(sim, { ...pc.media, [file]: Uint8Array.of(1) }), /Expected/);
+  }
+  sim.runner_run_cycles = () => null;
+  assert.throws(() => pc.run(512), /advance/);
+});
+
+test('invalid clock counts cannot advance the AO486 CPU before failing', t => {
+  const { sim, pc } = board(t);
+  for (const count of [-1, 1.5, NaN, 0x100000001]) assert.throws(() => pc.run(count), RangeError);
+  pc.run(1);
+  assert.equal(sim.peek('rst_n'), 0);
+});
+
+test('AO486 holds reset a full cycle and delays a cache line fill by two cycles', t => {
+  const { sim, pc, load } = board(t);
+  load([]);
+  pc.run(1);
+  assert.equal(sim.peek('rst_n'), 0);
+  pc.run(1);
+  assert.equal(sim.peek('rst_n'), 1);
+  for (let i = 0; i < 256 && !sim.peek('avm_read'); i++) pc.run(1);
+  assert.equal(sim.peek('avm_read'), 1);
+  assert.equal(sim.peek('avm_burstcount'), 8);
+  assert.equal(sim.peek('avm_address') * 4, 0xfffe0);
+  // The request seen on the rising edge is sampled at the next low edge.
+  const replies = Array.from({ length: 11 }, () => {
+    pc.run(1);
+    return sim.peek('avm_readdatavalid') ? sim.peek('avm_readdata') >>> 0 : -1;
+  });
+  assert.deepEqual(replies, [-1, -1, 0xffffffff, 0, 0, 0, 0x2000ea, 0, 0, 0, -1]);
+});
+
+test('AO486 honors CPU byte lanes, ROM protection and active page', t => {
+  const { pc, run } = board(t);
+  run([
+    0xb8, 0, 0xb8, 0x8e, 0xc0, // ES = B800h
+    0x26, 0x66, 0xc7, 6, 0, 0, 0xff, 0xff, 0xff, 0xff,
+    0x26, 0xc6, 6, 1, 0, 0x22, 0x26, 0xc6, 6, 3, 0, 0x55,
+    0xb8, 0, 0xf0, 0x8e, 0xc0, // ES = F000h
+    0x26, 0xc6, 6, 0xf0, 0xff, 0x99,
+    0x26, 0x66, 0xa1, 0xe0, 0xff, 0x66, 0xa3, 0x00, 0x80
+  ]);
+  assert.deepEqual([...pc.screen().slice(0, 4)], [255, 0x22, 255, 0x55]);
+  assert.equal(pc.ram[0xffff0], 0xea);
+  assert.deepEqual([...pc.read(0x8000, 4)], [255, 255, 255, 255]);
+  assert.equal(pc.write(0xbffff, Uint8Array.of(42, 43)), false);
+  assert.equal(pc.ram[0xbffff], 0);
+  assert.equal(pc.write(0x1000000, Uint8Array.of(1)), false);
+  assert.equal(pc.write(0x462, Uint8Array.of(1)), true);
+  assert.equal(pc.write(0x452, Uint8Array.of(45)), true);
   assert.equal(pc.screen()[0], 0);
   assert.equal(pc.screen()[4000], 45);
-  pins.avm_address = 0xf0000 / 4;
-  run(1, 1);
-  assert.equal(pc.ram[0xf0001], 0xfe);
 });
 
-test('AO486 acknowledges I/O on the next cycle, once per request', () => {
-  const { pins, run, inputs } = fixture();
-  run(1);
-  pins.io_write_address = 0x21;
-  pins.io_write_length = 1;
-  pins.io_write_data = 0x5f;
-  run(2, 8);
-  pins.io_read_address = 0x21;
-  pins.io_read_length = 1;
-  run(3, 4);
-  assert.deepEqual(inputs.map(input => input[4]), [0, 0, 1, 0, 0, 0]);
-  assert.deepEqual(inputs.map(input => input[3]), [-1, -1, -1, -1, 0x5f, -1]);
+test('AO486 acknowledges I/O on the next cycle, once per request', t => {
+  const { sim, pc, load } = board(t);
+  load([...out(0x21, 0x5f), ...input(0x21, 0x8000)]);
+  const outputs: number[][] = [], inputs: number[][] = [];
+  for (let i = 0; i < 512; i++) {
+    pc.run(1);
+    const write = [sim.peek('io_write_do'), sim.peek('io_write_done')];
+    const read = [sim.peek('io_read_do'), sim.peek('io_read_done')];
+    if (write.some(Boolean)) outputs.push(write);
+    if (read.some(Boolean)) inputs.push([...read, sim.peek('io_read_data')]);
+  }
+  assert.deepEqual(outputs, [[1, 0], [1, 0], [0, 1]]);
+  assert.deepEqual(inputs, [[1, 0, 0], [1, 0, 0], [0, 1, 0x5f]]);
+  assert.equal(pc.ram[0x8000], 0x5f);
 });

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { firmware, mediaPath } from '../../../../app/components/ao486/media';
+import { ao486CpuPreset, ao486Preset } from '../../../../app/components/ao486/preset';
 import { createSimInitializerController } from '../../../../app/components/sim/controllers/initializer_controller';
 
 type InitControllerDeps = Parameters<typeof createSimInitializerController>[0];
@@ -89,6 +91,23 @@ test('initializeSimulator logs when IR is missing', async () => {
   const { controller, calls } = createHarness();
   await controller.initializeSimulator({});
   assert.deepEqual(calls, [['log', 'No IR JSON provided']]);
+});
+
+test('both AO486 boards request the packaged DOS media before starting their worker', async () => {
+  for (const preset of [ao486Preset, ao486CpuPreset]) {
+    const requests: string[] = [];
+    const { controller, state, calls, runtime } = createHarness({
+      fetchImpl: async (path: string) => {
+        requests.push(path);
+        return new Response(null, { status: 404 });
+      }
+    });
+    state.backend = 'verilator';
+    await controller.initializeSimulator({ preset, simJson: '{}' });
+    assert.deepEqual(requests, firmware.map(file => './' + mediaPath + '/' + file.name));
+    assert.equal(runtime.sim, null);
+    assert.ok(calls.some(([k, message]) => k === 'log' && String(message).includes('Could not load boot0.rom')));
+  }
 });
 
 test('initializeSimulator configures runtime and resets state', async () => {

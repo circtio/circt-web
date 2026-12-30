@@ -173,12 +173,20 @@ test('hardware demos boot the selected board without external game media and acc
         assert.equal(await page.isVisible('#sparcDisplay'), false);
         assert.equal(await page.isVisible('#dosBoot'), false);
         await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.includes('Echo >'));
+      } else if (demo.id === 'dos-cpu') {
+        assert.equal(await page.inputValue('#runSpeed'), 'max');
+        assert.equal(await page.locator('#dosHardware').isVisible(), false);
+        assert.equal(await page.locator('#systemMap .map-node').count(), 5);
+        await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.includes('Starting MS-DOS'),
+          null, { timeout: 60000 });
       } else if (demo.id === 'dos') {
         assert.equal(await page.inputValue('#runSpeed'), 'max');
-        await page.waitForFunction(() => document.querySelector('.map-node[data-block="floppy"] span')
-          ?.textContent?.startsWith('LBA '));
+        // The full BIOS executes more than 11 million clocks before its
+        // first floppy request. Check its live bus while POST is running.
+        await page.waitForFunction(() => Number(document.querySelector('#ddrTransfers')?.textContent) > 0);
         await page.click('#pauseBtn');
-        assert.match(await page.innerText('.drive-stats'), /^[1-9]\d* sectors? read · Read-only$/);
+        assert.equal(await page.innerText('.map-node[data-block="floppy"] span'), 'Idle');
+        assert.equal(await page.innerText('.drive-stats'), '0 sectors read · Read-only');
         assert.match(await page.innerText('.activity-plot[data-block="cpu"] .metric-label b'), /^\$[\dA-F]{8}$/);
         assert.match(await page.innerText('.region-strip .metric-label b'), /^\$B8000 – \$B8F9F$/);
         await page.setViewportSize({ width: 320, height: 820 });

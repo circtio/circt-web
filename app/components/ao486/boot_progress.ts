@@ -1,6 +1,6 @@
 // The BIOS reads sectors, not file names. Index only the DOS startup files
-// in the FAT12 root so the visualizer can identify real transfers. This is
-// observational only. An unrecognized layout must still boot normally.
+// in the FAT12 root to identify real transfers and time the DOS startup key.
+// Unrecognized layouts still boot normally without an automatic key.
 export const bootFiles = ['', 'IO.SYS', 'MSDOS.SYS', 'CONFIG.SYS', 'COMMAND.COM', 'AUTOEXEC.BAT'] as const;
 
 export function bootSectors(disk: Uint8Array) {

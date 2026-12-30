@@ -1,0 +1,829 @@
+{
+  "environment": {
+    "date_utc": "2026-12-30",
+    "cpu": "Intel Xeon Platinum 8573C, 5 vCPUs, cgroup quota 4 cores",
+    "platform": "Linux x86_64",
+    "reference": "MiSTer-devel/ao486_MiSTer@7429fac61c51356d88a1caed49d079f7ce439479",
+    "workspace_base": "circtio/circt-workspace@0d0237e078427cd0cd414497f3982f6e7d3af69e",
+    "implementation": "circtio/circt-web@cdc1f4e527adc5774729c5d75682ac1739dc721f",
+    "tools": {
+      "verilator": "5.032",
+      "ghdl": "5.0.1",
+      "clang++": "19.1.7",
+      "emscripten": "3.1.69",
+      "chromium": "145.0.7632.6",
+      "bun": "1.4.5"
+    },
+    "sha256": {
+      "ao486_system.wasm": "21a866ad30ce96ea37eac735898c612ef30774d1d3780d80449e04e01370cfa6",
+      "boot0.rom": "e70c8843ac9c6485856d360ad6a306934ccc8399fc4c777c930373da84c4331e",
+      "boot1.rom": "fb0d673a4cc3a96c388b4404db262db70bdde0746ee1ef9284923a5661e08296",
+      "msdos622_boot.img": "f9c1a93c69237b92ddb37e9d96ed843f07961b052fdd7d646b0da43539b66e83"
+    },
+    "sys_hz": 30000000,
+    "vga_hz": 30000000,
+    "ram_mib": 16,
+    "reset_clocks": 1024,
+    "batch_clocks": 10000,
+    "ui_speed": "Max"
+  },
+  "method": [
+    "Cold boots, one simulation at a time. Native and worker measurements begin with mounted media and an initialized model at reset.",
+    "Native and worker guest fields match at all eight checkpoints in every run. Shared checkpoints omit elapsed_ms and hz.",
+    "UI uses adaptive batches. Its elapsed_ms starts at first_sample. navigation_ms starts at page navigation on a local server.",
+    "UI clocks and hardware counters are the most recently displayed samples. VER and ECHO CIRCT use Send line.",
+    "Reported rates use simulated system clocks per wall second since the start of the measurement. No boot snapshots."
+  ],
+  "automatic": {
+    "guest_checkpoints": {
+      "reset": {
+        "cycles": 10000,
+        "pc": 984560,
+        "ddr_reads": 29,
+        "ddr_writes": 563,
+        "vga_writes": 0,
+        "frames": 0,
+        "irqs": 0,
+        "irq1": 0,
+        "irq6": 0,
+        "config_ticks": 0,
+        "dma_bytes": 0,
+        "sectors": 0,
+        "floppy_errors": 0,
+        "keys": 0,
+        "screen_fnv32": 1724618829
+      },
+      "floppy": {
+        "cycles": 11450000,
+        "pc": 1012544,
+        "ddr_reads": 783,
+        "ddr_writes": 104951,
+        "vga_writes": 139991,
+        "frames": 26,
+        "irqs": 6,
+        "irq1": 0,
+        "irq6": 1,
+        "config_ticks": 0,
+        "dma_bytes": 512,
+        "sectors": 1,
+        "floppy_errors": 0,
+        "keys": 0,
+        "screen_fnv32": 308953426
+      },
+      "dos": {
+        "cycles": 12700000,
+        "pc": 984407,
+        "ddr_reads": 878,
+        "ddr_writes": 241159,
+        "vga_writes": 140009,
+        "frames": 29,
+        "irqs": 90,
+        "irq1": 0,
+        "irq6": 84,
+        "config_ticks": 0,
+        "dma_bytes": 42496,
+        "sectors": 83,
+        "floppy_errors": 0,
+        "keys": 0,
+        "screen_fnv32": 2942762433
+      },
+      "startup_wait": {
+        "cycles": 14860000,
+        "pc": 1000684,
+        "ddr_reads": 2755,
+        "ddr_writes": 442138,
+        "vga_writes": 140009,
+        "frames": 34,
+        "irqs": 115,
+        "irq1": 0,
+        "irq6": 107,
+        "config_ticks": 1,
+        "dma_bytes": 89088,
+        "sectors": 174,
+        "floppy_errors": 0,
+        "keys": 1,
+        "screen_fnv32": 2942762433
+      },
+      "command": {
+        "cycles": 15420000,
+        "pc": 1012492,
+        "ddr_reads": 3860,
+        "ddr_writes": 493442,
+        "vga_writes": 140009,
+        "frames": 35,
+        "irqs": 118,
+        "irq1": 2,
+        "irq6": 108,
+        "config_ticks": 1,
+        "dma_bytes": 89802,
+        "sectors": 176,
+        "floppy_errors": 0,
+        "keys": 1,
+        "screen_fnv32": 2942762433
+      },
+      "prompt": {
+        "cycles": 18750000,
+        "pc": 17034,
+        "ddr_reads": 7879,
+        "ddr_writes": 735585,
+        "vga_writes": 140086,
+        "frames": 43,
+        "irqs": 146,
+        "irq1": 2,
+        "irq6": 134,
+        "config_ticks": 1,
+        "dma_bytes": 152576,
+        "sectors": 298,
+        "floppy_errors": 0,
+        "keys": 1,
+        "screen_fnv32": 2881975231
+      },
+      "ver": {
+        "cycles": 19560000,
+        "pc": 17092,
+        "ddr_reads": 8379,
+        "ddr_writes": 778687,
+        "vga_writes": 140116,
+        "frames": 45,
+        "irqs": 164,
+        "irq1": 16,
+        "irq6": 138,
+        "config_ticks": 1,
+        "dma_bytes": 154624,
+        "sectors": 302,
+        "floppy_errors": 0,
+        "keys": 5,
+        "screen_fnv32": 1304464249
+      },
+      "echo": {
+        "cycles": 21650000,
+        "pc": 9459,
+        "ddr_reads": 8663,
+        "ddr_writes": 878689,
+        "vga_writes": 152135,
+        "frames": 50,
+        "irqs": 206,
+        "irq1": 56,
+        "irq6": 138,
+        "config_ticks": 1,
+        "dma_bytes": 154624,
+        "sectors": 302,
+        "floppy_errors": 0,
+        "keys": 16,
+        "screen_fnv32": 393700173
+      }
+    },
+    "trials": [
+      {
+        "trial": "a",
+        "native": {
+          "reset": {
+            "elapsed_ms": 65.608,
+            "hz": 152421
+          },
+          "floppy": {
+            "elapsed_ms": 74271.803,
+            "hz": 154163
+          },
+          "dos": {
+            "elapsed_ms": 82486.958,
+            "hz": 153964
+          },
+          "startup_wait": {
+            "elapsed_ms": 97976.253,
+            "hz": 151669
+          },
+          "command": {
+            "elapsed_ms": 101646.612,
+            "hz": 151702
+          },
+          "prompt": {
+            "elapsed_ms": 123648.008,
+            "hz": 151640
+          },
+          "ver": {
+            "elapsed_ms": 129097.445,
+            "hz": 151513
+          },
+          "echo": {
+            "elapsed_ms": 143269.214,
+            "hz": 151114
+          }
+        },
+        "worker": {
+          "reset": {
+            "elapsed_ms": 174.79,
+            "hz": 57212
+          },
+          "floppy": {
+            "elapsed_ms": 97355.3,
+            "hz": 117610
+          },
+          "dos": {
+            "elapsed_ms": 106699.31,
+            "hz": 119026
+          },
+          "startup_wait": {
+            "elapsed_ms": 122831.745,
+            "hz": 120978
+          },
+          "command": {
+            "elapsed_ms": 126994.92,
+            "hz": 121422
+          },
+          "prompt": {
+            "elapsed_ms": 157082.73,
+            "hz": 119364
+          },
+          "ver": {
+            "elapsed_ms": 163220.31,
+            "hz": 119838
+          },
+          "echo": {
+            "elapsed_ms": 181558.685,
+            "hz": 119245
+          }
+        },
+        "ui": {
+          "first_sample": {
+            "cycles": 598,
+            "navigation_ms": 853.815,
+            "dma_bytes": 0,
+            "irq1": 0,
+            "irq6": 0,
+            "elapsed_ms": 0,
+            "hz": 0
+          },
+          "dos": {
+            "cycles": 12695872,
+            "navigation_ms": 114683.23,
+            "dma_bytes": 42496,
+            "irq1": 0,
+            "irq6": 84,
+            "elapsed_ms": 113829.415,
+            "hz": 111529
+          },
+          "startup_wait": {
+            "cycles": 14857769,
+            "navigation_ms": 132770.585,
+            "dma_bytes": 89088,
+            "irq1": 0,
+            "irq6": 107,
+            "elapsed_ms": 131916.77,
+            "hz": 112625
+          },
+          "prompt": {
+            "cycles": 18744210,
+            "navigation_ms": 173274.425,
+            "dma_bytes": 152576,
+            "irq1": 2,
+            "irq6": 134,
+            "elapsed_ms": 172420.61,
+            "hz": 108709
+          },
+          "ver": {
+            "cycles": 19565842,
+            "navigation_ms": 180292.68,
+            "dma_bytes": 154624,
+            "irq1": 16,
+            "irq6": 138,
+            "elapsed_ms": 179438.865,
+            "hz": 109036
+          },
+          "echo": {
+            "cycles": 21657223,
+            "navigation_ms": 199305.865,
+            "dma_bytes": 154624,
+            "irq1": 56,
+            "irq6": 138,
+            "elapsed_ms": 198452.05,
+            "hz": 109128
+          }
+        }
+      },
+      {
+        "trial": "b",
+        "native": {
+          "reset": {
+            "elapsed_ms": 60.124,
+            "hz": 166323
+          },
+          "floppy": {
+            "elapsed_ms": 70729.828,
+            "hz": 161884
+          },
+          "dos": {
+            "elapsed_ms": 78472.292,
+            "hz": 161841
+          },
+          "startup_wait": {
+            "elapsed_ms": 91782.888,
+            "hz": 161904
+          },
+          "command": {
+            "elapsed_ms": 95196.451,
+            "hz": 161981
+          },
+          "prompt": {
+            "elapsed_ms": 115788.004,
+            "hz": 161934
+          },
+          "ver": {
+            "elapsed_ms": 121027.314,
+            "hz": 161616
+          },
+          "echo": {
+            "elapsed_ms": 136318.872,
+            "hz": 158819
+          }
+        },
+        "worker": {
+          "reset": {
+            "elapsed_ms": 188.405,
+            "hz": 53077
+          },
+          "floppy": {
+            "elapsed_ms": 90550.2,
+            "hz": 126449
+          },
+          "dos": {
+            "elapsed_ms": 102863.97,
+            "hz": 123464
+          },
+          "startup_wait": {
+            "elapsed_ms": 121205.44,
+            "hz": 122602
+          },
+          "command": {
+            "elapsed_ms": 125548.12,
+            "hz": 122821
+          },
+          "prompt": {
+            "elapsed_ms": 151626.935,
+            "hz": 123659
+          },
+          "ver": {
+            "elapsed_ms": 157854,
+            "hz": 123912
+          },
+          "echo": {
+            "elapsed_ms": 175377.695,
+            "hz": 123448
+          }
+        },
+        "ui": {
+          "first_sample": {
+            "cycles": 512,
+            "navigation_ms": 805.995,
+            "dma_bytes": 0,
+            "irq1": 0,
+            "irq6": 0,
+            "elapsed_ms": 0,
+            "hz": 0
+          },
+          "dos": {
+            "cycles": 12693379,
+            "navigation_ms": 109216.47,
+            "dma_bytes": 42496,
+            "irq1": 0,
+            "irq6": 84,
+            "elapsed_ms": 108410.475,
+            "hz": 117082
+          },
+          "startup_wait": {
+            "cycles": 14851974,
+            "navigation_ms": 129326.49,
+            "dma_bytes": 89088,
+            "irq1": 0,
+            "irq6": 107,
+            "elapsed_ms": 128520.495,
+            "hz": 115557
+          },
+          "prompt": {
+            "cycles": 18743995,
+            "navigation_ms": 163817.835,
+            "dma_bytes": 152576,
+            "irq1": 2,
+            "irq6": 134,
+            "elapsed_ms": 163011.84,
+            "hz": 114982
+          },
+          "ver": {
+            "cycles": 19566473,
+            "navigation_ms": 170834.15,
+            "dma_bytes": 154624,
+            "irq1": 16,
+            "irq6": 138,
+            "elapsed_ms": 170028.155,
+            "hz": 115075
+          },
+          "echo": {
+            "cycles": 21658959,
+            "navigation_ms": 189557.78,
+            "dma_bytes": 154624,
+            "irq1": 56,
+            "irq6": 138,
+            "elapsed_ms": 188751.785,
+            "hz": 114746
+          }
+        }
+      },
+      {
+        "trial": "c",
+        "native": {
+          "reset": {
+            "elapsed_ms": 61.323,
+            "hz": 163071
+          },
+          "floppy": {
+            "elapsed_ms": 75471.894,
+            "hz": 151712
+          },
+          "dos": {
+            "elapsed_ms": 83574.945,
+            "hz": 151959
+          },
+          "startup_wait": {
+            "elapsed_ms": 97385.424,
+            "hz": 152590
+          },
+          "command": {
+            "elapsed_ms": 101036.417,
+            "hz": 152618
+          },
+          "prompt": {
+            "elapsed_ms": 122407.34,
+            "hz": 153177
+          },
+          "ver": {
+            "elapsed_ms": 127810.821,
+            "hz": 153039
+          },
+          "echo": {
+            "elapsed_ms": 141634.709,
+            "hz": 152858
+          }
+        },
+        "worker": {
+          "reset": {
+            "elapsed_ms": 213.62,
+            "hz": 46812
+          },
+          "floppy": {
+            "elapsed_ms": 95971.43,
+            "hz": 119306
+          },
+          "dos": {
+            "elapsed_ms": 106596.655,
+            "hz": 119141
+          },
+          "startup_wait": {
+            "elapsed_ms": 123458.955,
+            "hz": 120364
+          },
+          "command": {
+            "elapsed_ms": 127760,
+            "hz": 120695
+          },
+          "prompt": {
+            "elapsed_ms": 153463.905,
+            "hz": 122179
+          },
+          "ver": {
+            "elapsed_ms": 160414.565,
+            "hz": 121934
+          },
+          "echo": {
+            "elapsed_ms": 176658.135,
+            "hz": 122553
+          }
+        },
+        "ui": {
+          "first_sample": {
+            "cycles": 619,
+            "navigation_ms": 1086.355,
+            "dma_bytes": 0,
+            "irq1": 0,
+            "irq6": 0,
+            "elapsed_ms": 0,
+            "hz": 0
+          },
+          "dos": {
+            "cycles": 12694233,
+            "navigation_ms": 111058.475,
+            "dma_bytes": 42496,
+            "irq1": 0,
+            "irq6": 84,
+            "elapsed_ms": 109972.12,
+            "hz": 115426
+          },
+          "startup_wait": {
+            "cycles": 14853818,
+            "navigation_ms": 129779.33,
+            "dma_bytes": 89088,
+            "irq1": 0,
+            "irq6": 107,
+            "elapsed_ms": 128692.975,
+            "hz": 115416
+          },
+          "prompt": {
+            "cycles": 18741482,
+            "navigation_ms": 170206.165,
+            "dma_bytes": 152576,
+            "irq1": 2,
+            "irq6": 134,
+            "elapsed_ms": 169119.81,
+            "hz": 110814
+          },
+          "ver": {
+            "cycles": 19564561,
+            "navigation_ms": 177933.01,
+            "dma_bytes": 154624,
+            "irq1": 16,
+            "irq6": 138,
+            "elapsed_ms": 176846.655,
+            "hz": 110627
+          },
+          "echo": {
+            "cycles": 21662268,
+            "navigation_ms": 196027.91,
+            "dma_bytes": 154624,
+            "irq1": 56,
+            "irq6": 138,
+            "elapsed_ms": 194941.555,
+            "hz": 111119
+          }
+        }
+      }
+    ]
+  },
+  "full_wait": {
+    "guest_checkpoints": {
+      "reset": {
+        "cycles": 10000,
+        "pc": 984560,
+        "ddr_reads": 29,
+        "ddr_writes": 563,
+        "vga_writes": 0,
+        "frames": 0,
+        "irqs": 0,
+        "irq1": 0,
+        "irq6": 0,
+        "config_ticks": 0,
+        "dma_bytes": 0,
+        "sectors": 0,
+        "floppy_errors": 0,
+        "keys": 0,
+        "screen_fnv32": 1724618829
+      },
+      "floppy": {
+        "cycles": 11450000,
+        "pc": 1012544,
+        "ddr_reads": 783,
+        "ddr_writes": 104951,
+        "vga_writes": 139991,
+        "frames": 26,
+        "irqs": 6,
+        "irq1": 0,
+        "irq6": 1,
+        "config_ticks": 0,
+        "dma_bytes": 512,
+        "sectors": 1,
+        "floppy_errors": 0,
+        "keys": 0,
+        "screen_fnv32": 308953426
+      },
+      "dos": {
+        "cycles": 12700000,
+        "pc": 984407,
+        "ddr_reads": 878,
+        "ddr_writes": 241159,
+        "vga_writes": 140009,
+        "frames": 29,
+        "irqs": 90,
+        "irq1": 0,
+        "irq6": 84,
+        "config_ticks": 0,
+        "dma_bytes": 42496,
+        "sectors": 83,
+        "floppy_errors": 0,
+        "keys": 0,
+        "screen_fnv32": 2942762433
+      },
+      "startup_wait": {
+        "cycles": 14860000,
+        "pc": 1000684,
+        "ddr_reads": 2755,
+        "ddr_writes": 442138,
+        "vga_writes": 140009,
+        "frames": 34,
+        "irqs": 115,
+        "irq1": 0,
+        "irq6": 107,
+        "config_ticks": 1,
+        "dma_bytes": 89088,
+        "sectors": 174,
+        "floppy_errors": 0,
+        "keys": 0,
+        "screen_fnv32": 2942762433
+      },
+      "command": {
+        "cycles": 74750000,
+        "pc": 1012552,
+        "ddr_reads": 3914,
+        "ddr_writes": 3881705,
+        "vga_writes": 140009,
+        "frames": 174,
+        "irqs": 154,
+        "irq1": 0,
+        "irq6": 110,
+        "config_ticks": 37,
+        "dma_bytes": 91093,
+        "sectors": 178,
+        "floppy_errors": 0,
+        "keys": 0,
+        "screen_fnv32": 2942762433
+      },
+      "prompt": {
+        "cycles": 77980000,
+        "pc": 632324,
+        "ddr_reads": 7849,
+        "ddr_writes": 4114640,
+        "vga_writes": 140086,
+        "frames": 182,
+        "irqs": 177,
+        "irq1": 0,
+        "irq6": 131,
+        "config_ticks": 37,
+        "dma_bytes": 151040,
+        "sectors": 295,
+        "floppy_errors": 0,
+        "keys": 0,
+        "screen_fnv32": 2881975231
+      },
+      "ver": {
+        "cycles": 78800000,
+        "pc": 42889,
+        "ddr_reads": 8362,
+        "ddr_writes": 4158073,
+        "vga_writes": 140116,
+        "frames": 183,
+        "irqs": 195,
+        "irq1": 14,
+        "irq6": 135,
+        "config_ticks": 37,
+        "dma_bytes": 153088,
+        "sectors": 299,
+        "floppy_errors": 0,
+        "keys": 4,
+        "screen_fnv32": 1304464249
+      },
+      "echo": {
+        "cycles": 80890000,
+        "pc": 37295,
+        "ddr_reads": 8637,
+        "ddr_writes": 4258122,
+        "vga_writes": 152135,
+        "frames": 188,
+        "irqs": 237,
+        "irq1": 54,
+        "irq6": 135,
+        "config_ticks": 37,
+        "dma_bytes": 153088,
+        "sectors": 299,
+        "floppy_errors": 0,
+        "keys": 15,
+        "screen_fnv32": 393700173
+      }
+    },
+    "trials": [
+      {
+        "trial": "wait",
+        "native": {
+          "reset": {
+            "elapsed_ms": 59.28,
+            "hz": 168691
+          },
+          "floppy": {
+            "elapsed_ms": 68945.509,
+            "hz": 166073
+          },
+          "dos": {
+            "elapsed_ms": 76538.397,
+            "hz": 165930
+          },
+          "startup_wait": {
+            "elapsed_ms": 89349.657,
+            "hz": 166313
+          },
+          "command": {
+            "elapsed_ms": 470692.705,
+            "hz": 158808
+          },
+          "prompt": {
+            "elapsed_ms": 489916.638,
+            "hz": 159170
+          },
+          "ver": {
+            "elapsed_ms": 494882.874,
+            "hz": 159230
+          },
+          "echo": {
+            "elapsed_ms": 507467.048,
+            "hz": 159400
+          }
+        },
+        "worker": {
+          "reset": {
+            "elapsed_ms": 322.47,
+            "hz": 31011
+          },
+          "floppy": {
+            "elapsed_ms": 92470.315,
+            "hz": 123824
+          },
+          "dos": {
+            "elapsed_ms": 102194.855,
+            "hz": 124272
+          },
+          "startup_wait": {
+            "elapsed_ms": 118651.91,
+            "hz": 125240
+          },
+          "command": {
+            "elapsed_ms": 636225.21,
+            "hz": 117490
+          },
+          "prompt": {
+            "elapsed_ms": 668935.66,
+            "hz": 116573
+          },
+          "ver": {
+            "elapsed_ms": 675645.23,
+            "hz": 116629
+          },
+          "echo": {
+            "elapsed_ms": 692328.98,
+            "hz": 116838
+          }
+        },
+        "ui": {
+          "first_sample": {
+            "cycles": 512,
+            "navigation_ms": 1185.4,
+            "dma_bytes": 0,
+            "irq1": 0,
+            "irq6": 0,
+            "elapsed_ms": 0,
+            "hz": 0
+          },
+          "dos": {
+            "cycles": 12696929,
+            "navigation_ms": 112663.875,
+            "dma_bytes": 42496,
+            "irq1": 0,
+            "irq6": 84,
+            "elapsed_ms": 111478.475,
+            "hz": 113891
+          },
+          "startup_wait": {
+            "cycles": 14855815,
+            "navigation_ms": 130711.9,
+            "dma_bytes": 89088,
+            "irq1": 0,
+            "irq6": 107,
+            "elapsed_ms": 129526.5,
+            "hz": 114689
+          },
+          "prompt": {
+            "cycles": 77979318,
+            "navigation_ms": 720113.265,
+            "dma_bytes": 151040,
+            "irq1": 0,
+            "irq6": 131,
+            "elapsed_ms": 718927.865,
+            "hz": 108465
+          },
+          "ver": {
+            "cycles": 78803652,
+            "navigation_ms": 728058.61,
+            "dma_bytes": 153088,
+            "irq1": 14,
+            "irq6": 135,
+            "elapsed_ms": 726873.21,
+            "hz": 108414
+          },
+          "echo": {
+            "cycles": 80900798,
+            "navigation_ms": 750715.51,
+            "dma_bytes": 153088,
+            "irq1": 54,
+            "irq6": 135,
+            "elapsed_ms": 749530.11,
+            "hz": 107935
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 import { pipelinePreset } from '../../rv32_pipeline/preset';
 import { sparcPreset } from '../../sparc64/preset';
-import { ao486Preset } from '../../ao486/preset';
+import { ao486RunnerId, selectAo486Preset } from '../../ao486/preset';
 import { views } from '../../overview/lib/catalog';
 import {
   GENERATED_RUNNER_PRESETS,
@@ -52,9 +52,11 @@ const GENERIC_PRESET = Object.freeze({
   usesManualIr: true
 });
 
+const search = globalThis.location?.search ?? '';
 const mergedPresets: Record<string, Unsafe> = {
   generic: GENERIC_PRESET,
-  ao486: ao486Preset,
+  ao486: selectAo486Preset(search, 'ao486'),
+  ao486_cpu: selectAo486Preset(search, 'ao486_cpu'),
   sparc64: sparcPreset,
   riscv_pipeline: pipelinePreset,
   ...(GENERATED_RUNNER_PRESETS && typeof GENERATED_RUNNER_PRESETS === 'object' ? GENERATED_RUNNER_PRESETS : {})
@@ -65,7 +67,7 @@ const generatedOrder = Array.isArray(GENERATED_RUNNER_ORDER)
   : Object.keys(mergedPresets);
 
 export const RUNNER_ORDER = Object.freeze(
-  uniqueTokens(['generic', ...generatedOrder, 'ao486', 'sparc64', 'riscv_pipeline']).filter((id) => mergedPresets[id])
+  uniqueTokens(['generic', ...generatedOrder, 'ao486', 'ao486_cpu', 'sparc64', 'riscv_pipeline']).filter((id) => mergedPresets[id])
 );
 
 const normalizedPresets: Record<string, Unsafe> = {};
@@ -87,10 +89,10 @@ export const DEFAULT_RUNNER_PRESET_ID = RUNNER_ORDER.includes(GENERATED_DEFAULT_
 // Never treat arbitrary URL input as a cartridge, WASM module or IR path.
 export function startupRunnerId(search: string, fallback: string): string {
   const params = new URLSearchParams(search);
-  const requested = params.get('runner');
+  const requested = ao486RunnerId(params) ?? params.get('runner');
   if (requested === 'generic' && Object.hasOwn(views, params.get('view') ?? '')) return 'generic';
   return requested && RUNNER_ORDER.includes(requested) &&
-    ['cpu', 'apple2', 'mos6502', 'riscv', 'riscv_linux', 'gameboy', 'ao486', 'sparc64', 'riscv_pipeline'].includes(requested)
+    ['cpu', 'apple2', 'mos6502', 'riscv', 'riscv_linux', 'gameboy', 'ao486', 'ao486_cpu', 'sparc64', 'riscv_pipeline'].includes(requested)
     ? requested
     : fallback;
 }

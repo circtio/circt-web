@@ -8,12 +8,14 @@ import type { AppState } from '../../types/state';
 import type { RuntimeContext } from '../../types/runtime';
 import type { ControllerRegistry } from '../../types/services';
 import { bootFiles, reachedPrompt } from '../ao486/boot_progress';
+import { isAo486Runner } from '../ao486/preset';
+import { boardStatus, renderBoardStatus } from '../ao486/board_status';
 import { requestsHalfAdder } from '../editor/lib/half_adder';
 import { focusSystemComponent, resolveSystemFocus } from '../explorer/lib/system_focus';
 import { getRunSpeed, setRunSpeed, type RunSpeed } from '../sim/services/speed';
 import { ActivitySampler, type ActivityBatch, type ActivitySnapshot } from './lib/activity';
-import { blocksFor, boards, demos, isSerial, knownRunner, linkedDemo, viewLink, views, type Block, type Demo, type Runner } from './lib/catalog';
-import { ActivityTime, History, MemoryActivity, hex } from './lib/history';
+import { boards, demos, isSerial, knownRunner, linkedDemo, mapTarget, viewLink, views, type Block, type Demo, type MapTarget, type Runner } from './lib/catalog';
+import { ActivityTime, BoardHistory, History, MemoryActivity, hex } from './lib/history';
 import { activityPanel, gallery, systemMap } from './ui/templates';
 import { GliderDetail } from './ui/glider';
 
@@ -38,6 +40,8 @@ export class SystemOverview {
   private readonly pipeline = byId('pipelineDisplay');
   private readonly sparc = byId('sparcDisplay');
   private readonly boot = byId('dosBoot');
+  private readonly hardware = byId('dosHardware');
+  private readonly startup = byId('dosStartup');
   private bootFile = -1;
   private promptReached = false;
   private readonly map = byId('systemMap');
@@ -49,13 +53,14 @@ export class SystemOverview {
   private readonly params = new URLSearchParams(location.search);
   private sampler?: ActivitySampler;
   private snapshot?: ActivitySnapshot;
+  private board?: BoardHistory;
   private histories: History[] = [];
   private memory = new MemoryActivity('generic');
   private pins?: Pins;
   private portNames: Array<{ name: string; direction: string; bits: number }> = [];
   private runner: Runner = 'generic';
   private demo?: Demo;
-  private focus?: Block;
+  private focus?: MapTarget;
   private enabled = true;
   private ready = false;
   private lastCycle = -1;
@@ -92,6 +97,7 @@ export class SystemOverview {
     });
     button('hideInset', () => {
       this.setInset(false);
+      if (this.board) this.memory.forgetScreen();
       this.app.sim.refreshStatus();
       byId(`tab-${this.state.activeTab}`)?.focus();
     });
@@ -109,6 +115,7 @@ export class SystemOverview {
     }, { signal });
     document.addEventListener('visibilitychange', () => {
       this.activityTime.pause();
+      if (document.hidden && this.board) this.memory.forgetScreen();
       if (!document.hidden) this.sync();
     }, { signal });
 
@@ -126,7 +133,7 @@ export class SystemOverview {
     }
     const focus = this.params.get('focus');
     if (focus === 'none') this.focus = undefined;
-    else if (focus && Object.hasOwn(blocksFor(this.runner), focus)) this.focus = focus as Block;
+    else if (focus) this.focus = mapTarget(this.runner, focus) ?? this.focus;
     const view = this.params.get('view');
     const exercise = requestsHalfAdder(location.search);
     if (view && Object.hasOwn(views, view) && !exercise) {
@@ -158,19 +165,22 @@ export class SystemOverview {
     this.gliderView.replaceChildren();
     this.glider = this.gliderZoom.hidden ? undefined : new GliderDetail(this.gliderView);
     this.showGliderDetail(!!this.glider);
-    byId('apple2HiresCanvas').setAttribute('aria-label', this.runner === 'ao486' ? 'VGA text display' : 'Graphics display');
+    const pc = isAo486Runner(this.runner);
+    byId('apple2HiresCanvas').setAttribute('aria-label', pc ? 'VGA text display' : 'Graphics display');
     this.pipeline.hidden = this.runner !== 'riscv_pipeline';
     this.sparc.hidden = this.runner !== 'sparc64';
     byId('sparcSource').hidden = this.sparc.hidden;
-    this.boot.hidden = this.runner !== 'ao486';
+    this.boot.hidden = !pc;
+    this.hardware.hidden = this.runner !== 'ao486';
+    this.startup.hidden = true;
     this.bootFile = -1;
     this.promptReached = false;
     const serial = isSerial(this.runner);
-    const lineInput = serial || this.runner === 'ao486';
+    const lineInput = serial || pc;
     const input = byId<HTMLInputElement>('apple2KeyInput');
     input.value = '';
     input.setCustomValidity('');
-    if (this.runner === 'ao486') input.removeAttribute('maxlength');
+    if (pc) input.removeAttribute('maxlength');
     else input.maxLength = serial ? 128 : 1;
     input.placeholder = serial ? 'Serial input' : lineInput ? 'DOS command' : 'Key';
     input.setAttribute('aria-label', serial ? 'Send a line to the serial console' : lineInput ? 'DOS command' : 'Keyboard input');
@@ -190,14 +200,15 @@ export class SystemOverview {
   }
 
   resetActivity() {
-    if (this.runner === 'ao486' && !this.state.cycle) this.updateBoot(true);
+    if (isAo486Runner(this.runner) && !this.state.cycle) this.updateBoot(true);
     if (!this.sparc.hidden && !this.state.cycle) renderSparcDisplay(this.sparc, null);
     this.activityTime = new ActivityTime();
     this.snapshot = undefined;
     this.sampler = this.pins && this.enabled ? new ActivitySampler(this.runner, this.pins, this.runtime.irMeta) : undefined;
+    this.board = this.pins && this.enabled && this.runner === 'ao486' ? new BoardHistory(this.pins) : undefined;
     const sources: Block[] = this.runner === 'generic' ? ['input', 'cpu', 'display']
       : this.runner === 'sparc64' ? ['cpu', 'cpu1', 'bus']
-      : this.runner === 'ao486' ? ['cpu', 'memory', 'floppy']
+      : isAo486Runner(this.runner) ? ['cpu', 'memory', 'floppy']
       : this.runner === 'gameboy' ? ['cpu', 'memory', 'display'] : ['cpu', 'memory', 'bus'];
     this.histories = sources.map(id => new History(id));
     this.memory = new MemoryActivity(this.runner);
@@ -213,7 +224,10 @@ export class SystemOverview {
   }
 
   sample(cycle: number, batch?: ActivityBatch) {
-    if (!this.sampler || !this.visible || !this.pins || this.pins !== this.runtime.sim) return;
+    if (!this.sampler || !this.pins || this.pins !== this.runtime.sim) return;
+    // The board runs while its schematic is open. Keep the event history
+    // current so returning to System never reports a burst of old traffic.
+    if (!this.visible && (!this.board || document.hidden)) return;
     if (cycle < this.lastCycle) {
       this.resetActivity();
       return;
@@ -222,9 +236,10 @@ export class SystemOverview {
     this.lastCycle = cycle;
     const elapsed = this.activityTime.at(now, this.state.running);
     const snapshot = this.snapshot = this.sampler.sample(cycle, batch, elapsed);
+    this.board?.sample(cycle, elapsed);
     this.memory.observe(snapshot, elapsed);
     for (const history of this.histories) history.observe(snapshot[history.source], elapsed);
-    this.schedulePaint(now);
+    if (this.visible) this.schedulePaint(now);
   }
 
   sentInput() { this.sample(this.state.cycle, { inputSent: true }); }
@@ -257,21 +272,28 @@ export class SystemOverview {
 
   screenBytes(start: number, bytes: Uint8Array) {
     if (this.glider && start === 0x0800 && this.pins === this.runtime.sim) this.glider.update(bytes);
-    if (this.runner === 'ao486' && this.pins === this.runtime.sim) this.updateBoot(!this.state.cycle);
-    if (!this.enabled || !this.visible || !this.pins || this.pins !== this.runtime.sim) return;
+    if (isAo486Runner(this.runner) && this.pins === this.runtime.sim) {
+      this.updateBoot(!this.state.cycle);
+      if (this.inset && !this.hardware.hidden) this.schedulePaint(performance.now());
+    }
+    const samplingInset = this.board && this.inset && !document.hidden;
+    if (!this.enabled || !(this.visible || samplingInset) || !this.pins || this.pins !== this.runtime.sim) return;
     const changed = this.memory.screenBytes(start, bytes);
     if (changed && this.snapshot) this.snapshot.display.level = 1;
-    this.schedulePaint(performance.now());
+    if (this.visible) this.schedulePaint(performance.now());
   }
 
   onTab(tab: string) {
     if (tab !== 'componentGraphTab' && tab !== 'componentTab') this.setInset(false);
-    this.activityTime.pause();
+    if (!this.board) this.activityTime.pause();
+    else if (tab !== 'ioTab' && !this.inset) this.memory.forgetScreen();
+    if (tab === 'ioTab') this.lastPaint = -Infinity;
     if (tab === 'ioTab' && this.ready) queueMicrotask(() => this.sync());
   }
 
   sync() {
     if (!this.ready) return;
+    if (!this.state.running) this.activityTime.pause();
     const rate = measuredSpeed(this.state.running ? this.runtime.throughput.cyclesPerSecond : 0);
     setReadoutText(this.rate, rate);
     if (!this.runtime.sim) {
@@ -285,7 +307,7 @@ export class SystemOverview {
     if (!this.visible) return;
     // Paint the stage strip and fetch PC from the same worker snapshot.
     // Stages remain visible when history sampling is turned off.
-    if (!this.pipeline.hidden && !this.enabled) {
+    if ((!this.pipeline.hidden || !this.hardware.hidden) && !this.enabled) {
       if (this.state.running) this.schedulePaint(performance.now());
       else this.paint();
     }
@@ -295,8 +317,10 @@ export class SystemOverview {
 
   private unavailable() {
     this.pins = undefined;
+    this.hardware.hidden = this.startup.hidden = this.boot.hidden = true;
     this.gliderZoom.hidden = this.gliderView.hidden = true;
     this.snapshot = undefined;
+    this.board = undefined;
     this.metrics.hidden = true;
     const error = this.runtime.workerError;
     render(html`<p class="map-notice">${error ? error + ' Choose Load to retry.' :
@@ -328,6 +352,10 @@ export class SystemOverview {
     if ((!this.visible && !this.inset) || document.hidden || !this.pins || this.pins !== this.runtime.sim || !this.ready) return;
     this.lastPaint = performance.now();
     if (this.runner === 'generic' && this.state.running) this.renderPorts();
+    if (!this.hardware.hidden) {
+      renderBoardStatus(this.hardware, this.startup,
+        boardStatus(this.pins, this.state.cycle, byId('apple2TextScreen').textContent || ''));
+    }
     if (this.inset) return;
     if (!this.pipeline.hidden) renderPipeline(this.pipeline, this.pins);
     render(systemMap({
@@ -335,13 +363,15 @@ export class SystemOverview {
       demo: this.runtime.gameboy?.isDefault === false ? undefined : this.demo, sampling: this.enabled,
       complete: this.runner === 'sparc64' && !!(this.runtime.sim as { finished?: string }).finished,
       bootFile: bootFiles[this.bootFile], promptReached: this.promptReached,
+      board: this.board,
+      startupKey: isAo486Runner(this.runner) && this.pins.has_signal('startup_key_sent') && !!this.pins.peek('startup_key_sent'),
       select: this.select, toggle: this.toggle, explore: this.explore
     }), this.map);
     this.metrics.hidden = !this.enabled || !this.snapshot;
     if (this.snapshot) render(activityPanel(this.snapshot, this.histories, this.memory), this.metrics);
   }
 
-  private select = (block: Block) => {
+  private select = (block: MapTarget) => {
     this.focus = this.focus === block ? undefined : block;
     this.paint();
   };
@@ -354,8 +384,8 @@ export class SystemOverview {
   };
 
   private get focusSample() {
-    if (!this.snapshot || !this.focus) return;
-    return { label: this.snapshot[this.focus].label, operation: this.snapshot.operation };
+    if (!this.snapshot || !this.focus || this.runner === 'ao486') return;
+    return { label: this.snapshot[this.focus as Block].label, operation: this.snapshot.operation };
   }
 
   private explore = () => this.openExplorer('componentGraphTab', true);
@@ -400,7 +430,7 @@ export class SystemOverview {
     const target = activeTab === 'componentTab' ? components.selectedNodeId : components.graphFocusId;
     // Only a known block may be shared. Do not leak a local module path or
     // silently reopen a stale block after navigating away in the explorer.
-    let focus: Block | null | undefined = activeTab === 'ioTab' || explorer ? this.focus ?? null : undefined;
+    let focus: MapTarget | null | undefined = activeTab === 'ioTab' || explorer ? this.focus ?? null : undefined;
     if (explorer && focus && resolveSystemFocus(components.model, this.runner, focus, this.focusSample) !== target) {
       focus = null;
     }
