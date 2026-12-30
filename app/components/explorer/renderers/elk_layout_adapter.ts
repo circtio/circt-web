@@ -35,15 +35,19 @@ interface ElkResult {
   edges?: ElkEdge[];
 }
 
-export function elkPortLayoutOptions() {
+export function elkPortLayoutOptions(edgeCount = 0) {
+  // On dense circuits the model-order comparisons and simplex placement can
+  // take over a minute (848 edges in the Game Boy LCD). Keep the layer sweep,
+  // port constraints and orthogonal routes, but let ELK reorder large graphs.
+  const dense = edgeCount > 512;
   return {
     algorithm: 'layered',
     'elk.direction': 'RIGHT',
     'elk.edgeRouting': 'ORTHOGONAL',
     'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
-    'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
+    'elk.layered.nodePlacement.strategy': dense ? 'BRANDES_KOEPF' : 'NETWORK_SIMPLEX',
     'elk.layered.nodePlacement.favorStraightEdges': 'true',
-    'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
+    'elk.layered.considerModelOrder.strategy': dense ? 'NONE' : 'NODES_AND_EDGES',
     'elk.layered.spacing.nodeNodeBetweenLayers': '74',
     'elk.spacing.nodeNode': '42',
     'elk.spacing.edgeNode': '28',
@@ -129,7 +133,7 @@ export function buildElkGraph(renderList: RenderList): ElkGraph {
     id: 'root',
     children,
     edges,
-    layoutOptions: elkPortLayoutOptions()
+    layoutOptions: elkPortLayoutOptions(edges.length)
   };
 }
 
