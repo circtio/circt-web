@@ -4,8 +4,8 @@ import { basename, resolve } from "node:path";
 import { pipelinePreset } from "../app/components/rv32_pipeline/preset";
 import { sparcPreset } from "../app/components/sparc64/preset";
 import { ao486Preset } from "../app/components/ao486/preset";
-import { firmware } from "../app/components/ao486/media";
-import { loadMedia, mediaPath } from "./ao486/media";
+import { mediaPath } from "../app/components/ao486/media";
+import { loadMedia } from "./ao486/media";
 import { selectCheckpoint } from "../app/components/gameboy/lib/checkpoints";
 import { validatePlan, verifyDigest, type SimulatorBinding } from "../app/components/sim/runtime/execution_plan";
 import { GENERATED_RUNNER_PRESETS } from "../app/components/runner/config/generated_presets";
@@ -116,7 +116,7 @@ export function hasBundledPlan(
 }
 
 // Fixed HDL boards have their own pin directories and binaries outside
-// the generated IR stamp. Never require boot media for a public build.
+// the generated IR stamp.
 function sameFiles(web: string, dist: string, paths: string[]) {
   return paths.every(file => {
     const source = resolve(web, file);
@@ -135,8 +135,7 @@ function checkFixedBoard(web: string, dist: string, preset: typeof ao486Preset |
 export function hasBundledAo486(web: string, dist: string): boolean {
   try {
     if (!checkFixedBoard(web, dist, ao486Preset) || !sameFiles(web, dist, ["assets/ao486/LICENSE"])) return false;
-    const media = resolve(dist, mediaPath);
-    if (firmware.some(file => existsSync(resolve(media, file.name)))) loadMedia(media);
+    loadMedia(resolve(dist, mediaPath));
     return true;
   } catch {
     return false;

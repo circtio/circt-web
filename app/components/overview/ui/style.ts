@@ -396,7 +396,7 @@ export const OVERVIEW_STYLE = String.raw`
     padding: 10px 16px;
     border-radius: 8px;
   }
-  #demoGallery, #dosMedia {
+  #demoGallery {
     color: var(--text);
     background: var(--bg-1);
     width: min(700px, 94vw);
@@ -405,16 +405,7 @@ export const OVERVIEW_STYLE = String.raw`
     border: 1px solid var(--border);
     border-radius: 16px;
   }
-  #dosMedia { width: min(480px, 94vw); }
-  #dosMedia form { display: grid; gap: 15px; }
-  #dosMedia form > * { min-width: 0; }
-  #dosMedia p { color: var(--muted); line-height: 1.5; }
-  #dosMedia label { display: grid; gap: 5px; }
-  #dosMedia input { width: 100%; }
-  #dosMedia output { color: var(--danger, #f36d7e); }
-  #dosMedia output:empty { display: none; }
-  #dosMedia form > div { display: flex; justify-content: flex-end; gap: 10px; }
-  #demoGallery::backdrop, #dosMedia::backdrop { background: #020717a8; }
+  #demoGallery::backdrop { background: #020717a8; }
   #demoGallery h2 { font-size: 19px; }
   #demoGallery form > button { margin-top: 12px; }
   #demoGallery .gallery-header button { display: grid; place-items: center; margin: 0; }

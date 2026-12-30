@@ -37,6 +37,7 @@ export interface RuntimeContext {
   instance: WebAssembly.Instance | null;
   backendInstances: Map<string, WebAssembly.Instance>;
   sim: unknown;
+  workerError?: string | null;
   gameboy?: GameBoySession | null;
   overview?: import('../components/overview/controller').SystemOverview;
   throughput: ThroughputMetrics;

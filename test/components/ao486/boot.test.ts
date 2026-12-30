@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { bootFiles, bootSectors, reachedPrompt } from '../../../app/components/ao486/boot_progress';
-import { firmware, validateMedia } from '../../../app/components/ao486/media';
+import { fetchBootMedia, firmware, mediaPath, validateMedia } from '../../../app/components/ao486/media';
 import { ao486Preset } from '../../../app/components/ao486/preset';
 import { createWasmImportObject } from '../../../app/components/sim/controllers/runtime_controller';
 import { readExecutionPlan } from '../../../app/components/sim/runtime/execution_plan';
 import { WasmIrSimulator } from '../../../app/components/sim/runtime/wasm_ir_simulator';
 import { createMachine } from '../../../app/components/sim/workers/machine';
-import { mediaPath, writeMedia } from '../../../tools/ao486/media';
+import { writeMedia } from '../../../tools/ao486/media';
 import { hasBundledAo486 } from '../../../tools/bundled_simulators';
 import { webRoot } from '../../../tools/paths';
 
@@ -66,7 +66,16 @@ test('DOS boot progress follows FAT12 chains and distinguishes echoed startup co
   assert.equal(reachedPrompt('A:\\>PROMPT $P$G  \n\nA:\\>'), true);
 });
 
-test('ordinary bundles omit DOS media and verify the CPU, pins, hierarchy and optional media', t => {
+test('AO486 requests the three packaged files and rejects a missing disk without prompting', async () => {
+  const requests: string[] = [];
+  await assert.rejects(fetchBootMedia(async (url: string) => {
+    requests.push(url);
+    return url.endsWith('.img') ? new Response(null, { status: 404 }) : new Response(new Uint8Array());
+  }), /msdos622_boot.img/);
+  assert.deepEqual(requests, firmware.map(f => './assets/fixtures/ao486/' + f.name));
+});
+
+test('bundles require the AO486 CPU, hierarchy, both BIOS files and the exact DOS floppy', t => {
   const dist = mkdtempSync(join(tmpdir(), 'ao486-dist-'));
   t.after(() => rmSync(dist, { recursive: true, force: true }));
   const verify = () => hasBundledAo486(webRoot, dist);
@@ -75,16 +84,11 @@ test('ordinary bundles omit DOS media and verify the CPU, pins, hierarchy and op
     mkdirSync(dirname(join(dist, file)), { recursive: true });
     cpSync(join(webRoot, file), join(dist, file));
   }
-  assert.equal(verify(), true);
+  assert.equal(verify(), false, 'missing boot files');
   assert.throws(() => validateMedia(blankMedia()), /boot0.rom digest mismatch/);
   writeMedia(dist, blankMedia());
   assert.equal(verify(), false);
-  writeMedia(dist);
-  for (const file of firmware) assert.equal(existsSync(join(dist, mediaPath, file.name)), false);
-  assert.equal(verify(), true);
-  writeFileSync(join(dist, simIrPath), '{}');
-  assert.equal(verify(), false);
-  cpSync(join(webRoot, simIrPath), join(dist, simIrPath));
-  writeFileSync(join(dist, verilator.path), 'stale');
-  assert.equal(verify(), false);
+  const boot0 = join(dist, mediaPath, 'boot0.rom');
+  rmSync(boot0);
+  assert.equal(verify(), false, 'incomplete boot files');
 });

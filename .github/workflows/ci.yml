@@ -39,7 +39,7 @@ jobs:
           bun run build:widgets
           bunx playwright install --with-deps chromium --only-shell
           bun run test:widgets:standalone
-      - name: Exercise the standalone hardware demos and local BIOS picker
+      - name: Exercise the hardware demos and automatic MS-DOS boot
         env:
           RHDL_REQUIRE_CHROMIUM: "1"
           RHDL_TEST_DIST_ONLY: "1"

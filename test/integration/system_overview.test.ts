@@ -99,14 +99,6 @@ test('hardware demos boot the selected board without external game media and acc
     await page.keyboard.press('Escape');
     assert.equal(await page.isVisible('#demoGallery'), false);
     for (const demo of demos.filter(d => d.id !== 'video')) {
-      if (demo.id === 'dos') {
-        const roots = process.env.RHDL_TEST_DIST_ONLY === '1' ? ['dist'] : ['dist', ''];
-        const media = ['boot0.rom', 'boot1.rom', 'msdos622_boot.img'];
-        if (!media.every(file => roots.some(dir => existsSync(join(session.webRoot, dir, 'assets/fixtures/ao486', file))))) {
-          t.diagnostic('The optional AO486 ROMs or DOS floppy are missing. Skipping this gallery entry.');
-          continue;
-        }
-      }
       if (demo.id === 'xv6' && process.env.RHDL_TEST_DIST_ONLY !== '1' &&
           !optionalAssets.xv6.files.every(file => existsSync(join(session.webRoot, 'assets', file)))) {
         t.diagnostic('The optional xv6 kernel and disk are missing. Skipping this gallery entry.');

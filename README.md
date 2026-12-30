@@ -82,24 +82,22 @@ US keyboard. The map counts real sector transfers. The boot indicator uses
 FAT12 file reads and the prompt printed after the workspace boot script.
 The CPU readout shows the instruction offset within the current code segment.
 
-Normal builds omit the two BIOS ROMs and MS-DOS disk.
-Select your own `rom/boot0.rom`, `rom/boot1.rom` and `bin/msdos622_boot.img`
-from `examples/ao486/software` in the CIRCT workspace. The browser checks
-the ROM revisions and disk size before booting. The files stay in this tab.
-**Reset** reboots the same media. Type on the display or use **Send line**.
+[Open the DOS demo](https://circt.io/simulator/?runner=ao486&demo=dos).
+The browser loads both BIOS ROMs and the boot floppy automatically from the
+simulator site. Other runners do not request them. **Reset** restarts the
+same board with the floppy mounted. Type on the display or use **Send line**.
 
-For a private build that loads these files automatically, run the following
-from the web checkout. Keep the resulting `dist/` private. An ordinary
-`bun run build:prod` removes the three files on the next build.
+The build uses `rom/boot0.rom`, `rom/boot1.rom` and `bin/msdos622_boot.img`
+from the workspace’s [AO486 software](https://github.com/circtio/circt-workspace/tree/2955f0cee99118559d8b091dca342403f3cd1bb8/examples/ao486/software).
+A standalone build fetches the same pinned files at build time. Set
+`CIRCT_WORKSPACE_ROOT` to a local workspace for an offline build. The build
+and browser check the size and SHA-256 of each file, including the patched
+floppy. To test the boot through the DOS prompt and run `VER` and `ECHO`:
 
 ```sh
-export CIRCT_WORKSPACE_ROOT=/path/to/circt-workspace
-bun run build:dos
+bun run build:prod
 CIRCT_TEST_DOS_BOOT=1 RHDL_TEST_DIST_ONLY=1 RHDL_REQUIRE_CHROMIUM=1 bun test test/integration/ao486_dos.test.ts
 ```
-
-The browser check also works on a normal build by selecting local files.
-The short tests execute an independent x86 program without any firmware.
 
 To regenerate the CPU, use a workspace with the AO486 reference submodule
 and the workspace CIRCT tools available. The checked-in model used
@@ -183,8 +181,8 @@ bun run build:prod
 
 These commands exercise the browser code, check the shipped simulator
 binaries in unit tests and bundle the app and workers. Repeat the frozen
-install after editing the visualizer. The SPARC64 and RV32 pipeline demos
-run directly in this build. AO486 prompts for local media. The other runners
+install after editing the visualizer. The AO486, SPARC64 and RV32 pipeline demos
+run directly in this build. The other runners
 require the workspace’s generated hardware plans, source bundles and software assets.
 When default media are missing at build time, the Apple II, MOS 6502 and
 Game Boy runners use the built-in video, counter and LCD programs respectively.
@@ -220,8 +218,8 @@ for the required browser install and asset generation.
 After a production build, run `bun run bench:overview` to compare activity
 off and on in Chromium for the six generated presets, the five-stage
 pipeline and W1 with tracing off. Each W1 trial starts from reset to fit
-inside its finite run. Add `dos` to an explicit list of demo IDs after a
-private DOS build. The benchmark reports
+inside its finite run. Add `dos` to an explicit list of demo IDs to
+measure the 486 boot. The benchmark reports
 median throughput, main-thread time and paired differences, and checks
 the bounds on history and DOM size. For a quick two-board check, use
 `bun run bench:overview 500 300 1 glider lcd` (sample milliseconds,
