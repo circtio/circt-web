@@ -1,4 +1,4 @@
-// After build:prod run bun run bench:ao486 [--ui] [--no-startup-key] [--compare native.jsonl].
+// After build:prod run bun run bench:ao486 [--ui [--cpu-only]] [--no-startup-key] [--compare native.jsonl].
 // The worker test and the native executable sample the same VGA plane at
 // the same guest clocks. The UI test observes the running app in real time.
 import assert from 'node:assert/strict';
@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { resolve } from 'node:path';
 import { chromium, type Page } from 'playwright';
-import { ao486Preset } from '../app/components/ao486/preset';
+import { ao486CpuPreset, ao486Preset } from '../app/components/ao486/preset';
 import { systemComponents } from '../app/components/ao486/system_activity';
 import { firmware, mediaPath } from '../app/components/ao486/media';
 import type { MachineCommand, MachineResult } from '../app/components/sim/runtime/machine_protocol';
@@ -16,11 +16,14 @@ import { webRoot } from '../tools/paths';
 
 const args = process.argv.slice(2);
 const ui = args.includes('--ui'), autoStartupKey = !args.includes('--no-startup-key');
+const cpuOnly = args.includes('--cpu-only');
+assert(!cpuOnly || ui, '--cpu-only requires --ui');
 const compare = args.includes('--compare') ? args[args.indexOf('--compare') + 1] : '';
 assert(!args.includes('--compare') || (compare && !ui), '--compare needs the native JSONL file in worker mode');
-assert(args.every(arg => ['--ui', '--no-startup-key', '--compare', compare].includes(arg)), 'Unknown option');
+assert(args.every(arg => ['--ui', '--cpu-only', '--no-startup-key', '--compare', compare].includes(arg)), 'Unknown option');
 assert(hasBundledAo486(webRoot, resolve(webRoot, 'dist')), 'Run bun run build:prod first');
 type RecordLine = { stage: string; cycles: number; elapsed_ms: number; hz: number; [name: string]: string | number };
+type UiSample = { cycles: number; navigation_ms: number; [name: string]: number };
 const records: RecordLine[] = [];
 
 async function worker(page: Page, base: string) {
@@ -116,20 +119,28 @@ async function worker(page: Page, base: string) {
 }
 
 async function live(page: Page, base: string) {
-  await page.goto(base + '/?runner=ao486&demo=dos' + (autoStartupKey ? '' : '&startupKey=off'), { waitUntil: 'commit' });
+  const demo = cpuOnly ? '/?runner=ao486_cpu&demo=dos-cpu' : '/?runner=ao486&demo=dos';
+  await page.goto(base + demo + (autoStartupKey ? '' : '&startupKey=off'), { waitUntil: 'commit' });
   const waitFor = async (stage: string, guest: RegExp, selector?: string) => {
-    const point = await page.waitForFunction(({ re, selector, sampleMap }) => {
+    const point = await page.waitForFunction(({ re, selector, sampleMap, cpuOnly }): UiSample | undefined => {
       const text = (id: string) => document.getElementById(id)?.textContent?.trim() || '';
       const cycles = Number(text('cycleCount'));
-      const irq = document.querySelector('#dosHardware [data-keyboard]');
-      if (!(cycles > 0 && irq)) return;
+      if (!(cycles > 0)) return;
       if (selector && !document.querySelector(selector)) return;
       if (!new RegExp(re).test(text('apple2TextScreen'))) return;
+      if (cpuOnly) {
+        const keys = document.querySelector('#ioTab[data-runner=ao486_cpu] .map-node[data-block=input] span');
+        const count = parseInt(keys?.textContent || '', 10);
+        if (!Number.isSafeInteger(count)) return;
+        return { cycles, navigation_ms: performance.now(), keys: count };
+      }
+      const irq = document.querySelector('#dosHardware [data-keyboard]');
+      if (!irq) return;
       const activity = sampleMap ? Object.fromEntries(Array.from(document.querySelectorAll('#systemMap .device[data-count]'),
         node => ['map_' + node.getAttribute('data-block'), Number(node.getAttribute('data-count'))])) : {};
       return { cycles, navigation_ms: performance.now(), dma_bytes: Number(text('dmaBytes')), ...activity,
         irq1: Number(irq.getAttribute('data-keyboard')), irq6: Number(irq.getAttribute('data-floppy')) };
-    }, { re: guest.source, selector, sampleMap: stage === 'prompt' || stage === 'echo' },
+    }, { re: guest.source, selector, cpuOnly, sampleMap: stage === 'prompt' || stage === 'echo' },
     { timeout: 5400000, polling: 40 });
     const value = await point.jsonValue();
     assert(value, 'Missing UI checkpoint ' + stage);
@@ -137,7 +148,7 @@ async function live(page: Page, base: string) {
     const elapsed_ms = first ? value.navigation_ms - Number(first.navigation_ms) : 0;
     const hz = elapsed_ms ? Math.round((value.cycles - first.cycles) * 1000 / elapsed_ms) : 0;
     const row: RecordLine = { stage, ...value, elapsed_ms, hz };
-    if (stage === 'prompt' || stage === 'echo') {
+    if (!cpuOnly && (stage === 'prompt' || stage === 'echo')) {
       // These are the visible counters, sampled after the VGA response.
       // Worker mode still compares exact 10,000-clock boundaries to native.
       for (const { id } of systemComponents) assert.ok(Number.isSafeInteger(row['map_' + id]), id);
@@ -152,9 +163,11 @@ async function live(page: Page, base: string) {
   assert.equal(await page.inputValue('#backendSelect'), 'verilator');
   assert.equal(await page.inputValue('#runSpeed'), 'max');
   await waitFor('dos', /Starting MS-DOS/);
-  await waitFor('startup_wait', /Starting MS-DOS/, '#dosWait');
+  if (!cpuOnly) await waitFor('startup_wait', /Starting MS-DOS/, '#dosWait');
   await waitFor('prompt', /PROMPT \$P\$G\s+A:\\>$/);
-  assert.equal(records.at(-1)!.irq1, autoStartupKey ? 2 : 0);
+  const prompt = records.at(-1)!;
+  if (cpuOnly) assert.equal(prompt.keys, Number(autoStartupKey));
+  else assert.equal(prompt.irq1, autoStartupKey ? 2 : 0);
   for (const [name, line, pattern] of [
     ['ver', 'VER', /MS-DOS Version 6\.22\s+A:\\>$/],
     ['echo', 'ECHO CIRCT', /\nCIRCT\s+A:\\>$/]
@@ -164,7 +177,8 @@ async function live(page: Page, base: string) {
     await waitFor(name, pattern);
   }
   const last = records.at(-1)!;
-  assert(last.irq1 && last.irq6 && last.dma_bytes);
+  if (cpuOnly) assert(Number(last.keys) > Number(prompt.keys));
+  else assert(last.irq1 && last.irq6 && last.dma_bytes);
   if (process.env.CIRCT_AO486_SCREENSHOT) {
     await page.screenshot({ path: process.env.CIRCT_AO486_SCREENSHOT });
   }
@@ -183,8 +197,9 @@ try {
     records.push(JSON.parse(msg.text()));
     console.log(msg.text());
   });
-  console.error(JSON.stringify({ chromium: browser.version(), cpu: cpus()[0].model,
-    mode: ui ? 'ui' : 'worker', autoStartupKey, wasm: ao486Preset.simulators.verilator.sha256 }));
+  const preset = cpuOnly ? ao486CpuPreset : ao486Preset;
+  console.error(JSON.stringify({ chromium: browser.version(), cpu: cpus()[0].model, runner: preset.id,
+    mode: ui ? 'ui' : 'worker', autoStartupKey, wasm: preset.simulators.verilator.sha256 }));
   await (ui ? live : worker)(page, serverBaseUrl(server));
   assert.deepEqual(errors, []);
   assert.equal(records.at(-1)?.stage, 'echo');
