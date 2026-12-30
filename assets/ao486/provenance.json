@@ -9,8 +9,9 @@
   "verilog": "ca3e4312608210a192104c3ab373e46346c9461ee151b2bf2ae5a3fbe8bc9029",
   "abi": {
     "web": {
+      "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109",
       "adapter.cpp": "44c3486000ffde83b0c13209bc0e84a09da8e1019648c5673b42afea2dd1c7e1",
-      "build.rb": "27faab8b9dd11f7e59bc87878c8341c0b9dabc825705c396f3641dde03fed7c9",
+      "build.rb": "3fd1d69b2ac95f94567e9e0af422e670cfc45b34712832f9e385cf7571494b13",
       "raised_cpu.rb": "020583fcdafd4ee784ce6283b917c6799463c37cf266ea7a9b579530e4e08635"
     },
     "workspace": {
@@ -22,7 +23,7 @@
       "examples/ao486/utilities/runners/pc_io.hpp": "d868ae8fd1ec1ed980c9293be5763bfacfe7ebf5eae6709fce8c0b7665d7b3cb",
       "examples/ao486/utilities/runners/pc_memory.hpp": "e6158a74cf61e886663dfd8d00eed0f2dbc6e0e2dea8f9584eda75649d58753b",
       "examples/ao486/utilities/runners/pc_video.hpp": "569a0df0be8d74b370f5ed6ec0d801d5bb16ac6dddd54533efa4c2424aedc101",
-      "lib/rhdl/cli/tasks/utilities/web_verilator_build.rb": "00610802c83a973a3ce3d6f663ef8ea451907d5f750b6db181c4aa90506451d2"
+      "lib/rhdl/cli/tasks/utilities/web_verilator_build.rb": "7dbbc8f8cbf19fc7140d8a63a028fcb959453c3d09dc4eef8161c25fb65f2003"
     },
     "generated": {
       "adapter.cpp": "6c33aac8d6c0eee907f7c1331278e248efa2cdbc6739e61902aaef4b480707e1",

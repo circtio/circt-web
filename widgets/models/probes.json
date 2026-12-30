@@ -118,55 +118,55 @@
       "label": "Result",
       "bits": 8,
       "code": "result <= selected_result",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L133"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L133"
     },
     "overflow": {
       "label": "Overflow",
       "bits": 1,
       "code": "overflow <= select_case.call(\n  op,\n  4,\n  [\n    [OP_ADD, add_overflow],\n    [OP_SUB, sub_overflow],\n    [OP_AND, lit(0, width: 1)],\n    [OP_OR, lit(0, width: 1)],\n    [OP_XOR, lit(0, width: 1)],\n    [OP_NOT, lit(0, width: 1)],\n    [OP_SHL, lit(0, width: 1)],\n    [OP_SHR, lit(0, width: 1)],\n    [OP_SAR, lit(0, width: 1)],\n    [OP_ROL, lit(0, width: 1)],\n    [OP_ROR, lit(0, width: 1)],\n    [OP_MUL, lit(0, width: 1)],\n    [OP_DIV, lit(0, width: 1)],\n    [OP_MOD, lit(0, width: 1)],\n    [OP_INC, inc_overflow],\n    [OP_DEC, dec_overflow]\n  ],\n  add_overflow\n)",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L161-L183"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L161-L183"
     },
     "cout": {
       "label": "Carry",
       "bits": 1,
       "code": "cout <= select_case.call(\n  op,\n  4,\n  [\n    [OP_ADD, add_cout],\n    [OP_SUB, sub_cout],\n    [OP_AND, lit(0, width: 1)],\n    [OP_OR, lit(0, width: 1)],\n    [OP_XOR, lit(0, width: 1)],\n    [OP_NOT, lit(0, width: 1)],\n    [OP_SHL, a[msb]],\n    [OP_SHR, a[0]],\n    [OP_SAR, a[0]],\n    [OP_ROL, a[msb]],\n    [OP_ROR, a[0]],\n    [OP_MUL, mul_cout],\n    [OP_DIV, div_cout],\n    [OP_MOD, div_cout],\n    [OP_INC, inc_cout],\n    [OP_DEC, dec_cout]\n  ],\n  add_cout\n)",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L136-L158"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L136-L158"
     },
     "a": {
       "label": "Input A",
       "bits": 8,
       "code": "input :a, width: :width",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L48"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L48"
     },
     "b": {
       "label": "Input B",
       "bits": 8,
       "code": "input :b, width: :width",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L49"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L49"
     },
     "op": {
       "label": "Opcode",
       "bits": 4,
       "code": "input :op, width: 4",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L50"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L50"
     },
     "zero": {
       "label": "Zero",
       "bits": 1,
       "code": "zero <= mux(selected_result == zero_word, lit(1, width: 1), lit(0, width: 1))",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L186"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L186"
     },
     "negative": {
       "label": "Sign",
       "bits": 1,
       "code": "negative <= select_case.call(op, 4, signs, add_result[msb])",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L190"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L190"
     },
     "cin": {
       "label": "Carry in",
       "bits": 1,
       "code": "input :cin, default: 0",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L51"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L51"
     }
   },
   "ram": {
@@ -174,25 +174,25 @@
       "label": "Data out",
       "bits": 8,
       "code": "async_read :dout, from: :mem, addr: :addr",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/memory/ram.rb#L29"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/memory/ram.rb#L29"
     },
     "addr": {
       "label": "Address",
       "bits": 8,
       "code": "input :addr, width: 8",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/memory/ram.rb#L18"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/memory/ram.rb#L18"
     },
     "din": {
       "label": "Data in",
       "bits": 8,
       "code": "sync_write :mem, clock: :clk, enable: :we, addr: :addr, data: :din",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/memory/ram.rb#L26"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/memory/ram.rb#L26"
     },
     "we": {
       "label": "Write en.",
       "bits": 1,
       "code": "input :we       # Write enable",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/memory/ram.rb#L17"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/memory/ram.rb#L17"
     }
   },
   "register": {
@@ -200,25 +200,25 @@
       "label": "Stored",
       "bits": 8,
       "code": "q <= mux(en, d, q)",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/sequential/register.rb#L24"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/sequential/register.rb#L24"
     },
     "d": {
       "label": "Data",
       "bits": 8,
       "code": "input :d, width: :width",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/sequential/register.rb#L16"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/sequential/register.rb#L16"
     },
     "en": {
       "label": "Enable",
       "bits": 1,
       "code": "input :en, default: 0",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/sequential/register.rb#L19"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/sequential/register.rb#L19"
     },
     "rst": {
       "label": "Reset",
       "bits": 1,
       "code": "sequential clock: :clk, reset: :rst, reset_values: { q: 0 } do\n  q <= mux(en, d, q)\nend",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/sequential/register.rb#L23-L25"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/sequential/register.rb#L23-L25"
     }
   },
   "pipeline": {
@@ -498,13 +498,13 @@
       "label": "Carry",
       "bits": 1,
       "code": "cout <= select_case.call(\n  op,\n  4,\n  [\n    [OP_ADD, add_cout],\n    [OP_SUB, sub_cout],\n    [OP_AND, lit(0, width: 1)],\n    [OP_OR, lit(0, width: 1)],\n    [OP_XOR, lit(0, width: 1)],\n    [OP_NOT, lit(0, width: 1)],\n    [OP_SHL, a[msb]],\n    [OP_SHR, a[0]],\n    [OP_SAR, a[0]],\n    [OP_ROL, a[msb]],\n    [OP_ROR, a[0]],\n    [OP_MUL, mul_cout],\n    [OP_DIV, div_cout],\n    [OP_MOD, div_cout],\n    [OP_INC, inc_cout],\n    [OP_DEC, dec_cout]\n  ],\n  add_cout\n)",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L136-L158"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L136-L158"
     },
     "alu__overflow": {
       "label": "Overflow",
       "bits": 1,
       "code": "overflow <= select_case.call(\n  op,\n  4,\n  [\n    [OP_ADD, add_overflow],\n    [OP_SUB, sub_overflow],\n    [OP_AND, lit(0, width: 1)],\n    [OP_OR, lit(0, width: 1)],\n    [OP_XOR, lit(0, width: 1)],\n    [OP_NOT, lit(0, width: 1)],\n    [OP_SHL, lit(0, width: 1)],\n    [OP_SHR, lit(0, width: 1)],\n    [OP_SAR, lit(0, width: 1)],\n    [OP_ROL, lit(0, width: 1)],\n    [OP_ROR, lit(0, width: 1)],\n    [OP_MUL, lit(0, width: 1)],\n    [OP_DIV, lit(0, width: 1)],\n    [OP_MOD, lit(0, width: 1)],\n    [OP_INC, inc_overflow],\n    [OP_DEC, dec_overflow]\n  ],\n  add_overflow\n)",
-      "url": "https://github.com/circtio/circt-rb/blob/c49008759526f12d55f69fce2badeb71bf0d01ea/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L161-L183"
+      "url": "https://github.com/circtio/circt-rb/blob/1c8c5ac1cb3855ac1a6798700a604b204e39dab7/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb#L161-L183"
     }
   },
   "mos6502": {
