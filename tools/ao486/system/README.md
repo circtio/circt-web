@@ -119,7 +119,7 @@ Only the CPU-only model uses host peripherals and BIOS patches.
 
 ## Build and verify
 
-Tested on Linux with Python 3.12.14, Verilator 5.032, GHDL 5.0.1 with
+Tested on Linux with Python 3.12.14, Verilator 5.032 and 5.048, GHDL 5.0.1 with
 Verilog synthesis support, Clang 19.1.7, GNU Make and Emscripten 3.1.69.
 Use a C++17 compiler with C++20 coroutine support for the timing tests.
 Set `VERILATOR`, `GHDL` or `CXX` to override the default tools. The
@@ -168,6 +168,7 @@ run one benchmark at a time.
 build/verilator/ao486-system/native/ao486-system --benchmark > /tmp/ao486-native.jsonl
 bun run bench:ao486 --compare /tmp/ao486-native.jsonl > /tmp/ao486-worker.jsonl
 bun run bench:ao486 --ui > /tmp/ao486-ui.jsonl
+bun run bench:ao486 --ui --cpu-only > /tmp/ao486-cpu-ui.jsonl
 ```
 
 Add `--no-startup-key` to **each** command for the full startup wait.
@@ -186,57 +187,104 @@ cursor. The third loads the production app at Max, waits for visible
 updates and submits commands using **Send line**. UI samples need not
 land on the same cycle as the fixed batches. The UI records time since
 navigation separately from time since the first running sample.
-At the prompt and after `ECHO`, the UI JSON also includes the 18 visible
-totals as `map_*` fields. Set `CIRCT_AO486_SCREENSHOT` to a PNG path to
-save that final screen.
+At the prompt and after `ECHO`, the full-board UI JSON also includes the
+18 visible totals as `map_*` fields. The fourth command runs the same
+visible prompt and command checks in the CPU-only demo and records its
+keyboard event count. That model has host devices and a different clock
+count. Compare elapsed times across the two demos. Use `--compare` only
+for the full-board worker and native pair. Set `CIRCT_AO486_SCREENSHOT`
+to a PNG path to save the final screen.
 
-### Initial full-board measurements before the device map
+### Cold boots with the System map
 
-These are medians of three cold boots per target on a Linux x86-64 VM
-with an Intel Xeon Platinum 8573C. The browser tests used headless
-Chromium 145.0.7632.6. Each trial starts with a fresh guest. The native
-build uses Clang 19.1.7 with `-O3 -march=native`. The worker uses the
-original WebAssembly module in the production bundle. The rates are
-simulated system clocks per wall second through the prompt.
+These are cumulative wall times for fresh boots on an Intel Xeon Platinum
+8573C Linux VM. Each row shows the median of three trials. The range is
+the shortest and longest time to the prompt. The native trials ran one
+at a time on the same vCPU using Clang 19.1.7. The production browser
+trials used Chromium 145.0.7632.6 with the System tab visible for UI
+measurements. UI timing starts at the first running sample. All tests
+used the same ROMs, read-only DOS disk and automatic Backspace.
 
 | Target | Prompt | Range | Rate | VER complete | ECHO complete |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Native Verilator | 122.4 s | 115.8–123.6 s | 153.2 kHz | 127.8 s | 141.6 s |
-| Chromium worker | 153.5 s | 151.6–157.1 s | 122.2 kHz | 160.4 s | 176.7 s |
-| Chromium UI at Max | 169.1 s | 163.0–172.4 s | 110.8 kHz | 176.8 s | 194.9 s |
+| Initial native 5.032 | 130.0 s | 128.8–133.4 s | 144.2 kHz | 135.1 s | 149.0 s |
+| Native 5.032 | 132.9 s | 121.3–134.3 s | 141.0 kHz | 138.4 s | 152.6 s |
+| Native 5.032, PGO | 121.4 s | 106.9–128.0 s | 154.5 kHz | 127.2 s | 140.5 s |
+| Native 5.048 | 113.5 s | 106.9–113.6 s | 165.3 kHz | 118.3 s | 130.8 s |
+| Native 5.048, PGO | 101.2 s | 100.6–105.8 s | 185.3 kHz | 105.6 s | 117.9 s |
+| Chromium worker | 170.2 s | 164.0–171.2 s | 110.1 kHz | 176.9 s | 194.0 s |
+| Chromium UI at Max | 191.8 s | 190.7–195.0 s | 97.7 kHz | 199.9 s | 221.3 s |
+| CPU-only Chromium UI at Max | 70.4 s | 70.1–75.3 s | 104.4 kHz | 76.4 s | 82.1 s |
 
-Times are cumulative. The UI row starts at the first running sample.
-Including page load on the local server, the median time from navigation
-to the visible prompt was **170.2 seconds**. The toolbar shows the recent
-running rate, which varies during boot.
+The initial row uses the previous board executable on the same host
+during this series. With Verilator 5.048 and profile-guided optimization
+(PGO), the same 18.75 million clocks took **101.2 seconds** instead of
+**130.0 seconds**. That is **1.28×** the throughput. PGO alone improved
+throughput **1.10×** with 5.032 and **1.12×** with 5.048. Builds and
+profile training are excluded. The native console compiles out the map
+counters. The two unprofiled 5.032 builds had overlapping time ranges.
+The VM lost 13–31 seconds of CPU time per boot to host scheduling.
+Those delays are included in the table.
 
-The native executable and the worker matched at every fixed checkpoint
-in all three trials. The first floppy request appeared at 11.45 million
-clocks, about 61% of the way to the prompt. At 18.75 million clocks,
-the floppy controller had supplied 298 sectors. DMA had transferred
-152,576 bytes. The CPU had acknowledged 134 floppy interrupts and two
-keyboard interrupts. The VGA controller had produced 43 frames.
+All 15 native boots and three production worker boots matched the
+original guest measurements at all eight milestones. At the prompt the
+floppy had delivered 298 sectors, DMA had written 152,576 bytes and the
+CPU had acknowledged 134 floppy interrupts and two keyboard interrupts.
+The VGA controller had produced 43 frames. After both commands the
+screen checksum matched at 21.65 million clocks.
+
+From local page navigation, median time to the visible prompt was
+**192.7 seconds** in the [full system](../../../bench/results/ao486-system.png)
+and **71.1 seconds** in the [CPU-only demo](../../../bench/results/ao486-cpu.png).
+The CPU-only machine runs a shorter BIOS path with compiled host devices.
+The worker and UI also use different batch sizes, so their timing gap
+includes scheduling, display updates and input handling.
+
+At the full-board prompt, 15 of the 18 blocks had recorded activity in
+all three trials. Both UARTs had 11 port accesses. The BIOS had probed
+the two IDE controllers 21 and 20 times even though no drives were
+attached. Joystick, sound and MIDI stayed idle through both commands.
+The [device test](../../../test/components/ao486/system_activity.test.ts)
+boots a small ROM that reads all 14 port groups in one batch, including
+those three devices. It checks all 18 counters in the resulting snapshot.
 
 ### Effect of the startup key
 
-For comparison, one more cold boot per target used the same binaries,
-ROMs and disk with `--no-startup-key`. This table compares the time to
-the usable prompt. The UI times include page navigation.
+One additional cold boot per target disabled the automatic key. The
+browser UI times in this table include navigation to the local server.
 
 | Target | Automatic key, median of 3 | Full wait, 1 run | Time saved |
 | --- | ---: | ---: | ---: |
-| Native Verilator | 122.4 s | 489.9 s | 367.5 s |
-| Chromium worker | 153.5 s | 668.9 s | 515.5 s |
-| Chromium UI at Max | 170.2 s | 720.1 s | 549.9 s |
+| Native full board, 5.048 with PGO | 101.2 s | 410.7 s | 309.6 s |
+| Full-board Chromium worker | 170.2 s | 646.0 s | 475.7 s |
+| Full-board Chromium UI | 192.7 s | 730.8 s | 538.1 s |
+| CPU-only Chromium UI | 71.1 s | 85.6 s | 14.5 s |
 
-With no input, the CPU acknowledged 37 timer ticks during the DOS key
-check and zero keyboard interrupts before the prompt. The prompt appeared
-at 77.98 million clocks. The automatic key saved **59.23 million clocks
-(76%)**. The full wait and automatic key paths produced identical VGA
-checksums at the final prompt and after each command. The worker matched
-native at all eight checkpoints with the key disabled too.
+Without a key, the full board waited for 37 timer ticks and received
+zero keyboard interrupts before the prompt. The automatic key reduced
+the clock count from 77.98 million to 18.75 million, saving **59.23
+million clocks (76%)**. The native and worker results matched at all
+eight checkpoints with each setting. The prompt and command responses
+produced the same VGA checksums with and without the key. The CPU-only
+guest needed about 9.26 million clocks with the full wait and 7.35
+million with the key, as observed in the browser.
 
-The [trial data](../../../bench/results/ao486-system.json) includes
-per-run times, the shared guest checkpoints, UI samples, tool versions
-and the SHA-256 digests of the tested module and media. Timings depend on
-the host CPU, browser and system load.
+### Cost of collecting activity
+
+Three pairs of boots compared the
+[previous module](https://github.com/circtio/circt-web/blob/cdc1f4e527adc5774729c5d75682ac1739dc721f/assets/pkg/ao486_system.wasm)
+with the instrumented WebAssembly module. Both ran in one Chromium
+page with alternating execution order. Only the time inside `runner_run`
+was counted. The physical PC and VGA checksum agreed at all 93 samples
+in each pair, including the eight native milestones. The 18 device
+totals at each milestone also agreed across all instrumented boots.
+
+Time to the prompt changed by +2.4%, −1.7% and −0.9% across pairs.
+There was no consistent slowdown in this sample. These measurements
+exclude rendering, worker messaging and reading the counters.
+
+The [current trial data](../../../bench/results/ao486-system-activity.json)
+includes timings, device totals, guest checkpoints, tool versions and
+binary hashes. The [earlier measurements](../../../bench/results/ao486-system.json)
+used the previous module on a different run of the VM. Use the paired
+trials above to compare modules under similar host load.
