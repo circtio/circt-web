@@ -3,7 +3,7 @@ export const OVERVIEW_STYLE = String.raw`
   .workspace-brand { min-width: auto; }
   #runSpeed { flex: none; width: 88px; min-height: 35px; }
   #achievedSpeed { min-width: 9ch; font: 500 12px/1.5 var(--mono); color: var(--muted); text-align: right; }
-  .viewer { position: relative; container-type: inline-size; }
+  .viewer { position: relative; container-type: inline-size; --inset-width: min(260px, 44cqw); }
   .viewer-header, .view-actions, .view-actions button, .board-heading, .io-keyboard-panel, .io-toggle-row,
   .activity-toggle, .map-info, #exploreBlock, .metrics-title, .metric-label, .gallery-header, .inset-tools {
     display: flex;
@@ -314,6 +314,7 @@ export const OVERVIEW_STYLE = String.raw`
     .map-light { transition: background-color .12s linear; }
   }
 
+  .viewer:has(> #ioTab[data-runner="gameboy"]) { --inset-width: min(198px, 42cqw); }
   #ioTab.is-inset {
     display: flex;
     flex-direction: column;
@@ -322,7 +323,7 @@ export const OVERVIEW_STYLE = String.raw`
     bottom: 18px;
     right: 18px;
     gap: 6px;
-    width: min(260px, 44cqw);
+    width: var(--inset-width);
     max-height: 65%;
     padding: 8px;
     border-radius: 12px;
@@ -337,7 +338,14 @@ export const OVERVIEW_STYLE = String.raw`
   #ioTab.is-inset .io-display-panel { min-height: 0; aspect-ratio: 280/192; border: 0; }
   #ioTab.is-inset .screen-output { font: 400 1.95cqw/1.2 var(--mono); padding: 3px; }
   #ioTab.is-inset:is([data-runner="apple2"],[data-runner="mos6502"]) .screen-output { font: 400 3.2cqw/1.22 var(--mono); padding: 3px; }
-  #ioTab.is-inset[data-runner="gameboy"] { width: min(198px, 42cqw); }
+  /* Keep the selection and its actions beside the floating display. The
+     probe measures cqw inside the narrower, padded graph panel. */
+  #ioTab.is-inset ~ #componentGraphTab .schematic-probe {
+    padding-inline-end: calc(var(--inset-width) + 16px);
+  }
+  @container (max-width: 330px) {
+    #ioTab.is-inset ~ #componentGraphTab .schematic-probe [data-info] { flex-basis: 100%; }
+  }
 
   .app-shell.presenting { grid-template-columns: minmax(0,1fr); width: 100%; background: var(--bg-0); }
   .presenting :is(#controlsPanel,#settingsBackdrop,#sidebarToggleBtn,#terminalPanel,#terminalToggleBtn,.io-details) { display: none; }

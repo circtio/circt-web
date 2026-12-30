@@ -5,6 +5,27 @@ import { openSettings, startBrowserTest, waitForApple2Startup } from './browser_
 
 type Simulator = Window & { __RHDL_UX_STATE__?: ExplorerStateLike };
 
+test('the live display leaves schematic selection controls clickable at desktop and phone widths', { timeout: 120000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage();
+  await page.goto(session.baseUrl + '/?runner=apple2&demo=video&view=schematic&focus=memory');
+  const inset = page.locator('#ioTab.is-inset #apple2HiresCanvas');
+  const probe = page.locator('.schematic-probe');
+  const clear = probe.locator('[data-clear]');
+  await inset.waitFor();
+  await probe.locator('[data-name]:text-is("ram_addr")').waitFor();
+  for (const [width, height] of [[1280, 780], [760, 815], [390, 850], [320, 720]]) {
+    await page.setViewportSize({ width, height });
+    await probe.locator('[data-center]').click({ timeout: 5000 });
+    await clear.click({ trial: true, timeout: 5000 });
+  }
+  await clear.click();
+  await clear.waitFor({ state: 'hidden' });
+  assert.ok(await inset.isVisible());
+  assert.equal(await page.getAttribute('#executionState', 'data-state'), 'Running');
+});
+
 test('a Game Boy display link opens sampled LCD pins and clearing focus returns to the full board', { timeout: 120000 }, async t => {
   const session = await startBrowserTest(t);
   if (!session) return;
