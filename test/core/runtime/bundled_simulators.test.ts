@@ -246,7 +246,8 @@ test('the W1 bundle requires the matching GPL source and the RV32 pipeline requi
     assert.equal(hasBundledSparc64(dist, dist), false, file);
     copy(file);
   }
-  for (const file of ['assets/rv32_pipeline/model.rhdp', pipelinePreset.schematicPath, pipelinePreset.defaultBin.path]) {
+  for (const file of ['assets/rv32_pipeline/model.rhdp', pipelinePreset.schematicPath,
+    pipelinePreset.sourceBundlePath, pipelinePreset.defaultBin.path]) {
     writeFileSync(join(dist, file), 'stale');
     assert.equal(pipeline(), false, file);
     copy(file);

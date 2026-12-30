@@ -202,12 +202,13 @@ export function hasBundledSparc64(web: string, dist: string): boolean {
 
 export function hasBundledPipeline(web: string, dist: string): boolean {
   try {
-    const { simIrPath, explorerIrPath, schematicPath, defaultBin, simulators: { interpreter } } = pipelinePreset;
+    const { simIrPath, explorerIrPath, schematicPath, sourceBundlePath, defaultBin, simulators: { interpreter } } = pipelinePreset;
     const { rhdl_model: model } = JSON.parse(readFileSync(resolve(dist, simIrPath), "utf8"));
     if (model?.path !== simIrPath.replace(/\.json$/, ".rhdp")) return false;
     const id = validatePlan(readFileSync(resolve(dist, model.path)), model);
     verifyDigest(readFileSync(resolve(dist, interpreter.path)), interpreter.sha256, "RV32 interpreter");
-    return id === interpreter.model_id && sameFiles(web, dist, [simIrPath, explorerIrPath, schematicPath, defaultBin.path]);
+    return id === interpreter.model_id &&
+      sameFiles(web, dist, [simIrPath, explorerIrPath, schematicPath, sourceBundlePath, defaultBin.path]);
   } catch {
     return false;
   }

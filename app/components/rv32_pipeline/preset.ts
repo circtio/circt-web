@@ -11,6 +11,7 @@ export const pipelinePreset = {
   simIrPath: './assets/rv32_pipeline/model.json',
   explorerIrPath: './assets/rv32_pipeline/hierarchy.json',
   schematicPath: './assets/rv32_pipeline/schematic.json',
+  sourceBundlePath: './assets/rv32_pipeline/sources.json',
   preferredTab: 'ioTab',
   preferredBackend: 'interpreter',
   simulators: {

@@ -16,6 +16,7 @@ require 'rhdl'
 require 'rhdl/sim/native/ir/simulator'
 require 'rhdl/codegen/circt/typed_view'
 require 'rhdl/codegen/schematic/schematic'
+require 'rhdl/codegen/source/source'
 require File.join(root, 'examples/riscv/hdl/pipeline/cpu')
 
 board = RHDL::Examples::RISCV::Pipeline::CPU
@@ -38,10 +39,12 @@ schematic = RHDL::Codegen::Schematic
 hierarchy = schematic.hierarchical_ir_hash(top_class: board, design: design)
 bundle = schematic.bundle(top_class: board, design: design, sim_ir: view, runner: 'riscv_pipeline', hierarchy: hierarchy)
 bundle.delete(:generated_at)
+sources = RHDL::Codegen::Source.bundle(board, runner: 'riscv_pipeline', relative_to: root, design: design)
+sources.delete(:generated_at)
 
 output = File.join(web, 'assets/rv32_pipeline')
 files = { File.join(output, 'model.rhdp') => File.binread(model.path) }
-{ model: info, hierarchy: hierarchy, schematic: bundle }.each do |name, data|
+{ model: info, hierarchy: hierarchy, schematic: bundle, sources: sources }.each do |name, data|
   files[File.join(output, "#{name}.json")] = JSON.generate(data, max_nesting: false) + "\n"
 end
 files[File.join(web, 'app/components/rv32_pipeline/simulator.ts')] = <<~TS
@@ -55,7 +58,7 @@ if check
     abort "Stale RV32 pipeline files: #{stale.map { |f| File.basename(f) }.join(', ')}. " \
           "Run ruby tools/rv32_pipeline/generate.rb from circt-web with the RISC-V LLVM tools."
   end
-  puts "Verified RV32 pipeline model, hierarchy and schematic (#{model.model_id})."
+  puts "Verified RV32 pipeline model, hierarchy, sources and schematic (#{model.model_id})."
   exit
 end
 
