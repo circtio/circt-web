@@ -271,6 +271,32 @@ workspace two levels above this package. Set `CIRCT_WORKSPACE_ROOT` to
 the workspace's absolute path to run them from another checkout. The
 `desktop/` link points to the optional `../circt-desktop` sibling.
 
+### Compare Verilator releases
+
+See the [paired browser results](bench/results/verilator-5-048.md) for measurements and limitations.
+Start from a production build and install Playwright Chromium. Copy the
+previous release’s six WASM files and its matching Game Boy checkpoint into
+one directory. These commands use the last 5.032 build.
+
+```sh
+previous=$(mktemp -d)
+base=a3271a0c7ef72c00d7c5067fd2e6e7f007e56e37
+for model in apple2_verilator riscv_verilator gameboy_verilator sparc64_verilator ao486_verilator ao486_system; do
+  git show "$base:assets/pkg/$model.wasm" > "$previous/$model.wasm"
+done
+git show "$base:assets/fixtures/gameboy/roms/pop.verilator.checkpoints" > "$previous/pop.verilator.checkpoints"
+bun run bench:verilator "$previous" sparc64 apple2 riscv riscv_linux gameboy
+bun run bench:verilator "$previous" --boot ao486_cpu ao486
+```
+
+The benchmark uses the same browser adapters and guest media with both
+versions. It alternates which version runs first and checks pins and output
+after every batch. Each JSON line reports the elapsed milliseconds for the
+previous and current build, in that order. Time covers advancing the machine.
+Loading, rendering and comparing snapshots are outside the timed region.
+The DOS runs check the prompt, `VER` and `ECHO CIRCT` at fixed clock counts.
+Omit `--boot` for a shorter DOS comparison.
+
 ## Embeddable widgets
 
 The [embed builder](https://circt.io/docs/tools/embedding#configure-an-embed)
@@ -539,28 +565,3 @@ For a [coding agent task](https://circt.io/docs/tools/coding-agents),
 include the demo, preset, inputs and first mismatched pin and timestamp.
 Reproduce the failure in Ruby and rerun the [same checks](https://circt.io/docs/tools/verification)
 after rebuilding the model.
-
-### Compare Verilator releases
-
-Start from a production build and install Playwright Chromium. Copy the
-previous release’s six WASM files and its matching Game Boy checkpoint into
-one directory. These commands use the last 5.032 build.
-
-```sh
-previous=$(mktemp -d)
-base=a3271a0c7ef72c00d7c5067fd2e6e7f007e56e37
-for model in apple2_verilator riscv_verilator gameboy_verilator sparc64_verilator ao486_verilator ao486_system; do
-  git show "$base:assets/pkg/$model.wasm" > "$previous/$model.wasm"
-done
-git show "$base:assets/fixtures/gameboy/roms/pop.verilator.checkpoints" > "$previous/pop.verilator.checkpoints"
-bun run bench:verilator "$previous" sparc64 apple2 riscv riscv_linux gameboy
-bun run bench:verilator "$previous" --boot ao486_cpu ao486
-```
-
-The benchmark uses the same browser adapters and guest media with both
-versions. It alternates which version runs first and checks pins and output
-after every batch. Each JSON line reports the elapsed milliseconds for the
-previous and current build, in that order. Time covers advancing the machine.
-Loading, rendering and comparing snapshots are outside the timed region.
-The DOS runs check the prompt, `VER` and `ECHO CIRCT` at fixed clock counts.
-Omit `--boot` for a shorter DOS comparison.
