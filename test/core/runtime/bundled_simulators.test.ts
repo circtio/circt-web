@@ -1,15 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { hasBundledVerilator, hasBundledPipeline, hasBundledSparc64, hasBundledTerminal, hasBundledEntry, hasBundledSimulators, hasBundledCheckpoints, hasBundledDefaults, hasBundledPlan, mediaFallbacks } from '../../../tools/bundled_simulators';
 import { webRoot } from '../../../tools/paths';
 import { pipelinePreset } from '../../../app/components/rv32_pipeline/preset';
 import { sparcPreset } from '../../../app/components/sparc64/preset';
 import { packCheckpoints } from '../../../app/components/gameboy/lib/checkpoints';
 import { GENERATED_RUNNER_PRESETS } from '../../../app/components/runner/config/generated_presets';
+
+test('checked-in runner presets match the published WebAssembly binaries', () => {
+  const base = join(webRoot, 'app/components/runner/config/generated_presets');
+  assert.deepEqual(readFileSync(base + '.ts'), readFileSync(base + '.mjs'));
+  const { outputs } = JSON.parse(readFileSync(join(webRoot, 'assets/pkg/.web_build_stamp'), 'utf8'));
+  for (const preset of Object.values(GENERATED_RUNNER_PRESETS)) {
+    for (const binding of Object.values(preset.simulators)) {
+      const name = basename(binding.path);
+      assert.equal(binding.path, './assets/pkg/' + name);
+      assert.equal(binding.sha256, outputs[name], preset.id + ' uses a stale hash for ' + name);
+      const digest = createHash('sha256').update(readFileSync(join(webRoot, binding.path))).digest('hex');
+      assert.equal(binding.sha256, digest, name);
+    }
+  }
+});
 
 test('only boards missing their own startup files select a media-free example', t => {
   const web = mkdtempSync(join(tmpdir(), 'circt-examples-'));
