@@ -4,6 +4,7 @@ from io import BytesIO
 from pathlib import Path
 import tarfile
 
+from verilator_hierarchy import VERILATOR_VERSION
 from metadata import HERE, WEB
 from rtl.prepare import REVISION, sources
 
@@ -12,6 +13,8 @@ def source_archive(reference):
     # Include the original assembly inputs and preparation script. Exclude
     # the FPGA platform, compiled releases, BIOS ROMs and all disk images.
     files = {Path("LICENSE"): WEB / "LICENSE"}
+    for name in ("tools/verilator.version", "tools/verilator_hierarchy.py"):
+        files[Path(name)] = WEB / name
     for pattern in ("*.hpp", "*.cpp", "*.py", "*.def", "*.vlt", "rtl/*.sv", "rtl/*.py",
                     "rtl/README.md", "test/*.cpp", "test/*.sv", "test/*.py"):
         for path in HERE.glob(pattern):
@@ -31,7 +34,7 @@ def source_archive(reference):
 See assets/ao486/system_licenses/NOTICE.txt, assets/ao486/LICENSE, LICENSE
 and tools/ao486/system/rtl/README.md for source and licensing notes.
 
-Use Python 3.9+, GHDL 5.0.1 with synthesis support, Verilator 5.032 and
+Use Python 3.9+, GHDL 5.0.1 with synthesis support, Verilator {VERILATOR_VERSION} and
 Emscripten 3.1.69. Run from the extracted ao486-system/ directory.
 
 python3 tools/ao486/system/build.py --reference reference --wasm

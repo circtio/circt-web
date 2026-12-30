@@ -127,7 +127,8 @@ CIRCT_TEST_DOS_BOOT=1 RHDL_TEST_DIST_ONLY=1 RHDL_REQUIRE_CHROMIUM=1 bun test tes
 The optional CPU-only build uses the native AO486 runner’s C++ device
 model from `examples/ao486/utilities/runners` in circt-workspace. Use a
 checkout with `pc_memory.hpp` and the batched `runner_run` interface.
-Regenerate the module and BIOS patches with the workspace CIRCT tools.
+Use Verilator 5.048 to regenerate the module and the workspace CIRCT tools
+to regenerate the BIOS patches.
 
 ```sh
 ruby tools/ao486/build.rb "$CIRCT_WORKSPACE_ROOT"
@@ -166,7 +167,7 @@ that check with `ruby tools/rv32_pipeline/generate.rb "$CIRCT_WORKSPACE_ROOT" --
 from the web checkout. It leaves the UART guest unchanged.
 
 To regenerate both boards, install the workspace native IR tools, the
-SPARCV9 and RISC-V LLVM 19 toolchains, Verilator and Emscripten. Initialize
+SPARCV9 and RISC-V LLVM 19 toolchains, Verilator 5.048 and Emscripten. Initialize
 `examples/sparc64/reference` in the workspace before running these commands
 from the web checkout.
 
@@ -223,9 +224,16 @@ DMG boot ROM. Complete builds keep the normal programs and checkpoints.
 
 ## Build and run the complete simulator
 
+The browser runs the packaged WebAssembly without a local compiler.
+Regenerating the Verilator models requires [5.048](tools/verilator.version).
+Run `bundle exec rake deps:verilator` from the workspace root and follow the
+printed PATH instructions. The SDK and this project check the compiler and
+runtime headers. `bun run verify:bundle` also checks the version embedded in
+all six binaries, including the separate W1 and AO486 builds.
+
 The [workspace](https://github.com/circtio/circt-workspace) pins the compiler,
 hardware examples and web projects as submodules. Follow its setup
-instructions and the [web simulator guide](https://github.com/circtio/circt-docs/blob/main/docs/web_simulator.md)
+instructions and the [web simulator guide](https://github.com/circtio/circt-docs/blob/main/docs/contributing/tools-web.md)
 for the pinned CIRCT tools. Run these commands from the workspace root.
 
 ```sh
@@ -244,7 +252,7 @@ in the web directory.
 
 Use `bun run test:med` here for Chromium coverage with available fixtures.
 `bun run test:full` requires all optional fixtures in both the source and
-production bundle. See the [test levels](https://github.com/circtio/circt-docs/blob/main/docs/web_simulator.md#run-tests)
+production bundle. See the [test levels](https://github.com/circtio/circt-docs/blob/main/docs/contributing/tools-web.md#browser-tests)
 for the required browser install and asset generation.
 
 After a production build, run `bun run bench:overview` to compare activity
@@ -530,3 +538,28 @@ For a [coding agent task](https://circt.io/docs/tools/coding-agents),
 include the demo, preset, inputs and first mismatched pin and timestamp.
 Reproduce the failure in Ruby and rerun the [same checks](https://circt.io/docs/tools/verification)
 after rebuilding the model.
+
+### Compare Verilator releases
+
+Start from a production build and install Playwright Chromium. Copy the
+previous release’s six WASM files and its matching Game Boy checkpoint into
+one directory. These commands use the last 5.032 build.
+
+```sh
+previous=$(mktemp -d)
+base=a3271a0c7ef72c00d7c5067fd2e6e7f007e56e37
+for model in apple2_verilator riscv_verilator gameboy_verilator sparc64_verilator ao486_verilator ao486_system; do
+  git show "$base:assets/pkg/$model.wasm" > "$previous/$model.wasm"
+done
+git show "$base:assets/fixtures/gameboy/roms/pop.verilator.checkpoints" > "$previous/pop.verilator.checkpoints"
+bun run bench:verilator "$previous" sparc64 apple2 riscv riscv_linux gameboy
+bun run bench:verilator "$previous" --boot ao486_cpu ao486
+```
+
+The benchmark uses the same browser adapters and guest media with both
+versions. It alternates which version runs first and checks pins and output
+after every batch. Each JSON line reports the elapsed milliseconds for the
+previous and current build, in that order. Time covers advancing the machine.
+Loading, rendering and comparing snapshots are outside the timed region.
+The DOS runs check the prompt, `VER` and `ECHO CIRCT` at fixed clock counts.
+Omit `--boot` for a shorter DOS comparison.

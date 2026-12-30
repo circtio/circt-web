@@ -9,7 +9,10 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import xml.etree.ElementTree as ET
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from verilator_hierarchy import VERILATOR_VERSION, check_verilator, hierarchy
 
 WEB = Path(__file__).resolve().parents[2]
 ASSETS = WEB / 'assets/sparc64'
@@ -19,60 +22,39 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def hierarchy(netlist, name='s1_top'):
-    """Keep the two levels of subsystem interfaces, including both cores."""
-    modules = {m.get('name'): m for m in netlist.findall('module')}
-    types = {t.get('id'): t for t in netlist.find('typetable')}
+def resolve_aliases(node):
+    """Bind direct W1 wires to the one port driving them at this level."""
+    children = node.pop('instances', None)
+    if not children:
+        return
+    drivers = {p['name']: dict(kind='signal', name=p['name'], width=p['width'])
+               for p in node['ports'] if p['direction'] == 'in'}
+    for child in children:
+        for pin in child['connections']:
+            if pin['direction'] == 'out':
+                ref = pin['signal']
+                wire = child['name'] + '.' + pin['port_name']
+                pin['signal'] = wire
+                net = ref['name']
+                drivers[net] = None if net in drivers else dict(kind='signal', name=wire, width=ref['width'])
 
-    def width(port):
-        t = types[port.get('dtype_id')]
-        if t.tag != 'basicdtype':
-            raise ValueError(f"Unsupported port type {t.tag} on {port.get('name')}")
-        return abs(int(t.get('left', 0)) - int(t.get('right', 0))) + 1
+    # Leave multiply driven nets and width-changing expressions structural.
+    def driver(ref):
+        source = drivers.get(ref['name'])
+        return source if source and source['width'] == ref['width'] else None
 
-    def expand(module, instance, depth):
-        mod = modules[module]
-        ports = [dict(name=v.get('name'), width=width(v), direction='out' if v.get('dir') == 'output' else 'in')
-                 for v in mod.findall('var') if v.get('dir')]
-        node = dict(name=instance, module_name=mod.get('origName'), ports=ports)
-        children = mod.findall('instance')
-        if depth == 2 or not children:
-            return node
-
-        # Only a single direct driver of equal width establishes an alias.
-        # Leave tied-off, computed and multiply-driven signals structural.
-        drivers = {}
-        for p in ports:
-            if p['direction'] == 'in':
-                drivers[p['name']] = dict(kind='signal', name=p['name'], width=p['width'])
-        for child in children:
-            for pin in child.findall("port[@direction='out']"):
-                ref = pin.find('varref')
-                if ref is None:
-                    continue
-                net = ref.get('name')
-                wire = child.get('name') + '.' + pin.get('name')
-                drivers[net] = None if net in drivers else dict(kind='signal', name=wire, width=width(ref))
-        node['assigns'] = [
-            dict(target=p['name'], expr=drivers[p['name']]) for p in ports
-            if p['direction'] == 'out' and drivers.get(p['name'])
-        ]
-        node['instances'] = []
-        for child in children:
-            entry = expand(child.get('defName'), child.get('name'), depth + 1)
-            entry['connections'] = []
-            for pin in child.findall('port'):
-                ref = pin.find('varref')
-                if ref is None:
-                    continue
-                name = pin.get('name')
-                out = pin.get('direction') == 'out'
-                src = entry['name'] + '.' + name if out else drivers.get(ref.get('name'))
-                if src:
-                    entry['connections'].append(dict(port_name=name, direction='out' if out else 'in', signal=src))
-            node['instances'].append(entry)
-        return node
-    return expand(name, name, 0)
+    node['assigns'] = [
+        dict(target=p['name'], expr=source) for p in node['ports']
+        if p['direction'] == 'out' and (source := driver(p))
+    ]
+    node['instances'] = children
+    for child in children:
+        pins = child.pop('connections')
+        resolve_aliases(child)
+        for pin in pins:
+            if pin['direction'] == 'in':
+                pin['signal'] = driver(pin['signal'])
+        child['connections'] = [p for p in pins if p['signal']]
 
 
 def source_archive(source):
@@ -92,11 +74,16 @@ def source_archive(source):
 
 def package(build, guest):
     source = build / 'source'
+    pin = source / 'verilator.version'
+    if not pin.is_file() or pin.read_text().strip() != VERILATOR_VERSION:
+        raise ValueError(f'Stale or missing {pin}. Rebuild W1 with tools/sparc64/build.rb.')
+    check_verilator('verilator')
     with tempfile.TemporaryDirectory() as tmp:
-        xml = Path(tmp) / 'w1.xml'
-        subprocess.run(['verilator', '--xml-only', '--xml-output', xml, '--top-module', 's1_top',
+        tree = Path(tmp) / 'w1.tree.json'
+        subprocess.run(['verilator', '--json-only', '--json-only-output', tree, '--top-module', 's1_top',
                         '--Mdir', tmp, 'pins.vlt', '-f', 'files.f'], cwd=source, check=True)
-        model = hierarchy(ET.parse(xml).getroot().find('netlist'))
+        model = hierarchy(tree, 's1_top', max_depth=2)
+        resolve_aliases(model)
     (ASSETS / 'hierarchy.json').write_text(json.dumps(model, separators=(',', ':')) + '\n')
     source_archive(source)
     binary = 'sparc64_verilator.wasm'

@@ -239,12 +239,12 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       },
       "arcilator": {
         "path": "./assets/pkg/apple2_arcilator.wasm",
-        "sha256": "9d5d8339f1de5d4efaecf126e20a6be2c54c22b1e5e2298e85d1e1bc5ef7a0d8",
+        "sha256": "7cae101382c8149d593ee137383b3234a4e31b0b852744036122eff4782412ad",
         "model_id": "81f46ac5b86068f387e3ca82b9f38750de655dc989c84c05bb1fe7ad096e6849"
       },
       "verilator": {
         "path": "./assets/pkg/apple2_verilator.wasm",
-        "sha256": "743b328d6603832d4850c6e3ecc42046ee636f66ab793a3289f7c412648d85e8",
+        "sha256": "2ce4ccba871275ea48f79bb863918f3fe8e77c6aea99eb59dda9b345c791e8c4",
         "model_id": "81f46ac5b86068f387e3ca82b9f38750de655dc989c84c05bb1fe7ad096e6849"
       }
     }
@@ -329,12 +329,12 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       },
       "arcilator": {
         "path": "./assets/pkg/gameboy_arcilator.wasm",
-        "sha256": "eed7e135f249a2ca0d68c0bb7b19ebc468d4e984bd306ed7b24ca85f61f24efd",
+        "sha256": "400ee88eae16681b6fbe4bfb040b6d6cfa314b7b04a3ed943e30c83d6b3afbc4",
         "model_id": "8612eb4fa005360ee6a80cf78af12823c1799c44a9eb4174bcc341b266f811c8"
       },
       "verilator": {
         "path": "./assets/pkg/gameboy_verilator.wasm",
-        "sha256": "754d9a152bfa5cafa6ca855ea3c3a3c6df21c5edf10afe23ab1e484f8881a889",
+        "sha256": "76b9014e9edfc3fa6a7f06209518d138d7ab1c3d13e4c8e255f98a847171f4be",
         "model_id": "8612eb4fa005360ee6a80cf78af12823c1799c44a9eb4174bcc341b266f811c8"
       }
     }
@@ -430,12 +430,12 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       },
       "arcilator": {
         "path": "./assets/pkg/riscv_arcilator.wasm",
-        "sha256": "8807f53450e10e91e88cb330e382a65665a1f72a486703b8bac54cfe7dcc70b8",
+        "sha256": "072832586bb7ce62250ab93cd1c4ff7dd290b05df2acd10d7458bd8a5a877d2b",
         "model_id": "4526e31ba8418c1cf28a5a7f4a746d145f0a02090b9e38b55b7b7127d3e10c73"
       },
       "verilator": {
         "path": "./assets/pkg/riscv_verilator.wasm",
-        "sha256": "ef256db03f89eb0beba623a158ebdf644ca5dac95ac0812f25e291856d33fc0e",
+        "sha256": "851dce0016da75f1ba974c0849d98ed203f34f7e512da7b9d780275590fa791b",
         "model_id": "4526e31ba8418c1cf28a5a7f4a746d145f0a02090b9e38b55b7b7127d3e10c73"
       }
     }
@@ -543,12 +543,12 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       },
       "arcilator": {
         "path": "./assets/pkg/riscv_arcilator.wasm",
-        "sha256": "8807f53450e10e91e88cb330e382a65665a1f72a486703b8bac54cfe7dcc70b8",
+        "sha256": "072832586bb7ce62250ab93cd1c4ff7dd290b05df2acd10d7458bd8a5a877d2b",
         "model_id": "4526e31ba8418c1cf28a5a7f4a746d145f0a02090b9e38b55b7b7127d3e10c73"
       },
       "verilator": {
         "path": "./assets/pkg/riscv_verilator.wasm",
-        "sha256": "ef256db03f89eb0beba623a158ebdf644ca5dac95ac0812f25e291856d33fc0e",
+        "sha256": "851dce0016da75f1ba974c0849d98ed203f34f7e512da7b9d780275590fa791b",
         "model_id": "4526e31ba8418c1cf28a5a7f4a746d145f0a02090b9e38b55b7b7127d3e10c73"
       }
     }

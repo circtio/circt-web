@@ -11,6 +11,7 @@ from unittest.mock import patch
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build
+from verilator_hierarchy import VERILATOR_VERSION
 
 
 class PgoBuildTest(unittest.TestCase):
@@ -32,13 +33,17 @@ class PgoBuildTest(unittest.TestCase):
         (self.obj / "Vsystem_classes.mk").write_text("  Vsystem \n")
         (self.obj / "Vsystem.cpp").touch()
         (self.root / "include").mkdir()
+        self.config = self.root / "include/verilated_config.h"
+        self.config.write_text(f'#define VERILATOR_VERSION "{VERILATOR_VERSION} 2026-04-26"')
         for name in ("verilated", "verilated_dpi", "verilated_threads"):
             (self.root / f"include/{name}.cpp").touch()
         self.commands = []
 
     def invoke(self, *args, compiler_version="clang version 19.1", merger_version="LLVM version 19.1",
-               env=None):
+               env=None, verilator_version=VERILATOR_VERSION):
         def query(cmd, **kwargs):
+            if cmd == [build.VL, "--version"]:
+                return f"Verilator {verilator_version} 2026-04-26 rev v{verilator_version}"
             if "--getenv" in cmd:
                 return str(self.root)
             return merger_version if "profdata" in cmd[0] else compiler_version
@@ -61,6 +66,23 @@ class PgoBuildTest(unittest.TestCase):
                 patch.dict(os.environ, env or {}, clear=True), \
                 contextlib.redirect_stdout(io.StringIO()):
             build.main()
+
+    def test_wrong_verilator_rejected_before_elaboration(self):
+        for target in ("--native", "--wasm", "--check", "--test"):
+            with self.subTest(target=target), contextlib.redirect_stderr(io.StringIO()) as err:
+                with self.assertRaises(SystemExit):
+                    self.invoke(target, verilator_version="5.032")
+                self.assertIn(f"Verilator {VERILATOR_VERSION}", err.getvalue())
+                self.assertIn("5.032", err.getvalue())
+                self.assertFalse(self.commands)
+
+    def test_mismatched_headers(self):
+        self.config.write_text('#define VERILATOR_VERSION "5.032 2025-01-01"')
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            with self.assertRaises(SystemExit):
+                self.invoke("--native")
+            self.assertIn("VERILATOR_ROOT", err.getvalue())
+            self.assertFalse(self.commands)
 
     def test_profile_reuse_and_invalidation(self):
         options = ("--pgo", "--software", str(self.media))

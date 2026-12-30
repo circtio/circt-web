@@ -22,7 +22,6 @@ module Web486
   CPU = RHDL::Examples::AO486::HdlModel
   DIR = File.join(WEB, 'assets/ao486')
   PROJECT_ROOT = ROOT
-  DEFAULT_VERILATOR_ROOT = '/usr/share/verilator'
   TOP_MODULE = 'ao486'
   VERILATOR_PREFIX = 'Vao486'
   # Fixed memory keeps the worker's 16 MiB guest RAM view valid across
@@ -69,6 +68,7 @@ module Web486
   end
 
   def self.compile(verilog)
+    check_verilator!
     Dir.mktmpdir('ao486-web') do |dir|
       # These two source paths are part of the workspace compiler's interface.
       const_set(:WRAPPER_SOURCE, File.join(dir, 'adapter.cpp'))
