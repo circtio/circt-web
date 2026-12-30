@@ -194,13 +194,20 @@ test('renderComponentVisual builds schematic graph asynchronously and reports lo
       ['cpu', focusNode]
     ])
   });
+  let mountedLayers = 0;
+  let loadingText = '';
   const componentVisual = {
-    innerHTML: '',
-    textContent: '',
+    set innerHTML(value: string) { this.textContent = value; },
+    get textContent() { return loadingText; },
+    set textContent(value: string) {
+      // Like the DOM, assigning text detaches every child canvas.
+      mountedLayers = 0;
+      loadingText = value;
+    },
     style: {},
     clientWidth: 900,
     clientHeight: 700,
-    appendChild() {}
+    appendChild() { mountedLayers++; }
   };
   const state = {
     theme: 'default',
@@ -247,10 +254,17 @@ test('renderComponentVisual builds schematic graph asynchronously and reports lo
   assert.equal(createCalls, 0, 'leaving the tab cancels the deferred layout');
   state.activeTab = 'componentGraphTab';
   service.renderComponentVisual({ node: focusNode, model, rerender: () => { rerenderCalls++; } });
+  let refreshedDuringBuild = false;
   for (let i = 0; i < 8 && !state.components.graph; i += 1) {
     await new Promise((resolve) => setTimeout(resolve, 0));
+    if (mountedLayers && !state.components.graph) {
+      refreshedDuringBuild = true;
+      service.renderComponentVisual({ node: focusNode, model, rerender: () => { rerenderCalls++; } });
+    }
   }
 
+  assert.ok(refreshedDuringBuild, 'simulate a trace update before the graph handle is ready');
+  assert.equal(mountedLayers, 3, 'the worker canvas, labels and legend stay mounted');
   assert.ok(state.components.graph, 'graph handle should be installed after async build');
   assert.ok(createCalls > 0, 'schematic elements should be built asynchronously');
   assert.ok(rerenderCalls > 0, 'graph completion should trigger rerender');
