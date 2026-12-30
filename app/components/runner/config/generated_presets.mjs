@@ -230,22 +230,22 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       "interpreter": {
         "path": "./assets/pkg/ir_interpreter.wasm",
         "sha256": "0f1499b028ab7dcfd05cf97ee9fec2b8459d8a045f9baaea0e5010d023a2d2d5",
-        "model_id": "81890173b9d54ce3058dbb6fa715243854beec028272fdcd3d16e90226dde80f"
+        "model_id": "52674f9be691535d3b4b1a672b7bdf4e51226159ff6ab217b83f5cf00d2aedad"
       },
       "compiler": {
         "path": "./assets/pkg/ir_compiler.wasm",
-        "sha256": "03943e27f294b1faf27f1a6d6f746609490c23ff83d34a38233875330cdf836b",
-        "model_id": "81890173b9d54ce3058dbb6fa715243854beec028272fdcd3d16e90226dde80f"
+        "sha256": "e173deb68cb6f71f57165f5096098ebf7257f6c17533838050f2dbbddb80d72f",
+        "model_id": "52674f9be691535d3b4b1a672b7bdf4e51226159ff6ab217b83f5cf00d2aedad"
       },
       "arcilator": {
         "path": "./assets/pkg/apple2_arcilator.wasm",
-        "sha256": "9d5d8339f1de5d4efaecf126e20a6be2c54c22b1e5e2298e85d1e1bc5ef7a0d8",
-        "model_id": "81890173b9d54ce3058dbb6fa715243854beec028272fdcd3d16e90226dde80f"
+        "sha256": "a39c2d5ca668dc6fe3f5d62a75433a5da65396af9c979b41ed30e487663d9193",
+        "model_id": "52674f9be691535d3b4b1a672b7bdf4e51226159ff6ab217b83f5cf00d2aedad"
       },
       "verilator": {
         "path": "./assets/pkg/apple2_verilator.wasm",
-        "sha256": "f34066742a7abade12eb70d923682d127a19ad5259bb05e05e40b35213bfe795",
-        "model_id": "81890173b9d54ce3058dbb6fa715243854beec028272fdcd3d16e90226dde80f"
+        "sha256": "0bdab3f1478bbf3979ae8158bf092a78a6383cc92b83c8793a5f83647d9c7a21",
+        "model_id": "52674f9be691535d3b4b1a672b7bdf4e51226159ff6ab217b83f5cf00d2aedad"
       }
     }
   },
