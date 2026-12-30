@@ -97,6 +97,24 @@ test('board=cpu keeps the original CPU-only DOS runner available', { timeout: 90
   await page.close();
 });
 
+test('the CPU-only DOS demo also skips the startup wait and accepts VER',
+  { timeout: 900000, skip: process.env.CIRCT_TEST_DOS_BOOT !== '1' }, async t => {
+    const session = await startBrowserTest(t);
+    if (!session) return;
+    const page = await session.browser.newPage();
+    const autoStartup = process.env.CIRCT_DOS_STARTUP_KEY !== 'off';
+    await page.goto(session.baseUrl + route + '&board=cpu' + (autoStartup ? '' : '&startupKey=off'));
+    await page.locator(stage).filter({ hasText: 'Prompt' }).waitFor({ timeout: 720000 });
+    const keyboard = page.locator('.map-node[data-block=input]');
+    assert.equal((await keyboard.getAttribute('title'))?.includes('automatic Backspace'), autoStartup);
+    assert.match((await page.textContent('#apple2TextScreen'))!.trim(), /PROMPT \$P\$G\s+A:\\>$/);
+    await page.fill('#apple2KeyInput', 'VER');
+    await page.click('#apple2SendKeyBtn');
+    await page.waitForFunction(() => /MS-DOS Version 6\.22\s+A:\\>\s*$/.test(
+      document.getElementById('apple2TextScreen')!.textContent!), null, { timeout: 120000 });
+    await page.close();
+  });
+
 test('a corrupt BIOS is rejected and Load retries the packaged files without prompting', { timeout: 90000 }, async t => {
   const session = await startBrowserTest(t);
   if (!session) return;
@@ -141,6 +159,7 @@ test('the AO486 boots the workspace floppy and runs VER and ECHO through the VGA
     assert.equal(await keyboardIrqs(), autoStartup ? 2 : 0);
     assert.equal(await page.getAttribute('#dosHardware [data-keyboard]', 'data-startup-key'), autoStartup ? '1' : '0');
     assert.match((await page.textContent('#apple2TextScreen'))!.trim(), /Booting MS-DOS 6\.22[\s\S]*A:\\>$/);
+    assert.match(await page.innerText('.map-node[data-block="floppy"] span'), /^LBA \d+$/);
     assert.match(await page.innerText('.drive-stats'), /^[1-9]\d+ sectors read · Read-only$/);
     await display.click();
     await page.keyboard.type('VER');
