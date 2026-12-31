@@ -1,3 +1,5 @@
+export const BROWSER_BACKEND_IDS = Object.freeze(['interpreter', 'compiler', 'arcilator', 'verilator']);
+
 export const BACKEND_DEFS = {
   interpreter: {
     id: 'interpreter',

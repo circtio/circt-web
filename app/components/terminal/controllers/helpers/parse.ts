@@ -1,4 +1,10 @@
 // @ts-nocheck
+import { BROWSER_BACKEND_IDS } from '../../../sim/runtime/backend_defs';
+
+export const TAB_USAGE = 'tab <system|hierarchy|schematic|memory|waveforms|editor>';
+export const BACKEND_USAGE = 'backend <' + BROWSER_BACKEND_IDS.join('|') + '>';
+export const RUNNER_MODE = '[load|select]';
+
 export function normalizeUiId(value: unknown) {
   return String(value || '').trim().replace(/^#/, '');
 }
@@ -69,9 +75,9 @@ export function terminalHelpText() {
     '  config <show|hide|toggle>',
     '  terminal <show|hide|toggle|clear>',
     '  terminal uart <on|off|toggle|status>  (Ctrl+U exits passthrough)',
-    '  tab <io|vcd|memory|components|schematic>',
-    '  runner <id> [load]',
-    '  backend <interpreter|jit|compiler>',
+    '  ' + TAB_USAGE,
+    '  runner <id> ' + RUNNER_MODE + '  (loads by default)',
+    '  ' + BACKEND_USAGE + '  (varies by runner)',
     '  theme <shenzhen|original>',
     '  init | reset | step [n] | run | pause',
     '  clock <signal|none>',

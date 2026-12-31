@@ -6,15 +6,13 @@ import {
 } from '../../components/runner/config/presets';
 import { setRunnerBusy } from '../../components/shell/services/runner_availability';
 import { COMPACT_WORKSPACE } from '../../components/shell/config/constants';
-import { supportsRunnerBackend } from '../../components/sim/runtime/backend_defs';
+import { BROWSER_BACKEND_IDS, supportsRunnerBackend } from '../../components/sim/runtime/backend_defs';
 import type { SelectOption, ThemeId } from '../../types/models';
 import type {
   StartupInitializationService,
   StartupInitializationServiceDeps,
   UnknownFn
 } from '../../types/services';
-
-const BACKEND_IDS = Object.freeze(['interpreter', 'compiler', 'arcilator', 'verilator']);
 
 function requireFn(name: string, fn: unknown): asserts fn is UnknownFn {
   if (typeof fn !== 'function') {
@@ -152,7 +150,7 @@ export function createStartupInitializationService({
 
   async function resolveAvailableBackends(preferredBackend = '') {
     const options: SelectOption[] = [];
-    for (const backendId of BACKEND_IDS) {
+    for (const backendId of BROWSER_BACKEND_IDS) {
       const backend = getBackendDef(backendId);
       if (!backend?.id) {
         continue;
