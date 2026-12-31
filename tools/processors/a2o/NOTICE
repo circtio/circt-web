@@ -1,0 +1,12 @@
+IBM A2O · single-thread LiteX configuration
+
+© IBM Corp. 2020. The processor uses the Apache License 2.0 with IBM's
+modifications. Read both LICENSE and LICENSE.Apache-2.0. The separate
+Power ISA license is described in LICENSE.
+
+On 2026-12-31 circtio translated the design to Ruby and adapted the
+Wishbone bridge for two-state simulation. The source archive includes
+these changes and the build scripts. The guest setup derives from IBM's
+dev/src/asm/boot.s, licensed under CC BY 4.0. It uses a cache-inhibited
+mapping followed by a new multiply loop and a store and reload test.
+See https://creativecommons.org/licenses/by/4.0/ and the assembly files.

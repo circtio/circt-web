@@ -72,7 +72,7 @@ export function bindSimBindings({
     }
   });
 
-  async function resetSimulation() {
+  async function resetSimulation(variant?: number) {
     if (!runtime.sim) {
       return;
     }
@@ -85,12 +85,12 @@ export function bindSimBindings({
       : false;
     const target = runtime.sim;
     try {
-      if (apple2.isUiEnabled()) {
+      if (variant == null && apple2.isUiEnabled()) {
         const reset = apple2.performResetSequence();
         if (target.advance) await reset;
       } else {
         store.setRunningState(false);
-        const reset = target.reset();
+        const reset = variant == null ? target.reset() : target.reset(undefined, variant);
         if (target.advance) await reset;
         if (runtime.sim !== target) return;
         store.setCycleState(0);
@@ -105,7 +105,27 @@ export function bindSimBindings({
     }
   }
 
-  listeners.on(dom.resetBtn, 'click', resetSimulation);
+  listeners.on(dom.resetBtn, 'click', () => resetSimulation());
+
+  // Reuse the current worker for another built-in input. Links still
+  // support sharing, opening a new tab and non-intercepted navigation.
+  let selection = 0;
+  listeners.on(dom.processorDisplay, 'click', async (event: Unsafe) => {
+    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest?.('a[data-variant]');
+    if (!link || runtime.sim?.runner_kind?.() !== 'processor') return;
+    const index = Number(link.dataset.index);
+    if (!Number.isInteger(index) || index < 0) return;
+    event.preventDefault();
+    const request = ++selection;
+    const target = runtime.sim;
+    if (await resetSimulation(index) && request === selection && target === runtime.sim) {
+      if (location.protocol === 'http:' || location.protocol === 'https:') {
+        history.replaceState(history.state, '', link.href);
+      }
+      dom.runBtn.click();
+    }
+  });
 
   listeners.on(dom.stepBtn, 'click', async () => {
     if (runtime.sim?.finished && !await resetSimulation()) return;

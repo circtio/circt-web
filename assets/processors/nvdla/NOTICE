@@ -1,0 +1,18 @@
+NVDLA Open Source Project
+
+Copyright(c) 2016 - 2017 NVIDIA Corporation.  Licensed under the
+NVDLA Open Hardware License. Check "LICENSE" which comes with
+this distribution for more information.
+
+This model includes modified NVDLA hardware. circtio generated the
+nv_small RTL from the pinned NVIDIA templates and used NVIDIA's FPGA
+memory models. circtio adapted the elaborated design for Ruby, exported
+it through FIRRTL and compiled the SystemVerilog with Verilator for
+WebAssembly. The CSB driver, test inputs and AXI memory are part of
+the example. The accompanying source archive includes these changes.
+
+Upstream source
+https://github.com/nvdla/hw/tree/1a65f1f5b48268accaa47c95f95c2601918be095
+
+NVIDIA Open NVDLA License and Agreement v1.0 applies to the hardware.
+The circtio workspace and web simulator licenses accompany the source.

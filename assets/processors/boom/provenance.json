@@ -1,0 +1,60 @@
+{
+  "id": "boom",
+  "top": "BoomBoard",
+  "design": "BoomTile",
+  "revision": "700ee91a2c604969668521fdf702450b12e280eb",
+  "frontend": "ruby",
+  "lowering": "firrtl",
+  "verilator": "5.048",
+  "rtl": {
+    "BoomTile.fir": "e853cacce78932bcd0c8754a931b6e2440b6ceec45b6f56f7b8ed8b3be8727fe",
+    "BoomTile.sv": "51f6802f96097b5aa24baf1a20886bcd5137fbd689183f1f41cecfbe7078857f",
+    "board.sv": "f75bda6e694736eadceeb371e242ecb1c7ae621c2dd5653cf89e022df91f89d3"
+  },
+  "guest": {
+    "boom.bin": "b1e94c8bccf4955f8b47216350fd74f2536daeb57124320bfb6c76b109b34939",
+    "boom.s": "ebaae62ce1b1c083c4ee5d81d7f1adaadabc44e61b456e99ac5856d82dcfecb8"
+  },
+  "web": {
+    "adapter.cpp": "1aa01d5f33915d6a443ba44bc0eb20a83d7c649df29b43038e71a161d50cb5ef",
+    "compat.cpp": "9dfcdb707c0b184583ab82f2cecf0570d35a460b3a6585ffa7084293bb357007",
+    "rebuild.py": "db1c373741d8613278749f434e15a08a99e3a1590c52741d6a3761e9fb524e19",
+    "BUILD.txt": "cb47e73a4880c55d40d63c89c62b1bc4458643b44cb60103150966726cfa052a",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109",
+    "boom/NOTICE": "a76dba7f377e7229b9bb9dc0b62a9a1c4ce1c2f2c5308694a8948c06dbd2adc6",
+    "boom/board.hpp": "dc93fa5b4e89e8871e003669a42fdae161c744c62be428ca0e8104d25b2d3ac4",
+    "boom/boom.s": "ebaae62ce1b1c083c4ee5d81d7f1adaadabc44e61b456e99ac5856d82dcfecb8",
+    "boom/pins.def": "c204cf352e84d5eb412671e0fa622b8592762d556aaeb933bb3089dc5f9a1b63"
+  },
+  "notices": {
+    "NOTICE": "a76dba7f377e7229b9bb9dc0b62a9a1c4ce1c2f2c5308694a8948c06dbd2adc6",
+    "LICENSE": "0dff9c3cc0950c7ae66a0d88eec0cee96a978d0bb3525a9cddc309fcd860b004",
+    "LICENSE.Berkeley": "54349a017a8a0876fcc5ef281fc37aedbf5a008158395eaad0f589ade7f019cc",
+    "LICENSE.Chipyard": "c36c8dd92ba95a48aaed1b89de09a636d5a4e1dd2e726428d0c0b3644a267cd5",
+    "LICENSE.HardFloat": "8e0236c9027ba0a243febb71f0e3dce559b50658f8d14fab31a626c9f214fdf3",
+    "LICENSE.SiFive": "63b453c2c3f5e5d31007f55eaacc2b72e8b7a40e6ab33eae6972ba010fa7acc4",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "LICENSE.web": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76",
+    "LICENSE.workspace": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76"
+  },
+  "workspace": {
+    "design": "system",
+    "sha256": "e5d10ba09300bffe2e56f599ecd59281e278d4013d9c8a93b93c5964f5464b97",
+    "drivers": {
+      "simulation/board.sv": "f75bda6e694736eadceeb371e242ecb1c7ae621c2dd5653cf89e022df91f89d3"
+    }
+  },
+  "packaging": {
+    "hierarchy.py": "92411e22a73f9b5892656896aba77766f37652f40f56f9f799269becabfd60f9",
+    "stage.py": "069bf40907b672ae2d2df899de9140b771ee97af9697a5f5a2197f495e5b341f",
+    "package.py": "9db57c5d19b4b7d992c6de4e0d1a9dbf4c02594dfe948a235aafea8ea344aace"
+  },
+  "assets": {
+    "path": "./assets/pkg/boom_verilator.wasm",
+    "sha256": "e77afe18efc7a58ed6060ec31d79192c4c430a8c7a30c4f9af0d7ce913a99817",
+    "pins": "1101fbca2f0ad3fe0a652c9e2c93e305455c78077b4ea8b07686629286f520b5",
+    "hierarchy": "f43487d40fdc310eea3d47e23c63e98f197fc71e29dc38b614c4ae1aca64375a",
+    "source": "3c89948c78d3eb55678c450b2d8b0ac7f9a51ccfd9f97375b4873f6a8c75038e"
+  }
+}

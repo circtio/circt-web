@@ -1,0 +1,12 @@
+OpenSPARC T2 · eight-strand FPGA processor
+
+Copyright (c) 1995–2007 Sun Microsystems, Inc. All Rights Reserved.
+The standalone WebAssembly model is distributed under the GNU General
+Public License version 2 without warranty. See COPYING in this directory.
+See the individual files in source.tar.gz for additional notices.
+
+On 2026-12-31 circtio translated the T2 FPGA system to Ruby with a
+functional clock model and scan disabled. The web board supplies two
+RAM banks and observes strand selection and Wishbone transactions.
+The source archive includes editable Ruby, generated SystemVerilog, guest
+assembly, the board adapter and instructions to rebuild the module.

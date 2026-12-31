@@ -35,6 +35,7 @@ jobs:
       - run: bun run typecheck
       - run: python3 -B -m unittest discover -s tools/ao486/system/test
       - run: python3 -B -m unittest discover -s tools/sparc64/test
+      - run: python3 -B -m unittest discover -s tools/processors/test
       - run: bun run test:short
       - run: bun run build:prod
       - name: Package the standalone widgets without cartridge media
@@ -42,24 +43,24 @@ jobs:
           bun run build:widgets
           bunx playwright install --with-deps chromium --only-shell
           bun run test:widgets:standalone
-      - name: Check Editor, exercise both SPARC64 cores and boot MS-DOS
+      - name: Check Editor, processor experiments, SPARC64 and MS-DOS
         env:
           RHDL_REQUIRE_CHROMIUM: "1"
           RHDL_TEST_DIST_ONLY: "1"
           # Branches and PRs boot the disk and validate the BIOS. Main and
           # manual runs also exercise both input paths and reset at the prompt.
           CIRCT_TEST_DOS_BOOT: ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main') && '1' || '0' }}
-        run: bun test test/integration/editor_tab.test.ts test/integration/ao486_dos.test.ts test/integration/multicore_pipeline.test.ts
+        run: bun test test/integration/editor_tab.test.ts test/integration/ao486_dos.test.ts test/integration/multicore_pipeline.test.ts test/integration/processors.test.ts
       - name: Check the entry point, worker scripts and stamped binaries
         run: |
           bun -e '
             import {
-              hasBundledEntry, hasBundledVerilator, hasBundledSimulators, hasBundledAo486, hasBundledPipeline, hasBundledSparc64
+              hasBundledEntry, hasBundledVerilator, hasBundledSimulators, hasBundledAo486, hasBundledPipeline, hasBundledSparc64, hasBundledProcessors
             } from "./tools/bundled_simulators";
             const { inputs, outputs } = await Bun.file("assets/pkg/.web_build_stamp").json();
             if (!hasBundledEntry("dist") || !hasBundledVerilator(".", "dist/assets/pkg", inputs) ||
                 !hasBundledSimulators("dist/assets/pkg", outputs) ||
-                ![hasBundledAo486, hasBundledPipeline, hasBundledSparc64].every(check => check(".", "dist"))) {
+                ![hasBundledAo486, hasBundledPipeline, hasBundledSparc64, hasBundledProcessors].every(check => check(".", "dist"))) {
               throw new Error("Incomplete browser bundle or mismatched simulator binary");
             }
           '

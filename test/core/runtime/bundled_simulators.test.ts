@@ -263,7 +263,7 @@ test('the W1 bundle requires the matching GPL source and the RV32 pipeline requi
 });
 
 
-test('all six Verilator machines must use the release pinned by the SDK and the web build', t => {
+test('all Verilator machines must use the release pinned by the SDK and the web build', t => {
   const web = mkdtempSync(join(tmpdir(), 'circt-verilator-'));
   const pkg = join(web, 'dist/assets/pkg');
   t.after(() => rmSync(web, { recursive: true, force: true }));
@@ -273,7 +273,8 @@ test('all six Verilator machines must use the release pinned by the SDK and the 
   const stamp = '5.048 2026-04-26\0';
   const inputs = { verilator: '5.048' };
   const files = ['apple2_verilator', 'gameboy_verilator', 'riscv_verilator',
-    'ao486_verilator', 'ao486_system', 'sparc64_verilator'];
+    'ao486_verilator', 'ao486_system', 'sparc64_verilator', 'boom_verilator',
+    'a2o_verilator', 'sparc_t1_verilator', 'sparc_t2_verilator', 'nvdla_verilator'];
   for (const file of files) writeFileSync(join(pkg, file + '.wasm'), stamp);
   assert.ok(hasBundledVerilator(web, pkg, inputs));
   assert.equal(hasBundledVerilator(web, pkg, {}), false);

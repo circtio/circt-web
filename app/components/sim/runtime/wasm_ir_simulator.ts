@@ -60,6 +60,7 @@ const RUNNER_KIND_CPU8BIT = 4;
 const RUNNER_KIND_RISCV = 5;
 const RUNNER_KIND_SPARC64 = 6;
 const RUNNER_KIND_AO486 = 7;
+const RUNNER_KIND_PROCESSOR = 8;
 
 const RUNNER_MEM_OP_LOAD = 0;
 const RUNNER_MEM_OP_READ = 1;
@@ -912,6 +913,7 @@ export class WasmIrSimulator {
     }
     if (raw === RUNNER_KIND_SPARC64) return 'sparc64';
     if (raw === RUNNER_KIND_AO486) return 'ao486';
+    if (raw === RUNNER_KIND_PROCESSOR) return 'processor';
     if (raw === RUNNER_KIND_RISCV) {
       return 'riscv';
     }
@@ -1248,6 +1250,7 @@ export class WasmIrSimulator {
 
   memory_mode() {
     const kind = this.runner_kind();
+    if (kind === 'processor') return kind;
     if (kind === 'apple2' || kind === 'mos6502' || kind === 'cpu8bit' || kind === 'riscv' || kind === 'ao486' || kind === 'sparc64') {
       return kind;
     }

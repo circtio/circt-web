@@ -256,8 +256,12 @@ export const OVERVIEW_STYLE = String.raw`
   #ioTab[data-runner="sparc64"] [data-block="bus"] { --x: 50%; --y: 50%; }
   #ioTab[data-runner="sparc64"] [data-block="memory"] { --ink: var(--warn); --x: 82%; --y: 75%; }
   #ioTab[data-runner="sparc64"] .io-keyboard-panel { display: none; }
-  #sparcSource { font-size: 11px; color: var(--muted); }
-  #sparcSource:hover { color: var(--accent); }
+  #sparcSource, #processorSource, #processorAssembly { font-size: 11px; color: var(--muted); }
+  #sparcSource:hover, #processorSource:hover, #processorAssembly:hover { color: var(--accent); }
+  #processorAssembly { margin-left: auto; }
+  @container (max-width: 390px) {
+    .board-heading:has(#processorSource:not([hidden])) { flex-wrap: wrap; gap: 6px; }
+  }
   .map-wire, .map-pulse { stroke: var(--ink); vector-effect: non-scaling-stroke; stroke-linejoin: round; }
   .map-wire { stroke-width: 1.3; opacity: .42; }
   .map-pulse { stroke-width: 2.2; }

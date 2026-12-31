@@ -12,6 +12,11 @@ export interface PreviewPins extends SnapshotSource {
 export function memoryRegion(runner: Runner, hires = false, image?: ProgramImage) {
   if (image) return { name: 'Program', short: 'Program', address: image.address, length: image.bytes.length };
   switch (runner) {
+    case 'boom': return { name: 'Result mailbox', short: 'Result', address: 0x10020000, length: 8 };
+    case 'a2o': return { name: 'Product and reload', short: 'Result', address: 0x1000, length: 68 };
+    case 'sparc_t2': return { name: 'Rows and inverse', short: 'Rows', address: 0x1000, length: 128 };
+    case 'sparc_t1': return { name: 'L2 readback window', short: 'L2', address: 0, length: 129 };
+    case 'nvdla': return { name: 'INT8 output tensor', short: 'Output', address: 0x800, length: 512 };
     case 'ao486':
     case 'ao486_cpu':
       return { name: 'VGA text', short: 'VGA', address: 0xb8000, length: 4000 };
@@ -63,6 +68,7 @@ export function programCounters(
     case 'ao486':
     case 'ao486_cpu': return first('physical_pc');
     case 'cpu': return first('pc_out');
+    case 'a2o': return first('pc');
     case 'mos6502': return first('reg_pc', 'pc_debug');
     case 'apple2': return first('pc_debug', 'cpu__debug_pc');
     case 'gameboy': return first('debug_pc');

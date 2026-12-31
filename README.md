@@ -168,6 +168,31 @@ for a static check using Ruby alone. To rebuild and compare every
 full-system asset, run the Python command with `--check` in place of
 `--wasm`.
 
+### Processor and accelerator experiments
+
+Open a runner to start paused, or use a demo link to start immediately.
+Each model uses the exported hardware and a read-only board on a worker.
+The selected workload is part of the module. Change the input in
+**System** to reset the model and compare clock counts.
+
+The public site uses a pinned workspace revision. To run the demos in
+this checkout, follow [the standalone build](#test-the-web-ui-independently)
+and serve `dist/` with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist`.
+Open `http://127.0.0.1:8080/?runner=nvdla&demo=filters` or select **Demos**.
+
+| Demo | What to try |
+| --- | --- |
+| [T1 barrier](https://circt.io/simulator/?runner=sparc_t1&demo=barrier&speed=max) | Follow eight cores through Sun's 32-strand diagnostic. Pause and choose **Recorded run** to scrub an independent native trace. |
+| [T2 strands](https://circt.io/simulator/?runner=sparc_t2&demo=strands) | Compare two strands in one scheduling group with one in each group, then try all eight. |
+| [A2O multiplies](https://circt.io/simulator/?runner=a2o&demo=chains) | Compare a dependency chain with four independent products. Check the completion span and the total separately. |
+| [BOOM pixels](https://circt.io/simulator/?runner=boom&demo=pixels) | Reorder 16 lit and 16 dark pixels. Count recoveries while the RV64 program produces the same two mailbox writes. |
+| [NVDLA filters](https://circt.io/simulator/?runner=nvdla&demo=filters) | Select an output pixel to compare a 3 × 3 sum with the signed INT8 byte written to AXI memory. |
+
+Use **Assembly** or **Layer code** for the workload. **Model source**
+downloads the editable hardware, exported RTL, board code, notices and
+build inputs. The [rebuild guide](tools/processors/README.md) describes
+source verification, browser tests and the archived input formats.
+
 ### SPARC64 and five-stage RISC-V
 
 **Two cores, one triangle** runs a bare-metal SPARCV9 program. Each bit at
@@ -233,9 +258,9 @@ python3 tools/sparc64/package.py "$out/w1" "$out/guest"
 bundle exec ruby tools/rv32_pipeline/generate.rb "$CIRCT_WORKSPACE_ROOT"
 ```
 
-To verify the AO486 and SPARC64 models without a reference checkout or a
+To verify just AO486 and SPARC64 without a reference checkout or a
 WASM toolchain, run
-`bundle exec ruby tools/raised_board.rb "$CIRCT_WORKSPACE_ROOT" --fresh`.
+`bundle exec ruby tools/raised_board.rb "$CIRCT_WORKSPACE_ROOT" ao486 sparc64 --fresh`.
 This recompiles the tracked Ruby and regenerates the explorer hierarchies,
 pin tables and C++ wrappers. The check covers the adapters, Verilator
 build settings and compatibility code as well as the RTL. Omit `--fresh`
@@ -318,8 +343,9 @@ bun run build:prod
 
 These commands exercise the browser code, check the shipped simulator
 binaries in unit tests and bundle the app and workers. Repeat the frozen
-install after editing the visualizer. The AO486, SPARC64 and RV32 pipeline demos
-run directly in this build, with their source files. The other runners
+install after editing the visualizer. AO486, SPARC64, the RV32 pipeline
+and the five fixed hardware experiments run directly in this build with
+their source files. The other runners
 require the workspace’s generated hardware plans, source bundles and software assets.
 When default media are missing at build time, the Apple II, MOS 6502 and
 Game Boy runners use the built-in video, counter and LCD programs respectively.
@@ -328,7 +354,7 @@ DMG boot ROM. Complete builds keep the normal programs and checkpoints.
 
 The standalone CI workflow opens the assembly editor without Ruby and
 runs the AO486 disk and BIOS checks, the SPARC64 dual-core guest and the
-five-stage RISC-V demo in Chromium on pull requests and import branches.
+five-stage RISC-V demo and the fixed hardware experiments in Chromium on pull requests and import branches.
 On `main` and manual runs it also types commands at the DOS prompt. The
 workspace workflow recompiles the Ruby designs and checks the shipped
 model IDs against the pinned compiler and example revisions.
@@ -340,7 +366,8 @@ Regenerating the Verilator models requires [5.048](tools/verilator.version).
 Run `bundle exec rake deps:verilator` from the workspace root and follow the
 printed PATH instructions. The SDK and this project check the compiler and
 runtime headers. `bun run verify:bundle` also checks the version embedded in
-all six binaries, including the separate W1 and AO486 builds.
+all eleven Verilator binaries, including W1, both AO486 builds and the
+five processor and accelerator experiments.
 
 The [workspace](https://github.com/circtio/circt-workspace) pins the compiler,
 hardware examples and web projects as submodules. Follow its setup

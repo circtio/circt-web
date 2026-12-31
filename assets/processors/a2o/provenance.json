@@ -1,0 +1,57 @@
+{
+  "id": "a2o",
+  "top": "a2owb",
+  "design": "a2owb",
+  "revision": "d8d9fb6a9967ee51398db03f10dea8f6fbd662be",
+  "frontend": "ruby",
+  "lowering": "firrtl",
+  "verilator": "5.048",
+  "rtl": {
+    "a2owb.fir": "a1d8103f25b936d89b458444ad013bcf79ba9b5b0adaf102c3c83650c8a603dc",
+    "a2owb.sv": "5ecbcf92c7f69bbdc7d870c9be397c07e2cdf7c03d10c78997033cc95917911f"
+  },
+  "guest": {
+    "a2o-serial.bin": "f698d67900068477641203e3a53f78cf5e48d31495ab7de92c58647f86eef6fe",
+    "a2o-serial.s": "de76bb29a475443280c7b3052b7971419b0571519ce9765a52aaa44c50405857",
+    "a2o-split.bin": "7af45de9c3bdf0c866dd4cff0a2b719ead2f603086021af1ecda9d15d122a20f",
+    "a2o-split.s": "b92f0f59933499a504aaaa94eb63dc0eff88ab388e7fb2cf4c691bea24d3e90a"
+  },
+  "web": {
+    "adapter.cpp": "1aa01d5f33915d6a443ba44bc0eb20a83d7c649df29b43038e71a161d50cb5ef",
+    "compat.cpp": "9dfcdb707c0b184583ab82f2cecf0570d35a460b3a6585ffa7084293bb357007",
+    "rebuild.py": "db1c373741d8613278749f434e15a08a99e3a1590c52741d6a3761e9fb524e19",
+    "BUILD.txt": "cb47e73a4880c55d40d63c89c62b1bc4458643b44cb60103150966726cfa052a",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109",
+    "a2o/NOTICE": "89ac43401cb43eebea85e97a2069e7500912b35c6e4d9514e0063277cd202598",
+    "a2o/a2o-serial.s": "de76bb29a475443280c7b3052b7971419b0571519ce9765a52aaa44c50405857",
+    "a2o/a2o-split.s": "b92f0f59933499a504aaaa94eb63dc0eff88ab388e7fb2cf4c691bea24d3e90a",
+    "a2o/board.hpp": "a487421d4d9de74b59591b1e4bd2f3445ef4a4798ce8bef778f070b92dc50502",
+    "a2o/pins.def": "500aebbe65fae750a9e5f1cd26f91adb6a4b33817517534c28d923bf4bba90cc"
+  },
+  "notices": {
+    "NOTICE": "89ac43401cb43eebea85e97a2069e7500912b35c6e4d9514e0063277cd202598",
+    "LICENSE": "e805b5be1a7a280587e2f0d257847afeb34d17c96c628d0936ffa5c5556165ee",
+    "LICENSE.Apache-2.0": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "LICENSE.web": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76",
+    "LICENSE.workspace": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76"
+  },
+  "workspace": {
+    "design": "system",
+    "sha256": "ccb4f8aab0c82d5beb09c9790109c2a7455bb478a766505b46f08782cbf0bcd5",
+    "drivers": {}
+  },
+  "packaging": {
+    "hierarchy.py": "92411e22a73f9b5892656896aba77766f37652f40f56f9f799269becabfd60f9",
+    "stage.py": "069bf40907b672ae2d2df899de9140b771ee97af9697a5f5a2197f495e5b341f",
+    "package.py": "9db57c5d19b4b7d992c6de4e0d1a9dbf4c02594dfe948a235aafea8ea344aace"
+  },
+  "assets": {
+    "path": "./assets/pkg/a2o_verilator.wasm",
+    "sha256": "d7ce035b0d66ccb1313ced9d9b2254f8b3804ae3e10683a1d99f0aef3e3e2083",
+    "pins": "327f39ce24ec8e22695fb594f9d27a785fc08f8deebac0764241b25baa611f4e",
+    "hierarchy": "0bbc8ef3fe79d2763d20c5f7bc74ac9d90aec3cfdaed26c08acf118dbac8674d",
+    "source": "a747509c64012a4c7120469db058f767fd28e9541a567fe01563073b8d237aa5"
+  }
+}

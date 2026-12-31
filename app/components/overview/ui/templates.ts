@@ -1,5 +1,6 @@
 import { html, nothing, svg } from 'lit';
 import { isAo486Runner } from '../../ao486/preset';
+import { isProcessor } from '../../processors/experiments';
 import { eventTotal, systemComponents } from '../../ao486/system_activity';
 import type { ActivitySnapshot } from '../lib/activity';
 import { blocksFor, boards, demos, describeBlock, isSerial, viewLink, type Block, type Demo, type MapTarget, type Runner } from '../lib/catalog';
@@ -54,6 +55,18 @@ function mapHint(runner: Runner, block: Block, snapshot?: ActivitySnapshot) {
   if (!snapshot) return '—';
   const reading = snapshot[block];
   const value = formatValue(reading);
+  if (isProcessor(runner)) {
+    if (reading.value == null) return '—';
+    if (runner === 'nvdla' && block !== 'memory') {
+      return block === 'input' ? (['Identity', 'Edges', 'Sharpen'][reading.value] ?? '—')
+        : reading.value + (block === 'display' ? ' / 512' : '');
+    }
+    if (block === 'bus' || (runner === 'boom' && (block === 'display' || block === 'cpu')) ||
+      (runner === 'a2o' && block === 'input') || (runner === 'sparc_t1' && (block === 'cpu' || block === 'memory'))) {
+      return reading.value.toLocaleString('en-US');
+    }
+    return hex(reading.value, Math.ceil(reading.bits / 4));
+  }
   if (runner === 'sparc64') {
     if (reading.value == null) return block === 'display' ? 'Pending' : '—';
     if (block === 'bus') return reading.value + ' ACK';

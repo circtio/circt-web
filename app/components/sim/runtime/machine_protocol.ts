@@ -54,6 +54,8 @@ export interface Advance {
 }
 
 export interface Execution {
+  /** Physical board events advanced before the next monitored clock. */
+  pendingClock?: boolean;
   sourceHit?: SourcePoint;
   cycles_run: number;
   key_cleared: boolean;
@@ -71,6 +73,9 @@ export interface Execution {
 export interface UartTail { length: number; bytes: Uint8Array }
 
 export interface Snapshot {
+  processorVariant?: number;
+  /** nv_small uses a 2.5 KiB memory for the input, weights and output. */
+  dlaMemory?: Uint8Array;
   programPCs?: number[];
   sound?: number;
   uart?: UartTail;
@@ -81,7 +86,7 @@ export interface Snapshot {
 export type MachineCommand =
   | { type: 'boot' }
   | { type: 'program'; program: MachineProgram }
-  | { type: 'reset'; releaseCycles?: number }
+  | { type: 'reset'; releaseCycles?: number; variant?: number }
   | { type: 'trace'; action: 'start' | 'stop' | 'clear' }
   | { type: 'vcd' }
   | { type: 'input'; bytes: Uint8Array }
