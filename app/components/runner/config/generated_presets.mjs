@@ -85,12 +85,12 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       "interpreter": {
         "path": "./assets/pkg/ir_interpreter.wasm",
         "sha256": "0f1499b028ab7dcfd05cf97ee9fec2b8459d8a045f9baaea0e5010d023a2d2d5",
-        "model_id": "807ee5278edd7365f2e9ad122b0d200f12906597ffe6bfb787285f10725951d0"
+        "model_id": "1f5a0357c13abf711aef7bc82683a3df8e56290c7870b039bca2e2a53275df17"
       },
       "compiler": {
         "path": "./assets/pkg/ir_compiler_cpu.wasm",
-        "sha256": "8e61b0d7afe13c580643ce55a6223e73d60a1fc96ed4d2461cbaa61cb194c49e",
-        "model_id": "807ee5278edd7365f2e9ad122b0d200f12906597ffe6bfb787285f10725951d0"
+        "sha256": "e887efe1d97ab5ac927b586d6b6cb0e6b524639a48cb907325b9c3b9fc008b77",
+        "model_id": "1f5a0357c13abf711aef7bc82683a3df8e56290c7870b039bca2e2a53275df17"
       }
     }
   },
@@ -161,12 +161,12 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       "interpreter": {
         "path": "./assets/pkg/ir_interpreter.wasm",
         "sha256": "0f1499b028ab7dcfd05cf97ee9fec2b8459d8a045f9baaea0e5010d023a2d2d5",
-        "model_id": "50913ee15e81f96da2731465c3b5eb8f052c50ace2bdc8f2c1c637bfbee54153"
+        "model_id": "1447252b1018b2036c7983625719405afad3e1947848e76080c4f0e6bfee3ca6"
       },
       "compiler": {
         "path": "./assets/pkg/ir_compiler_mos6502.wasm",
-        "sha256": "e940fe7ad770a72ce3bb930c7d735ba05ab9b01a288c5a331d4876ab430a5d73",
-        "model_id": "50913ee15e81f96da2731465c3b5eb8f052c50ace2bdc8f2c1c637bfbee54153"
+        "sha256": "ec69bc0e71934ab426873bdee421dff86c09c912c4f35b365f597085a0c437b2",
+        "model_id": "1447252b1018b2036c7983625719405afad3e1947848e76080c4f0e6bfee3ca6"
       }
     }
   },
@@ -230,22 +230,22 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       "interpreter": {
         "path": "./assets/pkg/ir_interpreter.wasm",
         "sha256": "0f1499b028ab7dcfd05cf97ee9fec2b8459d8a045f9baaea0e5010d023a2d2d5",
-        "model_id": "2a0927a8ee436e4b4d5649905993d2043c9dd7925d142589631dff333a3fe381"
+        "model_id": "815f08827314f6e6d47aacd85287cda5f5d93df325c911b8fc013c9d8033b448"
       },
       "compiler": {
         "path": "./assets/pkg/ir_compiler.wasm",
-        "sha256": "cb80154615d5607fe2e8e28a8cfa375e8704d38ed1051886ba7304430a25024e",
-        "model_id": "2a0927a8ee436e4b4d5649905993d2043c9dd7925d142589631dff333a3fe381"
+        "sha256": "6a8bbdefd955a1749c90a52ad19fd40ea2631e605ec4642d1784c9df66997d6a",
+        "model_id": "815f08827314f6e6d47aacd85287cda5f5d93df325c911b8fc013c9d8033b448"
       },
       "arcilator": {
         "path": "./assets/pkg/apple2_arcilator.wasm",
         "sha256": "63d1265412148dce50ee58bd1fd30c14413eeb747ef319b4bb4888942e55cd80",
-        "model_id": "2a0927a8ee436e4b4d5649905993d2043c9dd7925d142589631dff333a3fe381"
+        "model_id": "815f08827314f6e6d47aacd85287cda5f5d93df325c911b8fc013c9d8033b448"
       },
       "verilator": {
         "path": "./assets/pkg/apple2_verilator.wasm",
         "sha256": "f2f6f03b36b90b77a8b950f6394e4e1bb0532330faada9d8ca0c8ed14abc12a0",
-        "model_id": "2a0927a8ee436e4b4d5649905993d2043c9dd7925d142589631dff333a3fe381"
+        "model_id": "815f08827314f6e6d47aacd85287cda5f5d93df325c911b8fc013c9d8033b448"
       }
     }
   },
@@ -320,22 +320,22 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       "interpreter": {
         "path": "./assets/pkg/ir_interpreter.wasm",
         "sha256": "0f1499b028ab7dcfd05cf97ee9fec2b8459d8a045f9baaea0e5010d023a2d2d5",
-        "model_id": "727f58baeb29a5d83b58abda91aa1d304d6d4b6ed22faea37436bc711d92419c"
+        "model_id": "d4755e92074d7e0ea64b7776ebc5d17dd211fe2d0b75f94e199ddb4318257995"
       },
       "compiler": {
         "path": "./assets/pkg/ir_compiler_gameboy.wasm",
-        "sha256": "09c7ba9e8cf1b207020dc25fc58b8ba9262a04d4ff44f6d6a7eedf24215b789c",
-        "model_id": "727f58baeb29a5d83b58abda91aa1d304d6d4b6ed22faea37436bc711d92419c"
+        "sha256": "a3364758bc3d1b07b3c9482fb4a19a2e86f23a10a477aace235e8b41c56e68c2",
+        "model_id": "d4755e92074d7e0ea64b7776ebc5d17dd211fe2d0b75f94e199ddb4318257995"
       },
       "arcilator": {
         "path": "./assets/pkg/gameboy_arcilator.wasm",
         "sha256": "81f9147809fc2fed1e0e74be42051939c19df6f9db7a2bfdabf090faea5590a0",
-        "model_id": "727f58baeb29a5d83b58abda91aa1d304d6d4b6ed22faea37436bc711d92419c"
+        "model_id": "d4755e92074d7e0ea64b7776ebc5d17dd211fe2d0b75f94e199ddb4318257995"
       },
       "verilator": {
         "path": "./assets/pkg/gameboy_verilator.wasm",
         "sha256": "f8fe45d0df75c306c2e5e06dee1ef18abe85057dfb802b60ae697b3da058bbbf",
-        "model_id": "727f58baeb29a5d83b58abda91aa1d304d6d4b6ed22faea37436bc711d92419c"
+        "model_id": "d4755e92074d7e0ea64b7776ebc5d17dd211fe2d0b75f94e199ddb4318257995"
       }
     }
   },
@@ -421,22 +421,22 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       "interpreter": {
         "path": "./assets/pkg/ir_interpreter.wasm",
         "sha256": "0f1499b028ab7dcfd05cf97ee9fec2b8459d8a045f9baaea0e5010d023a2d2d5",
-        "model_id": "6628a88816445438a8c5e56bd80d4e4a29ba850c17d0d71c9171915c3e6a1dfc"
+        "model_id": "ed8982ef930655b02a7cf81c8edddd99a19eaf0b33b475e0fd552fd4bb520ee9"
       },
       "compiler": {
         "path": "./assets/pkg/ir_compiler_riscv.wasm",
-        "sha256": "6debfc8159bf445ce1542ac9dfe2535299b8d695ae0b4d4ae8326e7dc1f82f0d",
-        "model_id": "6628a88816445438a8c5e56bd80d4e4a29ba850c17d0d71c9171915c3e6a1dfc"
+        "sha256": "2498c737b4c08b6a3af31ed92d1fc273dc2f9fcc3190e55f78c69aa807180aae",
+        "model_id": "ed8982ef930655b02a7cf81c8edddd99a19eaf0b33b475e0fd552fd4bb520ee9"
       },
       "arcilator": {
         "path": "./assets/pkg/riscv_arcilator.wasm",
         "sha256": "6c626c8c2448c819778e95c4f455077e87b041b030cd6e9b732aa70169652ed2",
-        "model_id": "6628a88816445438a8c5e56bd80d4e4a29ba850c17d0d71c9171915c3e6a1dfc"
+        "model_id": "ed8982ef930655b02a7cf81c8edddd99a19eaf0b33b475e0fd552fd4bb520ee9"
       },
       "verilator": {
         "path": "./assets/pkg/riscv_verilator.wasm",
         "sha256": "82c017da4a55fbf4cd7c3edfabc6402bb494f39c50cb5cb49b89976c7b287423",
-        "model_id": "6628a88816445438a8c5e56bd80d4e4a29ba850c17d0d71c9171915c3e6a1dfc"
+        "model_id": "ed8982ef930655b02a7cf81c8edddd99a19eaf0b33b475e0fd552fd4bb520ee9"
       }
     }
   },
@@ -534,22 +534,22 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       "interpreter": {
         "path": "./assets/pkg/ir_interpreter.wasm",
         "sha256": "0f1499b028ab7dcfd05cf97ee9fec2b8459d8a045f9baaea0e5010d023a2d2d5",
-        "model_id": "6628a88816445438a8c5e56bd80d4e4a29ba850c17d0d71c9171915c3e6a1dfc"
+        "model_id": "ed8982ef930655b02a7cf81c8edddd99a19eaf0b33b475e0fd552fd4bb520ee9"
       },
       "compiler": {
         "path": "./assets/pkg/ir_compiler_riscv.wasm",
-        "sha256": "6debfc8159bf445ce1542ac9dfe2535299b8d695ae0b4d4ae8326e7dc1f82f0d",
-        "model_id": "6628a88816445438a8c5e56bd80d4e4a29ba850c17d0d71c9171915c3e6a1dfc"
+        "sha256": "2498c737b4c08b6a3af31ed92d1fc273dc2f9fcc3190e55f78c69aa807180aae",
+        "model_id": "ed8982ef930655b02a7cf81c8edddd99a19eaf0b33b475e0fd552fd4bb520ee9"
       },
       "arcilator": {
         "path": "./assets/pkg/riscv_arcilator.wasm",
         "sha256": "6c626c8c2448c819778e95c4f455077e87b041b030cd6e9b732aa70169652ed2",
-        "model_id": "6628a88816445438a8c5e56bd80d4e4a29ba850c17d0d71c9171915c3e6a1dfc"
+        "model_id": "ed8982ef930655b02a7cf81c8edddd99a19eaf0b33b475e0fd552fd4bb520ee9"
       },
       "verilator": {
         "path": "./assets/pkg/riscv_verilator.wasm",
         "sha256": "82c017da4a55fbf4cd7c3edfabc6402bb494f39c50cb5cb49b89976c7b287423",
-        "model_id": "6628a88816445438a8c5e56bd80d4e4a29ba850c17d0d71c9171915c3e6a1dfc"
+        "model_id": "ed8982ef930655b02a7cf81c8edddd99a19eaf0b33b475e0fd552fd4bb520ee9"
       }
     }
   }
