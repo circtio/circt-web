@@ -18,7 +18,7 @@ async function loadApple2Runner(page: Page) {
   await page.waitForFunction(() => {
     const runner = document.querySelector('#runnerStatus')?.textContent || '';
     const sim = document.querySelector('#simStatus')?.textContent || '';
-    return runner.includes('Apple II System Runner') && sim.includes('Cycle 0');
+    return runner.includes('Apple II') && sim.includes('Cycle 0');
   }, null, { timeout: 120000 });
 }
 

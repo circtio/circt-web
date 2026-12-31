@@ -17,28 +17,28 @@ const CASES: BackendRunnerCase[] = [
     backendId: 'arcilator',
     backendLabel: 'Arcilator (CIRCT)',
     runnerId: 'apple2',
-    runnerLabel: 'Apple II System Runner',
+    runnerLabel: 'Apple II',
     stepTicks: 2048
   },
   {
     backendId: 'verilator',
     backendLabel: 'Verilator',
     runnerId: 'apple2',
-    runnerLabel: 'Apple II System Runner',
+    runnerLabel: 'Apple II',
     stepTicks: 2048
   },
   {
     backendId: 'arcilator',
     backendLabel: 'Arcilator (CIRCT)',
     runnerId: 'riscv',
-    runnerLabel: 'RISC-V xv6 Runner',
+    runnerLabel: 'RISC-V · xv6',
     stepTicks: 4096
   },
   {
     backendId: 'verilator',
     backendLabel: 'Verilator',
     runnerId: 'riscv',
-    runnerLabel: 'RISC-V xv6 Runner',
+    runnerLabel: 'RISC-V · xv6',
     stepTicks: 4096
   }
 ];

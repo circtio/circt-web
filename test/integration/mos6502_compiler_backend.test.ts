@@ -46,7 +46,7 @@ test('mos6502 runner loads with compiler backend using runner-specific AOT wasm'
 
   await page.waitForFunction(() => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';
-    return text.includes('MOS 6502 CPU Runner') && text.includes('Compiler');
+    return text.includes('MOS 6502') && text.includes('Compiler');
   }, null, { timeout: 120000 });
   await page.waitForFunction(() => {
     const text = document.querySelector('#simStatus')?.textContent || '';
