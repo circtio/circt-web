@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import type { Page } from 'playwright';
 import { demos } from '../../app/components/overview/lib/catalog';
+import { isProcessor } from '../../app/components/processors/experiments';
 import { optionalAssets, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
 async function running(page: Page) {
@@ -107,10 +108,25 @@ test('hardware demos boot the selected board without external game media and acc
       await page.click('#showDemos');
       await page.click(`a[data-demo="${demo.id}"]`);
       await page.waitForSelector(`#ioTab.active[data-runner="${demo.runner}"] .map-node[data-block="${demo.block}"][aria-pressed="true"]`);
-      await running(page);
+      if (demo.id === 'barrier') {
+        // The chip8 board advances physical pad events before the first
+        // monitored clock. Its complete boot is checked in processors.test.
+        await page.waitForFunction(() => /[1-9][\d,]* pad events/.test(
+          document.querySelector('#processorDisplay')?.textContent ?? ''
+        ), undefined, { timeout: 90000 });
+      } else if (isProcessor(demo.runner)) {
+        // A short guest can already be complete at the first observation.
+        await page.waitForSelector('#processorDisplay [data-status=passed]', { timeout: 65000 });
+      } else {
+        await running(page);
+      }
       assert.match((await page.textContent('#traceStatus'))!, /^Trace disabled/);
       assert.ok((await page.innerText('.map-info')).includes(demo.title));
-      if (demo.id === 'keyboard') {
+      if (isProcessor(demo.runner)) {
+        assert.equal(await page.isVisible('#processorDisplay'), true);
+        assert.equal(await page.getAttribute('#executionState', 'data-state'),
+          demo.id === 'barrier' ? 'Running' : 'Complete');
+      } else if (demo.id === 'keyboard') {
         await page.click('#apple2TextScreen');
         await page.keyboard.type('circt 123!');
         await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.split('\n')[4].startsWith('CIRCT 123!'));
@@ -211,6 +227,7 @@ test('hardware demos boot the selected board without external game media and acc
         await page.getByRole('button', { name: 'Send line' }).waitFor();
         await page.setViewportSize({ width: 1280, height: 720 });
       } else {
+        assert.equal(demo.id, 'linux');
         await page.waitForFunction(() => document.querySelector('#eventLog')!.textContent!.includes('linux_bootstrap.bin'));
       }
     }
