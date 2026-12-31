@@ -83,14 +83,20 @@ See assets/ao486/system_licenses/NOTICE.txt, assets/ao486/LICENSE, LICENSE
 and tools/ao486/system/rtl/README.md for source and licensing notes.
 
 Use Python 3.9+, GHDL 5.0.1 with synthesis support, Verilator {VERILATOR_VERSION},
-Emscripten 4.0.12, Ruby 3.3.9 and CIRCT firtool-1.143.0. The SDK and its
-host and runtime dependencies are pinned by this workspace snapshot:
-https://github.com/circtio/circt-workspace/tree/bac018ae4a8233793675a0873113b1cb3861cd56
-Use its package submodules and follow the Ruby SDK setup instructions:
-https://github.com/circtio/circt-rb/tree/1c8c5ac1cb3855ac1a6798700a604b204e39dab7
+Emscripten 4.0.12, Ruby 3.3.9 and CIRCT firtool-1.162.0. From the parent
+directory of ao486-system/ check out the SDK and its dependencies.
 
-Run inside ao486-system/ with the installed SDK bundle:
-export BUNDLE_GEMFILE=/path/to/circt-workspace/packages/circt-rb/Gemfile
+git clone https://github.com/circtio/circt-host.git
+git -C circt-host checkout --detach dc5c6733eb546b9bc50dea17fb642adb38acc387
+git clone https://github.com/circtio/circt-runtime.git
+git -C circt-runtime checkout --detach 173071bb2db074ad3d11370dc509049cd7c57894
+git clone https://github.com/circtio/circt-rb.git
+git -C circt-rb checkout --detach a154db354537d0cd3a1f9710c6b9bf9e433517d1
+
+Follow circt-rb/README.md for native prerequisites and CIRCT_ROOT.
+(cd circt-rb && bundle install)
+export BUNDLE_GEMFILE="$PWD/circt-rb/Gemfile"
+cd ao486-system
 python3 tools/ao486/system/build.py --workspace . --reference reference --wasm
 
 This compiles examples/ao486/raised from the archive. The files under
