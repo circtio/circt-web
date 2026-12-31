@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { views } from '../../../../app/components/overview/lib/catalog';
 import { GameBoyPad } from '../../../../app/components/gameboy/lib/controls';
 
 import {
@@ -192,6 +193,25 @@ test('terminalHelpText includes command list', () => {
   assert.match(help, /irb\|mirb <ruby-code>/);
   assert.match(help, /mirb\s+\(start interactive mirb session\)/);
   assert.match(help, /memory reset \[vector\]/);
+});
+
+test('help and usage errors match the simulator views and browser engines', async () => {
+  const { controller } = createControllerHarness();
+  const help = await controller.executeCommand('help');
+  const tabs = 'tab <system|hierarchy|schematic|memory|waveforms|editor>';
+  const backends = 'backend <interpreter|compiler|arcilator|verilator>';
+  for (const line of [tabs, backends, 'runner <id> [load|select]']) {
+    assert.ok(help.includes(line), line);
+  }
+  for (const [name, id] of Object.entries(views)) {
+    assert.ok(tabs.split(/[<|>]/).includes(name), name);
+    assert.equal(await controller.executeCommand('tab ' + name), 'tab=' + id);
+  }
+  await assert.rejects(controller.executeCommand('tab missing'), { message: 'Usage: ' + tabs });
+  await assert.rejects(controller.executeCommand('backend missing'), { message: 'Usage: ' + backends });
+  await assert.rejects(controller.executeCommand('runner missing'), /\[load\|select\]/);
+  assert.equal(await controller.executeCommand('runner apple2 select'), 'runner selected: apple2');
+  assert.equal(await controller.executeCommand('runner apple2'), 'runner loaded: apple2');
 });
 
 test('submitInput executes status and appends output', async () => {

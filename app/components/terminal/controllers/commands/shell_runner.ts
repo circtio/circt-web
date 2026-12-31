@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { parseBooleanToken } from '../../lib/tokens';
+import { BACKEND_USAGE, RUNNER_MODE, TAB_USAGE } from '../helpers/parse';
 
 function terminalSupportsUartPassthrough(state: unknown) {
   const keyboard = state?.apple2?.ioConfig?.keyboard || {};
@@ -80,7 +81,7 @@ export async function handleShellRunnerCommand({ cmd, tokens, context }: unknown
   if (cmd === 'tab') {
     const tabId = helpers.parseTabToken(tokens[0], dom.tabPanels);
     if (!tabId) {
-      throw new Error('Usage: tab <system|hierarchy|schematic|memory|waveforms|editor>');
+      throw new Error('Usage: ' + TAB_USAGE);
     }
     actions.setActiveTab(tabId);
     return `tab=${tabId}`;
@@ -91,7 +92,7 @@ export async function handleShellRunnerCommand({ cmd, tokens, context }: unknown
     if (!runnerId) {
       const runnerIds = Object.keys(runnerPresets || {}).sort();
       const usageTarget = runnerIds.length ? `<${runnerIds.join('|')}>` : '<id>';
-      throw new Error(`Usage: runner ${usageTarget} [load]`);
+      throw new Error(`Usage: runner ${usageTarget} ${RUNNER_MODE}`);
     }
     actions.setRunnerPresetState(runnerId);
     if (dom.runnerSelect) {
@@ -110,7 +111,7 @@ export async function handleShellRunnerCommand({ cmd, tokens, context }: unknown
   if (cmd === 'backend') {
     const backendId = helpers.parseBackendToken(tokens[0], backendDefs);
     if (!backendId) {
-      throw new Error('Usage: backend <interpreter|jit|compiler>');
+      throw new Error('Usage: ' + BACKEND_USAGE);
     }
     if (dom.backendSelect) {
       dom.backendSelect.value = backendId;
