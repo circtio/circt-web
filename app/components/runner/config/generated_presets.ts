@@ -2,7 +2,7 @@
 export const GENERATED_RUNNER_PRESETS = Object.freeze({
   "cpu": {
     "id": "cpu",
-    "label": "CPU (examples/8bit/hdl/cpu)",
+    "label": "CPU8",
     "simIrPath": "./assets/fixtures/cpu/ir/cpu_lib_hdl.json",
     "explorerIrPath": "./assets/fixtures/cpu/ir/cpu_hier.json",
     "sourceBundlePath": "./assets/fixtures/cpu/ir/cpu_sources.json",
@@ -96,7 +96,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
   },
   "mos6502": {
     "id": "mos6502",
-    "label": "MOS 6502 CPU Runner",
+    "label": "MOS 6502",
     "simIrPath": "./assets/fixtures/mos6502/ir/mos6502.json",
     "explorerIrPath": "./assets/fixtures/mos6502/ir/mos6502_hier.json",
     "sourceBundlePath": "./assets/fixtures/mos6502/ir/mos6502_sources.json",
@@ -172,7 +172,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
   },
   "apple2": {
     "id": "apple2",
-    "label": "Apple II System Runner",
+    "label": "Apple II",
     "simIrPath": "./assets/fixtures/apple2/ir/apple2.json",
     "explorerIrPath": "./assets/fixtures/apple2/ir/apple2_hier.json",
     "sourceBundlePath": "./assets/fixtures/apple2/ir/apple2_sources.json",
@@ -251,7 +251,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
   },
   "gameboy": {
     "id": "gameboy",
-    "label": "Game Boy System Runner",
+    "label": "Game Boy",
     "simIrPath": "./assets/fixtures/gameboy/ir/gameboy.json",
     "explorerIrPath": "./assets/fixtures/gameboy/ir/gameboy_hier.json",
     "sourceBundlePath": "./assets/fixtures/gameboy/ir/gameboy_sources.json",
@@ -341,7 +341,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
   },
   "riscv": {
     "id": "riscv",
-    "label": "RISC-V xv6 Runner",
+    "label": "RISC-V · xv6",
     "simIrPath": "./assets/fixtures/riscv/ir/riscv.json",
     "explorerIrPath": "./assets/fixtures/riscv/ir/riscv_hier.json",
     "sourceBundlePath": "./assets/fixtures/riscv/ir/riscv_sources.json",
@@ -442,7 +442,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
   },
   "riscv_linux": {
     "id": "riscv_linux",
-    "label": "RISC-V Linux Runner",
+    "label": "RISC-V · Linux",
     "simIrPath": "./assets/fixtures/riscv_linux/ir/riscv_linux.json",
     "explorerIrPath": "./assets/fixtures/riscv_linux/ir/riscv_linux_hier.json",
     "sourceBundlePath": "./assets/fixtures/riscv_linux/ir/riscv_linux_sources.json",

@@ -18,7 +18,7 @@ async function loadCpuRunner(page: Page) {
 
   await page.waitForFunction(() => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';
-    return text.includes('CPU (examples/8bit/hdl/cpu)');
+    return text.includes('CPU8');
   }, null, { timeout: 120000 });
 
   await page.waitForFunction(() => {

@@ -53,7 +53,7 @@ async function loadRiscvRunnerOnCompiler(page: Page) {
 
   await page.waitForFunction(() => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';
-    return text.includes('RISC-V xv6 Runner') && text.includes('Compiler');
+    return text.includes('RISC-V · xv6') && text.includes('Compiler');
   }, null, { timeout: 120000 });
 
   await page.waitForFunction(() => {

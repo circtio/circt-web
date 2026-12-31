@@ -99,7 +99,7 @@ export async function openSettings(page: Page) {
 export async function waitForApple2Startup(page: Page): Promise<void> {
   await page.waitForFunction(() => {
     const status = document.querySelector('#runnerStatus')?.textContent || '';
-    return status.includes('Apple II System Runner')
+    return status.includes('Apple II')
       && !!document.querySelector('#runnerSelect:enabled')
       && !!document.querySelector('#loadRunnerBtn:enabled');
   }, null, { timeout: 120000 });

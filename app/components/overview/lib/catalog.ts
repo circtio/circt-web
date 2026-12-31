@@ -29,7 +29,7 @@ export const boards = {
     screen: 'xv6 console', note: 'The CPU boots xv6 from RAM. The serial port connects the shell to this console.' },
   riscv_linux: { name: 'RISC-V · Linux', cpu: 'RV32', input: 'UART RX', memory: 'Memory', display: 'UART TX',
     screen: 'Linux console', note: 'The bootstrap starts Linux on RV32. The kernel writes boot messages to the serial port.' },
-  generic: { name: 'Generic IR', cpu: 'Logic', input: 'Inputs', display: 'Outputs',
+  generic: { name: 'Custom design', cpu: 'Logic', input: 'Inputs', display: 'Outputs',
     screen: 'Model ports', note: 'The map samples an input, an internal signal and an output from your design. Open the schematic for individual nets.' }
 };
 export type Runner = keyof typeof boards;

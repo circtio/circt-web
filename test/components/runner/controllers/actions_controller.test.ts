@@ -111,7 +111,7 @@ test('loadRunnerPreset applies preset preferred backend before simulator initial
   const { controller, dom, calls } = createHarness({
     getRunnerPreset: () => ({
       id: 'apple2',
-      label: 'Apple II System Runner',
+      label: 'Apple II',
       usesManualIr: true,
       preferredTab: 'ioTab',
       preferredBackend: 'compiler'

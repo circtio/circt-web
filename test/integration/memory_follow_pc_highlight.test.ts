@@ -37,7 +37,7 @@ test('memory follow-pc auto-scrolls and changed bytes are temporarily highlighte
   await page.click('#loadRunnerBtn');
   await page.waitForFunction(() => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';
-    return text.includes('MOS 6502 CPU Runner');
+    return text.includes('MOS 6502');
   }, null, { timeout: 120000 });
 
   await page.click('[data-tab="memoryTab"]');

@@ -188,7 +188,7 @@ test('Apple II initializes and clocks its WASM only in a simulation worker', { t
   await page.click('#loadRunnerBtn');
   await page.waitForFunction(() => window.clockProbe.modules.length === 3 &&
     !!document.querySelector('#loadRunnerBtn:enabled') &&
-    document.querySelector('#runnerStatus')?.textContent?.includes('CPU (examples/8bit/hdl/cpu)'));
+    document.querySelector('#runnerStatus')?.textContent?.includes('CPU8'));
   await page.evaluate(() => window.releaseClock!());
   await step(page, 23);
   assert.equal(await page.evaluate(() => window.clockProbe.pageClocks), 0);
@@ -233,7 +233,7 @@ test('manual IR breaks on the first matching edge and exports that trace from th
   await page.click('#loadRunnerBtn');
   await page.waitForFunction(() => window.clockProbe.modules.length === 2 &&
     !!document.querySelector('#loadRunnerBtn:enabled') &&
-    document.querySelector('#runnerStatus')?.textContent?.includes('Generic IR Runner'));
+    document.querySelector('#runnerStatus')?.textContent?.includes('Custom design'));
   await page.click('#tab-vcdTab');
   await page.click('#traceStartBtn');
   await page.waitForFunction(() => document.querySelector('#traceStatus')?.textContent?.includes('Trace enabled'));

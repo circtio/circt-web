@@ -14,7 +14,7 @@ async function switchInterpreterBackend(page: Page) {
     const runner = document.querySelector('#runnerStatus')?.textContent || '';
     const sim = document.querySelector('#simStatus')?.textContent || '';
     return !!document.querySelector('#loadRunnerBtn:enabled') && backend === 'interpreter'
-      && runner.includes('CPU (examples/8bit/hdl/cpu)')
+      && runner.includes('CPU8')
       && runner.includes('Interpreter')
       && sim.includes('Cycle 0');
   }, null, { timeout: 120000 });
@@ -32,7 +32,7 @@ async function loadCpuRunner(page: Page) {
   await page.click('#loadRunnerBtn');
   await page.waitForFunction(() => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';
-    return !!document.querySelector('#loadRunnerBtn:enabled') && text.includes('CPU (examples/8bit/hdl/cpu)');
+    return !!document.querySelector('#loadRunnerBtn:enabled') && text.includes('CPU8');
   }, null, { timeout: 120000 });
   await page.waitForFunction(() => {
     const text = document.querySelector('#simStatus')?.textContent || '';
