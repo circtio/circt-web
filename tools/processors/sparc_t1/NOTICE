@@ -1,0 +1,12 @@
+OpenSPARC T1 · eight-core chip8 diagnostic
+
+Copyright (c) 2006 Sun Microsystems, Inc. All Rights Reserved.
+The standalone WebAssembly model is distributed under the GNU General
+Public License version 2 without warranty. See COPYING in this directory.
+See the individual files in source.tar.gz for additional notices.
+
+On 2026-12-30 circtio translated the chip8 design to Ruby. The web board
+added on 2026-12-31 runs Sun's tso_fs8cvs program with the physical pad
+and DDR2 environment, and observes W-stage events and final L2 data.
+The source archive includes editable Ruby, generated SystemVerilog, guest
+assembly, the board adapter and instructions to rebuild the module.

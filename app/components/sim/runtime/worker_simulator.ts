@@ -56,7 +56,9 @@ export class WorkerSimulator {
     const pending = this.advancing = this.execute({ type: 'advance', ...batch });
     try {
       const { execution } = await pending;
-      if (!execution?.cycles_run && !execution?.finished && !execution?.sourceHit) throw new Error('Simulation worker did not advance');
+      if (!execution?.cycles_run && !execution?.finished && !execution?.sourceHit && !execution?.pendingClock) {
+        throw new Error('Simulation worker did not advance');
+      }
       this.finished = execution.finished;
       return execution;
     } finally {
@@ -65,6 +67,8 @@ export class WorkerSimulator {
   }
 
   get programPCs() { return this.latest?.programPCs; }
+  get processorVariant() { return this.latest?.processorVariant; }
+  get dlaMemory() { return this.latest?.dlaMemory; }
 
   async loadProgram(program: MachineProgram) {
     this.resetEpoch++;
@@ -74,11 +78,11 @@ export class WorkerSimulator {
     this.finished = undefined;
   }
 
-  async reset(releaseCycles?: number) {
+  async reset(releaseCycles?: number, variant?: number) {
     // Invalidate any multipart step immediately, before its outstanding
     // fragment can schedule work behind this reset.
     this.resetEpoch++;
-    const result = await this.io({ type: 'reset', releaseCycles });
+    const result = await this.io({ type: 'reset', releaseCycles, ...(variant == null ? {} : { variant }) });
     if (result.error) throw new Error(result.error);
     this.finished = undefined;
   }

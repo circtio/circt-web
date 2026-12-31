@@ -1,0 +1,68 @@
+{
+  "id": "sparc_t1",
+  "top": "OpenSPARCT1",
+  "design": "OpenSPARCT1",
+  "revision": "cd7329b3334928e865d70918eabaf988c33e7fd6",
+  "frontend": "ruby",
+  "lowering": "firrtl",
+  "verilator": "5.048",
+  "rtl": {
+    "OpenSPARCT1.fir": "c3a0e9e3d6ec90c85dcf486647aa065969939c0c2f47adda68433107042b01de",
+    "OpenSPARCT1.sv": "de960b1218a6cdb76b5ba78c4c5bd735da72918e6cdac3cbd10b572e5e6b92a2"
+  },
+  "guest": {
+    "diag.s": "4534d749d74b7fbc3076a6b868c5c95ebba3d924f52c1548f4700ba128fb4f92",
+    "diagnostic.json": "d16a2e1323854db32efc41dcfc0b886f25a9831a6f7fb86b3a2b4d6fc55baaa0",
+    "load.txt": "0c954d65ea1bb8c76c599b9f17a7714d20525813a8d57e28756d1b6045b64cf4",
+    "program.txt": "86865713315eebc5473b0528cd1836e48dffc6960ea0382bbc889d0b36990bfc",
+    "tso_false_sharing_8c_veryshort.s": "aba7c94a03d25fcc5fdd19f3881b71c11bbe0c6caecfa18bf0b59dda19e95950"
+  },
+  "web": {
+    "adapter.cpp": "1aa01d5f33915d6a443ba44bc0eb20a83d7c649df29b43038e71a161d50cb5ef",
+    "compat.cpp": "9dfcdb707c0b184583ab82f2cecf0570d35a460b3a6585ffa7084293bb357007",
+    "rebuild.py": "db1c373741d8613278749f434e15a08a99e3a1590c52741d6a3761e9fb524e19",
+    "BUILD.txt": "cb47e73a4880c55d40d63c89c62b1bc4458643b44cb60103150966726cfa052a",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109",
+    "sparc_t1/NOTICE": "0d5238a3c4497c33f856fccf79189c398a30abddb77fe1f3c86158528d93c7ec",
+    "sparc_t1/board.hpp": "adec56eb590c8ad201c504f7ef0f4de234b9bdb80c2edc87fa02daf87bf6cdbd",
+    "sparc_t1/pins.def": "2a05ad08a4e2d6dba0a7f07d9aee95fc06b3fa4bc0465f5f14ca4cb802ed6707",
+    "sparc_t1/readback.hpp": "39393a40fdab74cfcffdaaacc846c72acf0384371b13e3997f01edd5bb173960",
+    "sparc_t1/tso_false_sharing_8c_veryshort.s": "aba7c94a03d25fcc5fdd19f3881b71c11bbe0c6caecfa18bf0b59dda19e95950"
+  },
+  "notices": {
+    "NOTICE": "0d5238a3c4497c33f856fccf79189c398a30abddb77fe1f3c86158528d93c7ec",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "LICENSE.web": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76",
+    "LICENSE.workspace": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76",
+    "COPYING": "f7ef1ff86c3dd803b751856bea588fe8d006afc347650722f78cc97adfba979b"
+  },
+  "workspace": {
+    "design": "raised",
+    "sha256": "fc50698114ff597cc5682a4a2da0f894d19067f203fd3638208c8748b8ad9138",
+    "drivers": {
+      "simulation/chip8.hpp": "6459758b244cda26d93ddfc2f97b5686251ef2d85a76c20a63ffa199363f92bf",
+      "simulation/l2/preload.hpp": "8138a847e9bbe14f713b466ceb36b196e68f222d127b3b9255a6ea56190b7333",
+      "simulation/physical/board.hpp": "e847f24f98549af76198d7c9ad5d128bf41ca032390f2186982fe5f33bffd55e",
+      "simulation/physical/boot_memory.hpp": "2b5d013bbc19724fbd024317c5fe64266ef41369e60403dab5534dcc16ecece6",
+      "simulation/physical/dram_image.hpp": "2e1ac15d2608e29f0b3bc489ec7781ae8a396be12b46f1350ba33de722dfdf50",
+      "simulation/physical/pll.hpp": "b43d0f946f456783ca8920b9113524ce958c75b0e8078ad937c7eac7a7998bc8",
+      "simulation/physical/ssi.hpp": "b516ec1a03b68cc303c016d0b2d3b55fd3fc5cfbe3128d6a6b26345b8c965bbc",
+      "simulation/l2/raised.vlt": "507ad782bb7df1d524e146f0980d8b03ae9743172f1785cb7c64294b60792e8e"
+    }
+  },
+  "packaging": {
+    "hierarchy.py": "92411e22a73f9b5892656896aba77766f37652f40f56f9f799269becabfd60f9",
+    "stage.py": "069bf40907b672ae2d2df899de9140b771ee97af9697a5f5a2197f495e5b341f",
+    "package.py": "9db57c5d19b4b7d992c6de4e0d1a9dbf4c02594dfe948a235aafea8ea344aace",
+    "chip8.rb": "06d3c1f59fedc3b33e1cbf79785e93a0afb220819ec9d1d8cdf62d1c29fec987",
+    "record.py": "5bc58bad686fcd210cd81ded2a4b90bcbdda0786604062f71c2d12b76f88d499"
+  },
+  "assets": {
+    "path": "./assets/pkg/sparc_t1_verilator.wasm",
+    "sha256": "b07fe4568877358abfbcf80f541409ef83fe1a4f9e5c6d70b594094449516240",
+    "pins": "70b239d19b188846cbc950d5538f89c56fca1a121d78131cbc454415cc3fd7c0",
+    "hierarchy": "bd9020ba6bbec48b47b63294195902e83be0ef5c816369aced5716d5203b4b62",
+    "source": "5ab0f19f3fe4bf8c010dc069c5b168b1d3034d27b626a06621dd9ffdd55de3a5"
+  }
+}

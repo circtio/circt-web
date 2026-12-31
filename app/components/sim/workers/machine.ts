@@ -1,4 +1,6 @@
 import { SparcBoard } from '../../sparc64/board';
+import { ProcessorBoard } from '../../processors/board';
+import { experiments, isProcessor } from '../../processors/experiments';
 import { Ao486Pc, pcCounters } from '../../ao486/pc';
 import { isAo486Runner } from '../../ao486/preset';
 import { Ao486System } from '../../ao486/system';
@@ -20,6 +22,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
   let probe: ReturnType<typeof programClock> | undefined;
   let pc: Ao486Pc | Ao486System | undefined;
   let sparc: SparcBoard | undefined;
+  let processor: ProcessorBoard | undefined;
   let keyboard: Apple2Keyboard | undefined;
   let syncInstruction: (() => void) | undefined;
   const io = {
@@ -43,7 +46,14 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
   async function boot(): Promise<MachineMetadata> {
     const log: string[] = [];
     const watches: string[] = [];
-    if (init.preset.id === 'sparc64') {
+    if (isProcessor(init.preset.id)) {
+      const id = init.preset.id;
+      processor = new ProcessorBoard(sim, id, init.preset.variant);
+      io.enabled = true;
+      watches.push(...io.ioConfig.watchSignals);
+      runLimit = debugLimit = experiments[id].batch;
+      log.push(experiments[id].label + ' ready. Reset restarts the selected experiment.');
+    } else if (init.preset.id === 'sparc64') {
       sparc = new SparcBoard(sim);
       io.enabled = true;
       watches.push(...io.ioConfig.watchSignals);
@@ -99,6 +109,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
   let uartLength = -1;
 
   async function install(image: MachineProgram): Promise<MachineResult> {
+    if (processor) return { ok: false, error: 'This model runs a built-in workload. Choose a demo in System.' };
     const trace = sim.trace_enabled();
     let next = sim;
     try {
@@ -169,6 +180,12 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
       }
     };
     captureIo(frame);
+    if (processor) frame.processorVariant = processor.variant;
+    if (init.preset.id === 'nvdla') {
+      // Sample the same AXI memory the board just clocked. This keeps
+      // pixels, write coverage and the clock counter on one worker frame.
+      frame.dlaMemory = sim.memory_read(0, experiments.nvdla.memory.addressSpace);
+    }
     return frame;
   }
 
@@ -188,8 +205,15 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
     if (initial) return { ...out, sourceHit: initial };
     while (out.cycles_run < count) {
       const ticks = stops.length || check || syncInstruction ? 1 : count - out.cycles_run;
-      const runner = io.enabled && !keyboard && !pc && !sparc && sim.runner_run_cycles(ticks, key ?? 0, key != null && !out.key_cleared);
-      if (sparc) {
+      const runner = io.enabled && !keyboard && !pc && !sparc && !processor &&
+        sim.runner_run_cycles(ticks, key ?? 0, key != null && !out.key_cleared);
+      if (processor) {
+        const ran = processor.run(ticks, !!interactive);
+        out.cycles_run += ran;
+        sim.captureTraceIfEnabled();
+        if (processor.finished) return { ...out, finished: processor.finished };
+        if (ran < ticks) return { ...out, pendingClock: !out.cycles_run };
+      } else if (sparc) {
         out.cycles_run += sparc.run(ticks);
         sim.captureTraceIfEnabled();
         if (sparc.finished) {
@@ -249,6 +273,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
       case 'boot': return { metadata: await boot(), snapshot: snapshot() };
       case 'program': return install(command.program);
       case 'input': {
+        if (processor) return { ok: false };
         if (pc) {
           for (const key of command.bytes) pc.enqueue(key);
           return { snapshot: snapshot() };
@@ -276,8 +301,8 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
           ? readMemoryWindow(read, offset, length, addressSpace) : read(offset, length) };
       }
       case 'write': {
-        // Preserve W1's guest-owned framebuffer and never bypass the AO486 HDL cache.
-        if (sparc || pc instanceof Ao486System) return { ok: false };
+        // Keep guest-owned results read-only and never bypass the AO486 HDL cache.
+        if (processor || sparc || pc instanceof Ao486System) return { ok: false };
         const ok = pc ? pc.write(command.address, Uint8Array.of(command.value))
           : sim.memory_write_byte(command.address, command.value, { mapped: command.mapped });
         if (program && ok && command.address >= program.address && command.address < program.address + program.bytes.length) {
@@ -287,7 +312,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
         return { ok, snapshot: snapshot() };
       }
       case 'load': {
-        if (sparc || pc instanceof Ao486System) return { ok: false };
+        if (processor || sparc || pc instanceof Ao486System) return { ok: false };
         const ok = pc ? !command.rom && pc.write(command.offset, command.bytes)
           : command.rom ? sim.runner_load_rom(command.bytes, command.offset)
           : sim.memory_load(command.bytes, command.offset, { isRom: false });
@@ -296,7 +321,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
         return { ok, snapshot: snapshot() };
       }
       case 'resetVector': {
-        const ok = !(pc instanceof Ao486System) && sim.runner_set_reset_vector(command.address);
+        const ok = !processor && !(pc instanceof Ao486System) && sim.runner_set_reset_vector(command.address);
         if (ok && program) {
           program = probe = undefined;
           return { ok, snapshot: snapshot() };
@@ -318,7 +343,8 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
         if (retainsRiscvUart) sim.runner_riscv_clear_uart_tx();
         uartLength = -1;
         const enabled = sim.trace_enabled();
-        if (sparc) sparc.reset();
+        if (processor) processor.reset(command.variant);
+        else if (sparc) sparc.reset();
         else if (pc instanceof Ao486System) pc.reset();
         else if (command.releaseCycles == null) sim.reset();
         else resetBoard(sim, command.releaseCycles);

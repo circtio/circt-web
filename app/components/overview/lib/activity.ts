@@ -1,4 +1,5 @@
 import { isAo486Runner } from '../../ao486/preset';
+import { isProcessor } from '../../processors/experiments';
 import { canSamplePin, type SnapshotSource } from '../../sim/runtime/backend_defs';
 
 /** A sample is a view of the latest accepted machine state, never an instruction trace. */
@@ -247,6 +248,41 @@ export class ActivitySampler {
         this.display = new Meter('Verified rows', 32, () => (stores() ?? 0) & 2 ? result() : null);
         break;
       }
+      case 'nvdla':
+        this.input = meter('Kernel', 2, 'filter');
+        this.cpu = meter('CSB writes', 8, 'csb_writes');
+        this.memory = meter('Last write', 32, 'last_write');
+        this.bus = meter('AXI reads', 16, 'reads');
+        this.display = meter('Checked bytes', 10, 'checked');
+        break;
+      case 'sparc_t2':
+        this.input = meter('Enabled', 8, 'enabled');
+        this.cpu = meter('Pick mask', 8, 'pick');
+        this.memory = meter('Last address', 32, 'wb_address');
+        this.bus = meter('Dual picks', 16, 'dual_picks');
+        this.display = meter('Inverted', 8, 'inverted');
+        break;
+      case 'a2o':
+        this.input = meter('Chains', 3, 'chains');
+        this.cpu = meter('Completion PC', 22, 'pc');
+        this.memory = meter('Last address', 32, 'wb_address');
+        this.bus = meter('Transfers', 16, 'requests');
+        this.display = meter('Product', 32, 'result');
+        break;
+      case 'boom':
+        this.input = meter('Pattern', 32, 'pattern');
+        this.cpu = meter('Commits', 16, 'commits');
+        this.memory = meter('Last address', 32, 'tl_address');
+        this.bus = meter('Requests', 16, 'requests');
+        this.display = meter('Count', 32, 'result');
+        break;
+      case 'sparc_t1':
+        this.input = meter('At barrier', 32, 'arrived');
+        this.cpu = meter('W-stage samples', 32, 'retired');
+        this.memory = meter('Translated stores', 8, 'stores');
+        this.bus = meter('DRAM reads', 32, 'dram_reads');
+        this.display = meter('Good traps', 32, 'good');
+        break;
       case 'ao486_cpu':
       case 'ao486': {
         this.cpu = meter('EIP', 32, 'trace_wr_eip');
@@ -318,6 +354,12 @@ export class ActivitySampler {
       : operation === 'read' || this.runner === 'apple2' || ao486 ? this.dataIn() : null;
     this.cpu.observe(first, fade);
     this.memory.observe(first, fade);
+    if (isProcessor(this.runner)) {
+      this.input.observe(first, fade);
+      this.bus.observeCount(first, fade);
+      this.display.observe(first, fade);
+      return view;
+    }
     if (this.runner === 'sparc64') {
       this.cpu1.observe(first, fade);
       this.bus.observeCount(first, fade);

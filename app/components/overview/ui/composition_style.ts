@@ -24,6 +24,9 @@ export const COMPOSITION_STYLE = `
   #systemIO .io-display-panel { flex: 1; min-height: max(264px, calc(var(--panel-height) - 84px)); }
   #systemIO.span-row .io-display-panel { min-height: clamp(330px, 57vh, 840px); }
   #systemIO:has(#systemController[hidden]):has(#systemSound[hidden]) .io-display-panel { min-height: var(--panel-height); }
+  #ioTab:not(.is-inset) #systemIO .io-display-panel:has(#processorDisplay:not([hidden])) {
+    min-height: max(470px, var(--panel-height));
+  }
   #systemIO .io-keyboard-panel { min-height: 46px; padding: 6px 12px; border: 0; }
   #systemIO .keyboard-hint { text-wrap: balance; }
   #systemIO .board-heading, #systemMap .board-heading, .panel-heading {

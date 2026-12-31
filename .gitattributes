@@ -2,6 +2,13 @@
 # Keep all packed assets byte-identical on checkouts with core.autocrlf.
 assets/pkg/*.data binary
 assets/pkg/*.wasm binary
+assets/processors/** -text
+assets/processors/**/*.tar.gz binary
+tools/processors/** text eol=lf
+# Upstream notices and the Sun diagnostic are distributed byte for byte.
+tools/processors/sparc_t1/tso_false_sharing_8c_veryshort.s -text whitespace=-blank-at-eol,-blank-at-eof
+assets/processors/sparc_t1/tso_false_sharing_8c_veryshort.s.txt whitespace=-blank-at-eol,-blank-at-eof
+assets/processors/nvdla/LICENSE whitespace=-blank-at-eol,-blank-at-eof
 assets/fixtures/**/*.checkpoints binary
 widgets/models/*.rhdp binary
 widgets/fonts/*.woff2 binary

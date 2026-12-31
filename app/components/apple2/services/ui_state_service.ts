@@ -64,9 +64,11 @@ export function createApple2UiStateService({
     setDomProperty(dom.toggleColor, 'disabled', !active || !supportsColor || !state.apple2.displayHires);
     setDomProperty(dom.toggleSound, 'checked', !!state.apple2.soundEnabled);
     setDomProperty(dom.toggleSound, 'disabled', !active || !supportsSound);
-    setDomProperty(dom.apple2TextScreen, 'hidden', canvas || (active && (displayMode === 'gameboy' || displayMode === 'sparc64')));
+    setDomProperty(dom.apple2TextScreen, 'hidden', canvas ||
+      (active && (displayMode === 'gameboy' || displayMode === 'sparc64' || displayMode === 'processor')));
     setDomProperty(dom.apple2HiresCanvas, 'hidden', !canvas);
     const notice = ioConfig.api === 'gameboy' ? gameBoyNotice
+      : ioConfig.api === 'processor' ? 'Read-only experiment. Reset to run the selected program again.'
       : ioConfig.api === 'sparc64' ? sparcNotice : ioConfig.api === 'ao486_system' ? ao486Notice : '';
     if (notice !== activeNotice) {
       for (const control of disabledControls) control.disabled = false;

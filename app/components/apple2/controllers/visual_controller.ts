@@ -177,7 +177,7 @@ export function createApple2VisualController({
     );
 
     // The Game Boy panel draws its hardware LCD on VBlank and paused steps.
-    if (displayMode === 'gameboy') return;
+    if (displayMode === 'gameboy' || displayMode === 'processor') return;
 
     const textConfig = ioConfig.display?.text || {};
     if (displayMode === 'uart') {

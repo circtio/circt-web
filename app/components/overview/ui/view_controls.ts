@@ -2,6 +2,7 @@ import type { RuntimeContext } from '../../../types/runtime';
 import type { ControllerRegistry } from '../../../types/services';
 import type { AppState } from '../../../types/state';
 import { isAo486Runner } from '../../ao486/preset';
+import { isProcessor } from '../../processors/experiments';
 import { isSerial, type Runner } from '../lib/catalog';
 import { LivePanels } from './live_panels';
 import { SoundPanel } from './sound_panel';
@@ -72,7 +73,7 @@ export class ViewControls {
     element('inputName').textContent = isAo486Runner(runner) ? 'PC keyboard'
       : isSerial(runner) ? 'Serial console' : 'Keyboard';
     for (const control of this.choices) {
-      control.disabled = (control.value === 'controller' && ['sparc64', 'generic'].includes(runner))
+      control.disabled = (control.value === 'controller' && (isProcessor(runner) || ['sparc64', 'generic'].includes(runner)))
         || (control.value === 'sound' && !this.sound.supported)
         || (control.value === 'memory' && runner === 'generic');
       control.parentElement!.title = control.disabled ? 'Unavailable on this machine' : '';

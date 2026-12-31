@@ -1,0 +1,53 @@
+{
+  "id": "sparc_t2",
+  "top": "t2",
+  "design": "t2",
+  "revision": "62b33458c0e9503285c7c334b8eed7696592e571",
+  "frontend": "ruby",
+  "lowering": "firrtl",
+  "verilator": "5.048",
+  "rtl": {
+    "t2.fir": "7f88b3d00555adf4c9e6f58ceddc42ad930085821f136d7d1f72b5de5b4424b7",
+    "t2.sv": "fc1eac5610a2d72c28271124d3757aa4b4a7b86b750f8f8467355897d87d6100"
+  },
+  "guest": {
+    "t2.bin": "703e3e8bd2a45c41ae85a8f19a74638b430a19e80c622d3dee9eec6c6298bc1c",
+    "t2.s": "b29132aa90019cdf9b0ee659cde089bdfe5faf3719d2078ebaa3913dfe189879"
+  },
+  "web": {
+    "adapter.cpp": "1aa01d5f33915d6a443ba44bc0eb20a83d7c649df29b43038e71a161d50cb5ef",
+    "compat.cpp": "9dfcdb707c0b184583ab82f2cecf0570d35a460b3a6585ffa7084293bb357007",
+    "rebuild.py": "db1c373741d8613278749f434e15a08a99e3a1590c52741d6a3761e9fb524e19",
+    "BUILD.txt": "cb47e73a4880c55d40d63c89c62b1bc4458643b44cb60103150966726cfa052a",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109",
+    "sparc_t2/NOTICE": "e37d3ff7534cd4e8ac142d7010c491aa6cf19e2ce8b23e94e98213cc39a6f476",
+    "sparc_t2/board.hpp": "4105393599c6038047e6c26a2912984af163bef8dfa1a9dfeeaca5f7f8f3bb53",
+    "sparc_t2/pins.def": "bde3aeb836c078d3f4730096b5574f05a42386629a1f08f507af7f92e816f23a",
+    "sparc_t2/t2.s": "b29132aa90019cdf9b0ee659cde089bdfe5faf3719d2078ebaa3913dfe189879"
+  },
+  "notices": {
+    "NOTICE": "e37d3ff7534cd4e8ac142d7010c491aa6cf19e2ce8b23e94e98213cc39a6f476",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "LICENSE.web": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76",
+    "LICENSE.workspace": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76",
+    "COPYING": "dfb4d6ce450cc35bb44af1f1c9ad5518e6060caec1c6795eaebb27ee5644d4ac"
+  },
+  "workspace": {
+    "design": "system",
+    "sha256": "373614e43104d98638fa76147536cbe0c216c9e83d22cd1491594f55d98ebb4e",
+    "drivers": {}
+  },
+  "packaging": {
+    "hierarchy.py": "92411e22a73f9b5892656896aba77766f37652f40f56f9f799269becabfd60f9",
+    "stage.py": "069bf40907b672ae2d2df899de9140b771ee97af9697a5f5a2197f495e5b341f",
+    "package.py": "9db57c5d19b4b7d992c6de4e0d1a9dbf4c02594dfe948a235aafea8ea344aace"
+  },
+  "assets": {
+    "path": "./assets/pkg/sparc_t2_verilator.wasm",
+    "sha256": "fb5da036925d0a12efa63d9eaf4a988bc37e95b9131ba7ed68890bfc6004021d",
+    "pins": "a7be9a951d5905ff97d9e052deff80df8db9845ce81ff81040700304331fcddb",
+    "hierarchy": "efd1a3733c691e233b4239c033c69fb747e339f4746668dced8c63316f3e9586",
+    "source": "03a7d38ff4cd81eec42eca1342a0a1556dd2725679a95847d060f9f28f6a1d49"
+  }
+}

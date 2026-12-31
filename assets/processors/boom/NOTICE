@@ -1,0 +1,11 @@
+SonicBOOM v3 · one SmallBoomV3Config tile
+
+Copyright (c) 2012–2020, The Regents of the University of California.
+The BOOM, Chipyard, Rocket Chip and HardFloat licenses are included in
+this directory. See LICENSE, LICENSE.Chipyard, LICENSE.Berkeley,
+LICENSE.SiFive and LICENSE.HardFloat for individual terms.
+
+On 2026-12-31 circtio translated the configured tile to Ruby, supplied
+17 synchronous SRAM models and added a TileLink manager. The RV64
+program counts lit pixels. The source archive includes the board code,
+editable Ruby, notices, provenance, compiled input RTL and build scripts.

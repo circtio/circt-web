@@ -10,8 +10,24 @@ require 'stringio'
 require 'zlib'
 require_relative '../../tools/ao486/build'
 require_relative '../../tools/sparc64/build'
+require_relative '../../tools/processors/verify'
 
 RSpec.describe 'Web models built from raised Ruby' do
+  it 'detects an edited NVDLA register program or moved Ruby module without vendor RTL' do
+    Dir.mktmpdir do |tmp|
+      base = File.join(tmp, 'examples/nvdla')
+      FileUtils.mkdir_p(base)
+      %w[system simulation].each { |dir| FileUtils.cp_r(File.join(ROOT, 'examples/nvdla', dir), base) }
+      check = -> { ProcessorSources.verify!('nvdla', tmp) }
+      expect(&check).to output(/nvdla matches/).to_stdout
+
+      File.open(File.join(base, 'simulation/layer.hpp'), 'a') { |f| f.puts '// changed filter' }
+      expect(&check).to raise_error(/board driver changed/)
+      File.rename(File.join(base, 'system/nv_nvdla.rb'), File.join(base, 'system/moved.rb'))
+      expect(&check).to raise_error(/does not match the editable design/)
+    end
+  end
+
   %w[ao486 sparc64].each do |id|
     it "rejects a changed #{id} adapter, generator or pin file before compiling a design" do
       Dir.mktmpdir do |tmp|

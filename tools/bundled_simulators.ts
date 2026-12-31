@@ -3,6 +3,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { pipelinePreset } from "../app/components/rv32_pipeline/preset";
 import { sparcPreset } from "../app/components/sparc64/preset";
+import { processorIds } from "../app/components/processors/experiments";
+import { processorModels } from "../app/components/processors/models";
 import { ao486CpuPreset, ao486Preset } from "../app/components/ao486/preset";
 import { mediaPath } from "../app/components/ao486/media";
 import { loadMedia } from "./ao486/media";
@@ -49,14 +51,14 @@ export function hasBundledEntry(dist: string): boolean {
   }
 }
 
-// The W1 and both ao486 binaries have independent build recipes and digests.
+// Fixed boards have independent build recipes and digests.
 // Check the compiler string retained from verilated_config.h in every model,
 // including when a standalone web checkout has no compiler on PATH.
 export function hasBundledVerilator(web: string, pkg: string, inputs: Record<string, string>): boolean {
   const release = readFileSync(resolve(web, "tools/verilator.version"), "utf8").trim();
   if (!/^\d+\.\d{3}$/.test(release) || inputs.verilator !== release) return false;
   const binaries = ["apple2_verilator", "riscv_verilator", "gameboy_verilator",
-    "sparc64_verilator", "ao486_verilator", "ao486_system"];
+    "sparc64_verilator", "ao486_verilator", "ao486_system", ...processorIds.map(id => id + "_verilator")];
   return binaries.every(name => {
     const binary = resolve(pkg, name + ".wasm");
     if (!nonEmptyFile(binary)) return false;
@@ -192,6 +194,43 @@ export function hasBundledAo486(web: string, dist: string): boolean {
       ...licenses.map(name => `assets/ao486/system_licenses/${name}.txt`)])) return false;
     loadMedia(resolve(dist, mediaPath));
     return true;
+  } catch {
+    return false;
+  }
+}
+
+export function hasBundledProcessors(web: string, dist: string): boolean {
+  try {
+    return processorIds.every(id => {
+      const binding = processorModels[id];
+      const base = "assets/processors/" + id + "/";
+      const load = (name: string) => readFileSync(resolve(dist, base + name));
+      const metadata = load("provenance.json");
+      verifyDigest(metadata, binding.provenance, id + " provenance");
+      const record = JSON.parse(metadata.toString());
+      if (record.id !== id || record.frontend !== "ruby" || record.lowering !== "firrtl") return false;
+      const wasm = readFileSync(resolve(dist, binding.path));
+      if (hasLocalSourcePath(wasm)) return false;
+      verifyDigest(wasm, binding.sha256, id);
+      verifyDigest(load("source.tar.gz"), binding.source, id + " corresponding source");
+      verifyDigest(load("hierarchy.json"), binding.hierarchy, id + " hierarchy");
+      const pins = JSON.parse(load("ports.json").toString());
+      if (pins.name !== record.top) return false;
+      verifyDigest(Buffer.from(JSON.stringify(pins)), binding.pins, id + " pins");
+      for (const [name, hash] of Object.entries<string>({ ...record.web, ...record.packaging })) {
+        verifyDigest(readFileSync(resolve(web, "tools/processors", name)), hash, id + " " + name);
+      }
+      for (const [name, hash] of Object.entries<string>(record.notices)) {
+        verifyDigest(load(name), hash, id + " " + name);
+      }
+      for (const [name, hash] of Object.entries<string>(record.guest)) {
+        if ((name.endsWith(".s") && name !== "diag.s") || name === "layer.hpp") {
+          verifyDigest(load(name + ".txt"), hash, id + " " + name);
+        }
+      }
+      return sameFiles(web, dist, [binding.path, base + "provenance.json", base + "ports.json", base + "hierarchy.json",
+        base + "source.tar.gz", ...Object.keys(record.notices).map(name => base + name)]);
+    });
   } catch {
     return false;
   }

@@ -1,5 +1,7 @@
 import { ViewControls } from './ui/view_controls';
 import { renderPipeline } from '../rv32_pipeline/display';
+import { isProcessor } from '../processors/experiments';
+import { ProcessorDisplay } from '../processors/display';
 import { renderSparcDisplay } from '../sparc64/display';
 import { decodeSparcScreen } from '../sparc64/screen';
 import { guest } from '../sparc64/model';
@@ -41,6 +43,8 @@ export class SystemOverview {
   private readonly gliderView = byId('gliderDetail');
   private glider?: GliderDetail;
   private readonly pipeline = byId('pipelineDisplay');
+  private readonly processor = new ProcessorDisplay(byId('processorDisplay'),
+    byId<HTMLAnchorElement>('processorSource'), byId<HTMLAnchorElement>('processorAssembly'));
   private readonly sparc = byId('sparcDisplay');
   private readonly boot = byId('dosBoot');
   private readonly hardware = byId('dosHardware');
@@ -212,6 +216,7 @@ export class SystemOverview {
     const pc = isAo486Runner(this.runner);
     byId('apple2HiresCanvas').setAttribute('aria-label', pc ? 'VGA text display' : 'Graphics display');
     this.pipeline.hidden = this.runner !== 'riscv_pipeline';
+    this.processor.load(this.runner);
     this.sparc.hidden = this.runner !== 'sparc64';
     byId('sparcSource').hidden = this.sparc.hidden;
     this.boot.hidden = !pc;
@@ -370,7 +375,7 @@ export class SystemOverview {
     if (!this.visible) return;
     // Paint the stage strip and fetch PC from the same worker snapshot.
     // Stages remain visible when history sampling is turned off.
-    if ((!this.pipeline.hidden || !this.hardware.hidden) && !this.enabled) {
+    if ((!this.pipeline.hidden || !this.hardware.hidden || isProcessor(this.runner)) && !this.enabled) {
       if (this.state.running) this.schedulePaint(performance.now());
       else this.paint();
     }
@@ -380,6 +385,7 @@ export class SystemOverview {
 
   private unavailable() {
     this.pins = undefined;
+    this.processor.load('generic');
     this.hardware.hidden = this.startup.hidden = this.boot.hidden = true;
     this.gliderZoom.hidden = this.gliderView.hidden = true;
     this.snapshot = undefined;
@@ -415,6 +421,7 @@ export class SystemOverview {
     if ((!this.visible && !this.inset) || document.hidden || !this.pins || this.pins !== this.runtime.sim || !this.ready) return;
     this.lastPaint = performance.now();
     if (this.runner === 'generic' && this.state.running) this.renderPorts();
+    if (isProcessor(this.runner)) this.processor.paint(this.pins, this.state.running);
     if (!this.hardware.hidden) {
       renderBoardStatus(this.hardware, this.startup,
         boardStatus(this.pins, this.state.cycle, byId('apple2TextScreen').textContent || ''));
@@ -425,7 +432,7 @@ export class SystemOverview {
     if (this.views.diagramEnabled && !this.map.hidden) render(systemMap({
       runner: this.runner, snapshot: this.snapshot, focus: this.focus, program: this.runtime.program?.image?.target.fileName,
       demo: this.runtime.gameboy?.isDefault === false ? undefined : this.demo, sampling: this.enabled,
-      complete: this.runner === 'sparc64' && !!(this.runtime.sim as { finished?: string }).finished,
+      complete: (this.runner === 'sparc64' || isProcessor(this.runner)) && !!(this.runtime.sim as { finished?: string }).finished,
       bootFile: bootFiles[this.bootFile], promptReached: this.promptReached,
       board: this.board,
       startupKey: isAo486Runner(this.runner) && this.pins.has_signal('startup_key_sent') && !!this.pins.peek('startup_key_sent'),

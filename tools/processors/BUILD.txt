@@ -1,0 +1,37 @@
+This archive contains the source for one circt-web hardware model.
+
+Rebuild from the included RTL and guest bytes with Python 3.10 or newer,
+the Verilator release in verilator.version and Emscripten 3.1.69.
+Set PATH for both tools and run the following from this directory.
+
+    python3 rebuild.py ../output -j 2
+
+The output directory receives the standalone WebAssembly module and its
+matching signal directory. Both files belong to the same build. Allow
+several GB of free RAM and disk, especially for T1 and T2. The worker
+needs no pthreads, virtual file system or external guest fetch.
+
+To modify a small guest in guest/, use --assemble with LLVM 19.
+LLVM_MC and LLVM_OBJCOPY can select multi-target binaries. T1 instead
+uses a complete Sun diagnostic. Its program.txt and load.txt are the
+native chip8 boot and L2 inputs. For T1, see guest/diagnostic.json and
+the original assembly and headers. Regenerate those files with the
+workspace diagnostic tools described in tools/processors/README.md.
+
+NVDLA uses a host program. The filters and register writes are in
+guest/layer.hpp. The driver in guest/accelerator.hpp connects CSB and
+AXI. Rebuild directly after editing the headers. No assembler is needed.
+
+The editable design is in example/. The files in rtl/ are the matching
+FIRRTL and SystemVerilog from the Ruby exporter. Only the SystemVerilog
+and the board are Verilator inputs. model.json identifies the source
+revision, elaborated design and hashes. For a fresh export, see
+https://github.com/circtio/circt-web/tree/main/tools/processors
+and https://github.com/circtio/circt-workspace/tree/main/examples .
+
+The original processor licenses accompany this source. The web board and
+tools include MIT-licensed circtio code. See LICENSE.web and
+LICENSE.workspace. LICENSE.runtime contains the notices and licenses
+for the linked runtime libraries. Verilator runtime sources are
+available at https://github.com/verilator/verilator/tree/v5.048/include
+and the Emscripten runtime at https://github.com/emscripten-core/emscripten/tree/3.1.69/system .
