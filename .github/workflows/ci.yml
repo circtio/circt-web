@@ -2,7 +2,7 @@ name: Web simulator
 
 on:
   push:
-    branches: [main, "codex/import-*"]
+    branches: [main, codex/native-core, "codex/import-*"]
   pull_request:
   workflow_dispatch:
 
