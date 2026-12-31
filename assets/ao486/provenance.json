@@ -4,7 +4,7 @@
   "lowering": "firrtl",
   "modules": 54,
   "ruby": "cc2038efa77ed2de57fd97e06fcec696e4a67b17b171587ae215edc1c7fd1c07",
-  "firrtl": "7c6ab5d6896adf47071428bfd3a3e26b8b6afe552d2630e5f8bfa870f672f1de",
+  "firrtl": "4b46fe0b0c0d506e76e9ecdc4b2e9dea6a34e5bbe66b029d8fa003eef3dc2585",
   "mlir": "9a92b7a088580c96ac6458fed0f9ee53d3ab5749fccc24b6cd94d480a358012e",
   "verilog": "324b6d322cbdd26dd8536f6c20837bf898adfa7add53bf7d726fe3d4a17d3340",
   "abi": {
