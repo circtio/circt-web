@@ -7,8 +7,8 @@
   "lowering": "firrtl",
   "verilator": "5.048",
   "rtl": {
-    "BoomTile.fir": "e853cacce78932bcd0c8754a931b6e2440b6ceec45b6f56f7b8ed8b3be8727fe",
-    "BoomTile.sv": "51f6802f96097b5aa24baf1a20886bcd5137fbd689183f1f41cecfbe7078857f",
+    "BoomTile.fir": "0b3ed9d4a5aba0ac48266279c86b9fbf7e8c0e2ae7db5aacc8895cc62521de83",
+    "BoomTile.sv": "d77dd6a6a224dc6d81bd9830a8f525a9dd99c6ab620d67f6506f53ca19635ab6",
     "board.sv": "f75bda6e694736eadceeb371e242ecb1c7ae621c2dd5653cf89e022df91f89d3"
   },
   "guest": {
@@ -52,9 +52,9 @@
   },
   "assets": {
     "path": "./assets/pkg/boom_verilator.wasm",
-    "sha256": "e77afe18efc7a58ed6060ec31d79192c4c430a8c7a30c4f9af0d7ce913a99817",
+    "sha256": "0ce2496107eaf823e018eeda971505e3e284dc2969e980b4d3b713e6742c8cf9",
     "pins": "1101fbca2f0ad3fe0a652c9e2c93e305455c78077b4ea8b07686629286f520b5",
     "hierarchy": "f43487d40fdc310eea3d47e23c63e98f197fc71e29dc38b614c4ae1aca64375a",
-    "source": "3c89948c78d3eb55678c450b2d8b0ac7f9a51ccfd9f97375b4873f6a8c75038e"
+    "source": "e3e2a5b5995b5f0fc0f35df99375407764bcb73b508d234847bce30fa218c746"
   }
 }

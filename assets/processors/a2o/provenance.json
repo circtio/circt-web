@@ -7,8 +7,8 @@
   "lowering": "firrtl",
   "verilator": "5.048",
   "rtl": {
-    "a2owb.fir": "a1d8103f25b936d89b458444ad013bcf79ba9b5b0adaf102c3c83650c8a603dc",
-    "a2owb.sv": "5ecbcf92c7f69bbdc7d870c9be397c07e2cdf7c03d10c78997033cc95917911f"
+    "a2owb.fir": "ea219859996fb5e2640f4363a72719db311164f5dc6ee1361c2ad4ccc5dcb6a2",
+    "a2owb.sv": "049cde4abfb4ed91d41a932a3bd6fcd0eaa7e9c870ed9357d7836c33246c027a"
   },
   "guest": {
     "a2o-serial.bin": "f698d67900068477641203e3a53f78cf5e48d31495ab7de92c58647f86eef6fe",
@@ -39,7 +39,7 @@
   },
   "workspace": {
     "design": "system",
-    "sha256": "ccb4f8aab0c82d5beb09c9790109c2a7455bb478a766505b46f08782cbf0bcd5",
+    "sha256": "234885db0439ed00bff8676938e0c41110fb95ce1b9225229c0af627f5e9361f",
     "drivers": {}
   },
   "packaging": {
@@ -49,9 +49,9 @@
   },
   "assets": {
     "path": "./assets/pkg/a2o_verilator.wasm",
-    "sha256": "d7ce035b0d66ccb1313ced9d9b2254f8b3804ae3e10683a1d99f0aef3e3e2083",
+    "sha256": "1c9f78f05c25e85cd70dcdb60d705dc08c13d4453ce0bed74a8c9e87923d4af1",
     "pins": "327f39ce24ec8e22695fb594f9d27a785fc08f8deebac0764241b25baa611f4e",
     "hierarchy": "0bbc8ef3fe79d2763d20c5f7bc74ac9d90aec3cfdaed26c08acf118dbac8674d",
-    "source": "a747509c64012a4c7120469db058f767fd28e9541a567fe01563073b8d237aa5"
+    "source": "2e92d1e01ddb1e86d1533f9026437165b79aa2855cdbe5f47929fc9fea96f425"
   }
 }

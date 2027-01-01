@@ -7,8 +7,8 @@
   "lowering": "firrtl",
   "verilator": "5.048",
   "rtl": {
-    "OpenSPARCT1.fir": "e32c87f7ebe8579702ed7b73e0d1f6b1a2baacf961c5ce146d560a077992acc3",
-    "OpenSPARCT1.sv": "d0a423f6380dc2b9afbc1275df95dddd1bc9ed755f2d5c728a490dbdb5c14d0f"
+    "OpenSPARCT1.fir": "c3a0e9e3d6ec90c85dcf486647aa065969939c0c2f47adda68433107042b01de",
+    "OpenSPARCT1.sv": "de960b1218a6cdb76b5ba78c4c5bd735da72918e6cdac3cbd10b572e5e6b92a2"
   },
   "guest": {
     "diag.s": "4534d749d74b7fbc3076a6b868c5c95ebba3d924f52c1548f4700ba128fb4f92",
@@ -60,9 +60,9 @@
   },
   "assets": {
     "path": "./assets/pkg/sparc_t1_verilator.wasm",
-    "sha256": "932ddc67a75c6ae5fa33f5751e240477bf2b9bc91a2aef54ee8fb28e798cf050",
+    "sha256": "b07fe4568877358abfbcf80f541409ef83fe1a4f9e5c6d70b594094449516240",
     "pins": "70b239d19b188846cbc950d5538f89c56fca1a121d78131cbc454415cc3fd7c0",
     "hierarchy": "bd9020ba6bbec48b47b63294195902e83be0ef5c816369aced5716d5203b4b62",
-    "source": "29bb6b37dd2a7c0245c71128158769d092a171e66181521a899dccee12467816"
+    "source": "5ab0f19f3fe4bf8c010dc069c5b168b1d3034d27b626a06621dd9ffdd55de3a5"
   }
 }

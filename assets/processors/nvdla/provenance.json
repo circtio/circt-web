@@ -7,8 +7,8 @@
   "lowering": "firrtl",
   "verilator": "5.048",
   "rtl": {
-    "NV_nvdla.fir": "898d8f7ee359d3cd66045aa1ba6e1c6e9e60113eb2318d097a2b2fb4bdcf2214",
-    "NV_nvdla.sv": "3cd044dfcbff6a41ceb79ceabf613dca1c3148e12d10b4c9f7728105728e14e0"
+    "NV_nvdla.fir": "bc52ac07d1e0a0f87076b5bdb12eae6ef6b9168c0e23ccfe5737ca198175c6a1",
+    "NV_nvdla.sv": "02775b27c6124406542f6e3beeabec4bc82ba872e479a3377b9a8a99f1178672"
   },
   "guest": {
     "accelerator.hpp": "85739e6ed17364e251cc64d1071c7493e78a052d4b2015efb3c1463c394ce137",
@@ -57,9 +57,9 @@
   },
   "assets": {
     "path": "./assets/pkg/nvdla_verilator.wasm",
-    "sha256": "e0d143128a39fdfa6fb4adceae0778f9a7361a9f9aae0643e0340d032d75ad3b",
+    "sha256": "44c0e68de1e12a7e567df90b00a93aefdeee7add8003fabaffc93a3b8bc774b5",
     "pins": "fdc2003004a35c2f43ab7ca394235e925935b37c0486a6ebf526afbdc48692d0",
     "hierarchy": "fec4f5ecc2d7e85b63eb00526df21561da5b0d8be1dea05b6cf1d294535e0781",
-    "source": "34cb10b8daea19124d13f3a0506f9af1e711f232b893ac96fc795dc60528702d"
+    "source": "c9624ca2dcd94cb32fe8c1508a086aa362ca1c35cd52ef32f3361bff49c008eb"
   }
 }
