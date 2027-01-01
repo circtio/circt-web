@@ -16,3 +16,13 @@ https://github.com/nvdla/hw/tree/1a65f1f5b48268accaa47c95f95c2601918be095
 
 NVIDIA Open NVDLA License and Agreement v1.0 applies to the hardware.
 The circtio workspace and web simulator licenses accompany the source.
+
+The ten unchanged grayscale examples are the first image of each class
+in the MNIST test split, stored as decimal bytes. MNIST is by Yann LeCun,
+Corinna Cortes and Christopher J.C. Burges, derived from NIST digit data.
+The images are shared under CC BY-SA 3.0.
+https://creativecommons.org/licenses/by-sa/3.0/
+https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz
+
+circtio trained the included convolutional network on the MNIST training
+split. See example/utilities/mnist.py for the training and evaluation code.

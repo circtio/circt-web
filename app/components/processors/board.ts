@@ -1,10 +1,11 @@
 import type { WasmIrSimulator } from '../sim/runtime/wasm_ir_simulator';
 import type { Execution } from '../sim/runtime/machine_protocol';
-import { experiments, type Processor } from './experiments';
+import { drawingVariant, experiments, type Processor } from './experiments';
 
 export class ProcessorBoard {
   variant: number;
   finished?: Execution['finished'];
+  private drawing?: Uint8Array;
 
   constructor(private sim: WasmIrSimulator, private id: Processor, variant: unknown) {
     if (sim.runner_kind() !== 'processor' || typeof sim.instance.exports.processor_reset !== 'function') {
@@ -15,11 +16,24 @@ export class ProcessorBoard {
     this.reset();
   }
 
-  reset(variant = this.variant) {
-    if (!Number.isInteger(variant) || variant < 0 || variant >= experiments[this.id].variants.length ||
-      !this.sim.instance.exports.processor_reset(this.sim.ctx, variant)) {
+  reset(variant = this.variant, image?: Uint8Array) {
+    const wasm = this.sim.instance.exports;
+    const custom = this.id === 'nvdla' && variant === drawingVariant;
+    if (custom) {
+      const pixels = image ?? this.drawing;
+      if (!(pixels instanceof Uint8Array) || pixels.length !== 28 * 28) {
+        throw new Error('Expected a 28 × 28 MNIST image');
+      }
+      this.drawing = new Uint8Array(pixels);
+      new Uint8Array(wasm.memory.buffer, wasm.nvdla_input(), pixels.length).set(this.drawing);
+    } else if (image) {
+      throw new Error('Only NVDLA handwriting accepts an image');
+    }
+    if (!Number.isInteger(variant) || variant < 0 || (!custom && variant >= experiments[this.id].variants.length) ||
+      !wasm.processor_reset(this.sim.ctx, variant)) {
       throw new Error('Could not reset the processor board');
     }
+    if (!custom) this.drawing = undefined;
     this.variant = variant;
     this.finished = undefined;
   }

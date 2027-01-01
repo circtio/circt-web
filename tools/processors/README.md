@@ -11,7 +11,8 @@ reloading the app.
 | IBM A2O | `?runner=a2o&demo=chains&variant=split` | Four independent multiply chains. Compare the span of the last four multiplies with `serial`. |
 | OpenSPARC T2 | `?runner=sparc_t2&demo=strands&variant=all` | Eight strands on one core. Compare simultaneous picks in `same` and `split`. |
 | OpenSPARC T1 | `?runner=sparc_t1&demo=barrier` | A real chip8 boot, 32 strands and a shared-cache readback. Live simulation takes time. |
-| NVIDIA NVDLA | `?runner=nvdla&demo=filters&variant=edges` | Inspect the signed result stored by the accelerator at any pixel. Compare `identity` and `sharpen`. |
+| NVIDIA NVDLA | `?runner=nvdla&demo=mnist&variant=7` | Choose digits `0` through `9` or draw one. Inspect the hidden layers and the ten signed outputs. |
+| NVDLA filters | `?runner=nvdla&demo=filters&variant=edges` | Inspect the signed result stored by the accelerator at any pixel. Compare `identity` and `sharpen`. |
 
 Each example runs a Verilated Ruby export in a worker. The guest is part of
 the WebAssembly module. The single-thread build works without cross-origin
@@ -23,8 +24,25 @@ probes have live values.
 On T1, pause and choose **Recorded run** for a quick look at the native
 comparison. The slider shows 32 sets of milestones from the W-stage trace.
 Switch back to **Live chip** to continue the worker at its original clock.
-On NVDLA, the input, weights and signed output come from the simulated AXI
-memory. A coverage mask distinguishes unwritten cells from zeros. The sum
+
+On NVDLA, **Draw** accepts pointer or keyboard input. **Classify** fits
+the ink into a 20 × 20 box, centers it in a 28 × 28 grayscale image and
+sends just those pixels to the worker. **Reset** keeps the drawing.
+Selecting a sample or reloading the page discards it. Only the bundled
+samples have shareable variant IDs.
+
+The Verilated accelerator runs all five convolutions, including ReLU in
+the first four. The board checks each layer before issuing the next one.
+The display reads the feature maps and signed output bytes directly from
+AXI memory. The largest score at `0x7000` through `0x7009` wins.
+**Hardware verified** describes the 8,240 byte checks. The sample label
+is compared with the prediction separately. See the
+[training and validation notes](https://github.com/circtio/circt-workspace/tree/main/examples/nvdla#reproduce-the-model-and-accuracy)
+to generate the optional vectors. From this repository, run
+`bun test/scripts/check_mnist.ts VECTOR_DIR 0 12` for the first twelve
+images, or omit both numbers for the complete 10,000-image test split.
+
+In the filter demo, a coverage mask distinguishes unwritten cells from zeros. The sum
 includes the products across all eight inputs before saturation. Use the
 input and output selectors to see one kernel slice and its contribution.
 The board checks all 512 output bytes.
@@ -54,9 +72,11 @@ To change the small CPU guests, edit `guest/*.s` and add `--assemble`.
 This replaces the binaries under `guest/`. It requires LLVM 19 with the
 RISC-V, PowerPC and SPARC targets. `LLVM_MC` and `LLVM_OBJCOPY` override
 `llvm-mc-19` and `llvm-objcopy-19`. T1 uses Sun's diagnostic toolchain
-and its own cache loader. NVDLA uses a host program in `guest/layer.hpp`
-and a CSB and AXI driver in `guest/accelerator.hpp`. Edit the headers
-and rebuild directly.
+and its own cache loader. NVDLA uses `guest/mnist.hpp` for the CNN,
+`guest/mnist/` for the learned weights, shifts and examples,
+`guest/layer.hpp` for register programming and the single-layer filters,
+and `guest/accelerator.hpp` for CSB and AXI. Edit these inputs and rebuild
+directly. Model training is optional.
 
 ## Refresh a checked-in model
 

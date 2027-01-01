@@ -1,6 +1,6 @@
 import { ViewControls } from './ui/view_controls';
 import { renderPipeline } from '../rv32_pipeline/display';
-import { isProcessor } from '../processors/experiments';
+import { firstDigit, isProcessor, variantIndex } from '../processors/experiments';
 import { ProcessorDisplay } from '../processors/display';
 import { renderSparcDisplay } from '../sparc64/display';
 import { decodeSparcScreen } from '../sparc64/screen';
@@ -213,6 +213,9 @@ export class SystemOverview {
     this.gliderView.replaceChildren();
     this.glider = this.gliderZoom.hidden ? undefined : new GliderDetail(this.gliderView);
     this.showGliderDetail(!!this.glider);
+    if (this.runner === 'nvdla' && variantIndex('nvdla', new URLSearchParams(location.search)) < firstDigit) {
+      byId('screenName').textContent = 'INT8 convolution';
+    }
     const pc = isAo486Runner(this.runner);
     byId('apple2HiresCanvas').setAttribute('aria-label', pc ? 'VGA text display' : 'Graphics display');
     this.pipeline.hidden = this.runner !== 'riscv_pipeline';

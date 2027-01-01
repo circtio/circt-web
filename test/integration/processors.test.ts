@@ -10,6 +10,129 @@ function failures(page: Page) {
   return errors;
 }
 
+test('NVDLA classifies samples and a drawing with the same worker at phone width', { timeout: 180000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage({ viewport: { width: 1440, height: 940 } });
+  const errors = failures(page);
+  await page.goto(session.baseUrl + '/?runner=nvdla&demo=mnist');
+  const panel = page.locator('#processorDisplay');
+  const fits = async () => {
+    assert.ok(await panel.evaluate(node => node.scrollHeight <= node.clientHeight + 1), 'MNIST panel fits');
+  };
+  const result = async (digit: string) => {
+    await panel.locator('[data-status=passed] [data-prediction="' + digit + '"]').waitFor({ timeout: 60000 });
+    await checkPanel(page);
+    await fits();
+    assert.equal((await page.innerText('#cycleCount')).replace(/,/g, ''), '39455');
+    assert.equal(await panel.locator('[data-score]').count(), 10);
+    assert.match(await panel.innerText(), /8,240/);
+  };
+  await result('7');
+  assert.match(await page.innerText('.map-info'), /highest score wins/i);
+  assert.match((await page.getAttribute('#processorAssembly', 'href'))!, /mnist\.hpp\.txt$/);
+  assert.equal(await panel.locator('[data-score="7"]').textContent(), '64');
+  const origin = await page.evaluate(() => performance.timeOrigin);
+  await panel.getByLabel('Feature maps', { exact: true }).selectOption('3-2');
+  assert.equal(await panel.locator('.mnist-maps canvas').count(), 8);
+  assert.equal(await panel.locator('.mnist-maps canvas').first().getAttribute('width'), '4');
+  for (const [width, height] of [[1366, 768], [1024, 768], [320, 710]]) {
+    await page.setViewportSize({ width, height });
+    await fits();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await panel.locator('a[data-variant="2"]').click();
+  await result('2');
+  assert.equal(new URL(page.url()).searchParams.get('variant'), '2');
+  await panel.getByRole('button', { name: 'Draw', exact: true }).click();
+  assert.equal(await panel.locator('[data-prediction]').count(), 0);
+  await fits();
+  const classify = panel.getByRole('button', { name: 'Classify', exact: true });
+  assert.ok(await classify.isDisabled());
+  const pad = panel.locator('canvas[data-pad]');
+  await pad.scrollIntoViewIfNeeded();
+  const box = (await pad.boundingBox())!;
+  const move = (x: number, y: number) => page.mouse.move(box.x + x * box.width, box.y + y * box.height, { steps: 12 });
+  await move(.24, .22);
+  await page.mouse.down();
+  await move(.77, .22);
+  await move(.40, .82);
+  await page.mouse.up();
+  await classify.click();
+  await result('7');
+  assert.match(await panel.innerText(), /Your drawing/);
+  assert.equal(new URL(page.url()).searchParams.has('variant'), false);
+  await page.click('#resetBtn');
+  await panel.locator('[data-status=ready]').waitFor();
+  assert.equal(await panel.locator('[data-prediction]').count(), 0);
+  assert.equal(await panel.locator('[data-score="7"]').textContent(), '—');
+  assert.equal(await panel.locator('.mnist-maps canvas').count(), 0);
+  await page.click('#stepBtn');
+  await panel.getByText('Clearing buffer', { exact: true }).waitFor();
+  await page.click('#runBtn');
+  await result('7');
+  await panel.getByRole('button', { name: 'Draw', exact: true }).click();
+  await pad.focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Space');
+  assert.ok(await classify.isEnabled());
+  await panel.getByRole('button', { name: 'Clear', exact: true }).click();
+  assert.ok(await classify.isDisabled());
+  await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await result('7');
+  const input = () => panel.locator('.mnist-image canvas').evaluate(node => (node as HTMLCanvasElement).toDataURL());
+  const previous = await input();
+  // Replace a custom image partway through replay. Both images use
+  // the same variant ID, but the board and the display must change.
+  await page.click('#stepBtn');
+  await panel.getByText('Clearing buffer', { exact: true }).waitFor();
+  await panel.getByRole('button', { name: 'Draw', exact: true }).click();
+  await pad.focus();
+  await page.keyboard.press('Space');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Enter');
+  await result('1');
+  assert.notEqual(await input(), previous);
+  await panel.getByRole('button', { name: 'Draw', exact: true }).click();
+  await panel.locator('a[data-variant="0"]').click();
+  await result('0');
+  assert.equal(await page.evaluate(() => performance.timeOrigin), origin);
+  assert.deepEqual(errors, []);
+});
+
+test('NVDLA pauses at a layer interrupt and exposes the final scores in memory', { timeout: 120000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage({ viewport: { width: 1440, height: 960 } });
+  const errors = failures(page);
+  await page.goto(session.baseUrl + '/?runner=nvdla');
+  const panel = page.locator('#processorDisplay');
+  await panel.locator('[data-status=ready]').waitFor();
+  await page.click('#tab-vcdTab');
+  await page.fill('#bpSignal', 'layers_done');
+  await page.fill('#bpValue', '1');
+  await page.click('#addBpBtn');
+  await page.click('#tab-ioTab');
+  await page.click('#runBtn');
+  await panel.getByText(/1\/5 layers · 4,608\/8,240 bytes checked/).waitFor({ timeout: 60000 });
+  await page.locator('#executionState[data-state=Paused]').waitFor();
+  assert.equal((await page.innerText('#cycleCount')).replace(/,/g, ''), '25073');
+  assert.equal(await panel.locator('.mnist-maps canvas').count(), 8);
+  assert.equal(await panel.locator('[data-prediction]').count(), 0);
+  assert.equal(await panel.locator('[data-score="7"]').textContent(), '—');
+
+  await page.click('#tab-vcdTab');
+  await page.click('#clearBpBtn');
+  await page.click('#tab-ioTab');
+  await page.click('#runBtn');
+  await panel.locator('[data-status=passed] [data-prediction="7"]').waitFor();
+  await page.click('#tab-memoryTab');
+  await page.locator('#memoryDumpPre').filter({ hasText: /7000: E0 ED 09 05 CD D9 A4 40 F2 01/ }).waitFor();
+  assert.equal(await page.isDisabled('#memoryWriteBtn'), true);
+  assert.deepEqual(errors, []);
+});
+
 async function checkPanel(page: Page) {
   const root = page.locator('#processorDisplay');
   assert.equal(await root.isVisible(), true);

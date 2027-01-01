@@ -81,17 +81,20 @@ def stage(board, ws, export, chip8, root):
         shutil.copytree(example / "tools/diagnostics", root / "example/tools/diagnostics")
         shutil.copyfile(HERE / "chip8.rb", root / "chip8.rb")
     elif board == "nvdla":
-        for header in ("accelerator.hpp", "layer.hpp"):
-            shutil.copyfile(example / "simulation" / header, guest / header)
+        (guest / "mnist").mkdir()
+        for driver in ("accelerator.hpp", "layer.hpp", "mnist.hpp", "mnist/images.inc",
+                       "mnist/weights.inc", "mnist/shifts.inc", "mnist/indices.inc"):
+            shutil.copyfile(example / "simulation" / driver, guest / driver)
     else:
         with tempfile.TemporaryDirectory() as tmp:
             assemble(board, guest, Path(tmp))
 
+    guest_files = guest.rglob("*") if board == "nvdla" else guest.iterdir()
     record = dict(id=board, top=MODELS[board][0], design=name,
                   revision=info["reference" if t1 else "revision"],
                   frontend="ruby", lowering="firrtl", verilator=(root / "verilator.version").read_text().strip(),
                   rtl={p.name: digest(p) for p in sorted((root / "rtl").iterdir())},
-                  guest={p.name: digest(p) for p in sorted(guest.iterdir()) if p.is_file()},
+                  guest={p.relative_to(guest).as_posix(): digest(p) for p in sorted(guest_files) if p.is_file()},
                   web=web_inputs(board))
     (root / "model.json").write_text(json.dumps(record, indent=2) + "\n")
     paths = sorted(p for p in root.rglob("*") if p.is_file())

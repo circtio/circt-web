@@ -178,7 +178,7 @@ The selected workload is part of the module. Change the input in
 The public site uses a pinned workspace revision. To run the demos in
 this checkout, follow [the standalone build](#test-the-web-ui-independently)
 and serve `dist/` with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist`.
-Open `http://127.0.0.1:8080/?runner=nvdla&demo=filters` or select **Demos**.
+Open `http://127.0.0.1:8080/?runner=nvdla&demo=mnist` or select **Demos**.
 
 | Demo | What to try |
 | --- | --- |
@@ -186,9 +186,10 @@ Open `http://127.0.0.1:8080/?runner=nvdla&demo=filters` or select **Demos**.
 | [T2 strands](https://circt.io/simulator/?runner=sparc_t2&demo=strands) | Compare two strands in one scheduling group with one in each group, then try all eight. |
 | [A2O multiplies](https://circt.io/simulator/?runner=a2o&demo=chains) | Compare a dependency chain with four independent products. Check the completion span and the total separately. |
 | [BOOM pixels](https://circt.io/simulator/?runner=boom&demo=pixels) | Reorder 16 lit and 16 dark pixels. Count recoveries while the RV64 program produces the same two mailbox writes. |
+| [NVDLA digit recognition](https://circt.io/simulator/?runner=nvdla&demo=mnist) | Draw a digit or choose an MNIST sample. Inspect four layers of feature maps and ten signed scores from the final convolution. |
 | [NVDLA filters](https://circt.io/simulator/?runner=nvdla&demo=filters) | Select an output pixel to compare a 3 × 3 sum with the signed INT8 byte written to AXI memory. |
 
-Use **Assembly** or **Layer code** for the workload. **Model source**
+Use **Assembly**, **CNN code** or **Layer code** for the workload. **Model source**
 downloads the editable hardware, exported RTL, board code, notices and
 build inputs. The [rebuild guide](tools/processors/README.md) describes
 source verification, browser tests and the archived input formats.

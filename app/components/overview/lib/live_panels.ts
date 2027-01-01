@@ -2,6 +2,7 @@ import type { WatchEntryModel } from '../../../types/models';
 import type { ProgramImage } from '../../editor/assembler';
 import { canSamplePin, type SnapshotSource } from '../../sim/runtime/backend_defs';
 import type { Runner } from './catalog';
+import { firstDigit, scoreAddress } from '../../processors/experiments';
 import { HISTORY_SIZE } from './history';
 
 export interface PreviewPins extends SnapshotSource {
@@ -9,14 +10,16 @@ export interface PreviewPins extends SnapshotSource {
   peek(name: string): number;
 }
 
-export function memoryRegion(runner: Runner, hires = false, image?: ProgramImage) {
+export function memoryRegion(runner: Runner, hires = false, image?: ProgramImage, variant?: number) {
   if (image) return { name: 'Program', short: 'Program', address: image.address, length: image.bytes.length };
   switch (runner) {
     case 'boom': return { name: 'Result mailbox', short: 'Result', address: 0x10020000, length: 8 };
     case 'a2o': return { name: 'Product and reload', short: 'Result', address: 0x1000, length: 68 };
     case 'sparc_t2': return { name: 'Rows and inverse', short: 'Rows', address: 0x1000, length: 128 };
     case 'sparc_t1': return { name: 'L2 readback window', short: 'L2', address: 0, length: 129 };
-    case 'nvdla': return { name: 'INT8 output tensor', short: 'Output', address: 0x800, length: 512 };
+    case 'nvdla': return variant != null && variant < firstDigit
+      ? { name: 'INT8 output tensor', short: 'Output', address: 0x800, length: 512 }
+      : { name: 'MNIST scores · digits 0–9', short: 'Scores', address: scoreAddress, length: 10 };
     case 'ao486':
     case 'ao486_cpu':
       return { name: 'VGA text', short: 'VGA', address: 0xb8000, length: 4000 };

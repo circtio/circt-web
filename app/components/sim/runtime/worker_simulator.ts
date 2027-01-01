@@ -78,11 +78,12 @@ export class WorkerSimulator {
     this.finished = undefined;
   }
 
-  async reset(releaseCycles?: number, variant?: number) {
+  async reset(releaseCycles?: number, variant?: number, digitImage?: Uint8Array) {
     // Invalidate any multipart step immediately, before its outstanding
     // fragment can schedule work behind this reset.
     this.resetEpoch++;
-    const result = await this.io({ type: 'reset', releaseCycles, ...(variant == null ? {} : { variant }) });
+    const result = await this.io({ type: 'reset', releaseCycles, ...(variant == null ? {} : { variant }),
+      ...(digitImage ? { digitImage } : {}) });
     if (result.error) throw new Error(result.error);
     this.finished = undefined;
   }

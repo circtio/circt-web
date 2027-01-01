@@ -74,7 +74,7 @@ export interface UartTail { length: number; bytes: Uint8Array }
 
 export interface Snapshot {
   processorVariant?: number;
-  /** nv_small uses a 2.5 KiB memory for the input, weights and output. */
+  /** AXI memory through the active NVDLA workload's final output. */
   dlaMemory?: Uint8Array;
   programPCs?: number[];
   sound?: number;
@@ -86,7 +86,7 @@ export interface Snapshot {
 export type MachineCommand =
   | { type: 'boot' }
   | { type: 'program'; program: MachineProgram }
-  | { type: 'reset'; releaseCycles?: number; variant?: number }
+  | { type: 'reset'; releaseCycles?: number; variant?: number; digitImage?: Uint8Array }
   | { type: 'trace'; action: 'start' | 'stop' | 'clear' }
   | { type: 'vcd' }
   | { type: 'input'; bytes: Uint8Array }

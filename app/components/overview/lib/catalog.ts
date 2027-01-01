@@ -28,8 +28,8 @@ export const boards = {
     screen: 'Branch prediction', note: 'One RV64 tile counts the lit pixels. Change the pattern to see how often the core recovers from a wrong branch prediction.' },
   sparc_t1: { name: 'OpenSPARC T1', cpu: 'W-stage', input: 'Arrived', memory: 'L2 stores', display: 'Good traps', bus: 'DRAM reads',
     screen: '32-strand barrier', note: 'Eight cores wait for all 32 strands. Each strand writes its own word four times. The board checks the final words in L2.' },
-  nvdla: { name: 'NVIDIA NVDLA', cpu: 'CSB writes', input: 'Kernel', memory: 'Last write', display: 'Checked', bus: 'AXI reads',
-    screen: 'INT8 convolution', note: 'The nv_small accelerator applies eight filters to eight input channels. Select an output pixel to see its 3 × 3 neighborhood.' },
+  nvdla: { name: 'NVIDIA NVDLA', cpu: 'CSB writes', input: 'Workload', memory: 'Last write', display: 'Checked', bus: 'AXI reads',
+    screen: 'MNIST digit recognition', note: 'Draw a digit or pick an MNIST sample. Watch five INT8 layers turn the image into ten scores, one for each digit.' },
   ao486: { name: 'AO486 · Full system', screen: 'MS-DOS 6.22',
     note: 'Follow the processor, memory and peripherals as DOS boots. Select a device to see what its counter measures.' },
   ao486_cpu: { name: 'AO486 · CPU only', cpu: 'AO486', input: 'Keyboard', memory: 'RAM', display: 'VGA text', floppy: 'Floppy',
@@ -82,11 +82,11 @@ export function describeBlock(runner: Runner, block: MapTarget) {
     const index = { input: 0, cpu: 1, memory: 2, bus: 3, display: 4 }[block as 'input' | 'cpu' | 'memory' | 'bus' | 'display'];
     const notes = {
       nvdla: [
-        'Choose a 3 × 3 kernel for channel zero. The other seven filters combine signed data from all eight channels.',
-        'The host waits for the convolution buffer to clear, then writes the layer configuration over the control bus.',
-        'Each write to AXI memory contains the eight signed output bytes for one pixel. The output starts at 0x800.',
+        'The CNN reads a 28 × 28 grayscale image. The filter inspector uses an 8 × 8 image with eight input channels.',
+        'The host configures each convolution over the control bus and starts the memory reader last.',
+        'The CNN reads each layer from the previous layer’s writes and stores ten signed scores at 0x7000. Filter results begin at 0x800.',
         'Every accepted 64-bit read returns input features or filter weights. The accelerator requests both through its DMA engine.',
-        'The board compares each output byte with an independent signed convolution. An interrupt signals completion.'
+        'Each layer ends with an interrupt. The board checks every output byte, including all intermediate feature maps.'
       ],
       sparc_t2: [
         'Each set bit enables one hardware strand. Bits 0–3 and 4–7 form separate pick groups.',
@@ -169,7 +169,9 @@ export const demos = [
   { id: 'chains', runner: 'a2o', block: 'cpu', title: 'One chain or four?', note: boards.a2o.note },
   { id: 'pixels', runner: 'boom', block: 'cpu', title: 'Predict the pixels', note: boards.boom.note },
   { id: 'barrier', runner: 'sparc_t1', block: 'input', title: 'Wait for 32 strands', note: boards.sparc_t1.note },
-  { id: 'filters', runner: 'nvdla', block: 'display', title: 'Find edges with NVDLA', note: boards.nvdla.note },
+  { id: 'mnist', runner: 'nvdla', block: 'display', title: 'Recognize handwritten digits', note: boards.nvdla.note },
+  { id: 'filters', runner: 'nvdla', block: 'display', title: 'Find edges with NVDLA',
+    note: 'Inspect the arithmetic of a single convolution. Select an output pixel to see its 3 × 3 neighborhood.' },
   { id: 'video', runner: 'apple2', block: 'display', title: 'Drawing with memory', note: 'The 6502 draws grid lines in $2000–$3FFF. Focus the display and press a letter to change their color.' },
   { id: 'keyboard', runner: 'apple2', block: 'input', title: 'Keyboard echo', note: 'Focus the display and type. The 6502 reads the keyboard latch at $C000 and copies each character to screen RAM.' },
   { id: 'glider', runner: 'cpu', block: 'memory', title: 'A glider in RAM', note: 'The CPU8 writes each # into screen RAM. Zoom joins the four corners so you can follow the glider across the edges.' },

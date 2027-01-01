@@ -14,6 +14,9 @@ from hierarchy import hierarchy
 from rebuild import MODELS, guest_header, port_directory
 from stage import WEB, stage, web_inputs
 
+NVDLA_GUEST = {"accelerator.hpp", "layer.hpp", "mnist.hpp", "mnist/weights.inc",
+               "mnist/shifts.inc", "mnist/images.inc", "mnist/indices.inc"}
+
 
 class ProcessorSources(unittest.TestCase):
     def test_nvdla_uses_the_host_register_program(self):
@@ -28,7 +31,8 @@ class ProcessorSources(unittest.TestCase):
                 (example / name).mkdir(parents=True)
             (example / "system/hierarchy.json").write_text('{"top":"NV_nvdla","revision":"test"}')
             (example / "README.md").touch()
-            for name in ("accelerator.hpp", "layer.hpp"):
+            (example / "simulation/mnist").mkdir()
+            for name in NVDLA_GUEST:
                 (example / "simulation" / name).write_text(name)
             for name in ("LICENSE", "NV_nvdla.fir", "NV_nvdla.sv"):
                 (ws / name).touch()
@@ -36,7 +40,7 @@ class ProcessorSources(unittest.TestCase):
             stage("nvdla", ws, ws, None, root)
             info = json.loads((root / "model.json").read_bytes())
             self.assertEqual(info["design"], "NV_nvdla")
-            self.assertEqual(set(info["guest"]), {"accelerator.hpp", "layer.hpp"})
+            self.assertEqual(set(info["guest"]), NVDLA_GUEST)
             self.assertIn(info["design"] + ".fir", info["rtl"])
 
     def test_rom_word_order(self):
@@ -119,12 +123,14 @@ circuit Chip:
         for name, value in inputs["drivers"].items():
             stored = "rtl/board.sv" if name == "simulation/board.sv" else name
             if board == "nvdla":
-                stored = "guest/" + Path(name).name
+                stored = "guest/" + name.removeprefix("simulation/")
             self.assertEqual(digests[stored], value)
         if board == "nvdla":
-            self.assertEqual(set(info["guest"]), {"layer.hpp", "accelerator.hpp"})
+            self.assertEqual(set(info["guest"]), NVDLA_GUEST)
             self.assertEqual(set(inputs["drivers"]), {"simulation/" + name for name in info["guest"]})
             self.assertEqual(hashlib.sha256((base / "layer.hpp.txt").read_bytes()).hexdigest(), digests["guest/layer.hpp"])
+            self.assertEqual(hashlib.sha256((base / "mnist.hpp.txt").read_bytes()).hexdigest(), digests["guest/mnist.hpp"])
+            self.assertIn("example/utilities/mnist.py", digests)
         for name, value in info["packaging"].items():
             self.assertEqual(hashlib.sha256((HERE / name).read_bytes()).hexdigest(), value)
         for name in ("adapter.cpp", "board.hpp", "rebuild.py", "compat.cpp", "BUILD.txt", "NOTICE"):

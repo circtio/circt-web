@@ -11,6 +11,7 @@ import {
 import { livePanelStyle } from './live_panel_style';
 
 interface PreviewMachine extends PreviewPins {
+  processorVariant?: number;
   generation?: number;
   closed?: boolean;
   pendingAdvance?: Promise<unknown>;
@@ -251,7 +252,7 @@ export class LivePanels {
   private async readMemory() {
     const sim = this.active;
     const image = this.showProgram ? this.image : undefined;
-    const region = memoryRegion(this.runner, this.state.apple2.displayHires, image);
+    const region = memoryRegion(this.runner, this.state.apple2.displayHires, image, sim?.processorVariant);
     if (!sim?.memory_read || !region) {
       this.panel('memory', null, sim ? 'This model has no addressable memory.' : 'Load a machine to inspect memory.');
       return;

@@ -49,6 +49,7 @@ export const PROCESSOR_STYLE = String.raw`
   .proc:has(.proc-dla) .proc-stats { padding-top: .55em; }
   .proc:has(.proc-dla) p { font-size: max(12px, .92em); line-height: 1.4; }
   .proc-dla { gap: .65em; }
+  .proc .dla-mnist-link { color: var(--sky); font-size: .92em; }
   .proc-dla .proc-caption span:last-child { text-align: right; }
   .dla-pipeline {
     display: grid; grid-template-columns: var(--tile) min(19cqw, 20cqh) var(--tile);
