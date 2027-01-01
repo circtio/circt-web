@@ -38,8 +38,10 @@ def workspace_inputs(source, board):
     if board == "boom":
         drivers["simulation/board.sv"] = digest(source / "rtl/board.sv")
     if board == "nvdla":
-        for file in sorted((source / "guest").glob("*.hpp")):
-            drivers["simulation/" + file.name] = digest(file)
+        guest = source / "guest"
+        for file in sorted(guest.rglob("*")):
+            if file.is_file():
+                drivers["simulation/" + file.relative_to(guest).as_posix()] = digest(file)
     if board == "sparc_t1":
         for file in sorted((source / "simulation").rglob("*.hpp")) + [source / "simulation/l2/raised.vlt"]:
             drivers[file.relative_to(source).as_posix()] = digest(file)
@@ -76,7 +78,7 @@ def install(source, compiled):
         shutil.copyfile(f, dest / f.name)
     # Plain text lets a browser show the guest without a toolchain.
     for f in (source / "guest").iterdir():
-        if (f.suffix == ".s" and f.name != "diag.s") or f.name == "layer.hpp":
+        if (f.suffix == ".s" and f.name != "diag.s") or f.name in ("layer.hpp", "mnist.hpp"):
             shutil.copyfile(f, dest / (f.name + ".txt"))
     helpers = ["hierarchy.py", "stage.py", "package.py"]
     if board == "sparc_t1":

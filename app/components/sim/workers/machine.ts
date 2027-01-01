@@ -1,6 +1,6 @@
 import { SparcBoard } from '../../sparc64/board';
 import { ProcessorBoard } from '../../processors/board';
-import { experiments, isProcessor } from '../../processors/experiments';
+import { experiments, firstDigit, isProcessor, scoreAddress } from '../../processors/experiments';
 import { Ao486Pc, pcCounters } from '../../ao486/pc';
 import { isAo486Runner } from '../../ao486/preset';
 import { Ao486System } from '../../ao486/system';
@@ -184,7 +184,8 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
     if (init.preset.id === 'nvdla') {
       // Sample the same AXI memory the board just clocked. This keeps
       // pixels, write coverage and the clock counter on one worker frame.
-      frame.dlaMemory = sim.memory_read(0, experiments.nvdla.memory.addressSpace);
+      const end = processor && processor.variant >= firstDigit ? scoreAddress + 16 : 0xa00;
+      frame.dlaMemory = sim.memory_read(0, end);
     }
     return frame;
   }
@@ -343,7 +344,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
         if (retainsRiscvUart) sim.runner_riscv_clear_uart_tx();
         uartLength = -1;
         const enabled = sim.trace_enabled();
-        if (processor) processor.reset(command.variant);
+        if (processor) processor.reset(command.variant, command.digitImage);
         else if (sparc) sparc.reset();
         else if (pc instanceof Ao486System) pc.reset();
         else if (command.releaseCycles == null) sim.reset();

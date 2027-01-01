@@ -224,7 +224,7 @@ export function hasBundledProcessors(web: string, dist: string): boolean {
         verifyDigest(load(name), hash, id + " " + name);
       }
       for (const [name, hash] of Object.entries<string>(record.guest)) {
-        if ((name.endsWith(".s") && name !== "diag.s") || name === "layer.hpp") {
+        if ((name.endsWith(".s") && name !== "diag.s") || name === "layer.hpp" || name === "mnist.hpp") {
           verifyDigest(load(name + ".txt"), hash, id + " " + name);
         }
       }

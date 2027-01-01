@@ -1,4 +1,9 @@
-// Variant indices are the only parameters accepted by the compiled boards.
+// The first three NVDLA indices are the original filters. Ten samples
+// follow them. A drawing is local to a worker and has no public variant.
+export const firstDigit = 3;
+export const drawingVariant = firstDigit + 10;
+export const scoreAddress = 0x7000;
+
 // Each module contains the program, reset logic and device model.
 export const experiments = {
   sparc_t2: {
@@ -37,14 +42,17 @@ export const experiments = {
     memory: { addressSpace: 256, dumpStart: 0, dumpLength: 129 }
   },
   nvdla: {
-    label: 'NVIDIA NVDLA', demo: 'filters', default: 1,
+    label: 'NVIDIA NVDLA', demo: 'mnist', default: firstDigit + 7,
     variants: [
       { id: 'identity', label: 'Identity', description: 'Copy the center pixel' },
       { id: 'edges', label: 'Edges', description: 'Subtract all eight neighbors from eight times the center' },
-      { id: 'sharpen', label: 'Sharpen', description: 'Boost the center and subtract four neighbors' }
+      { id: 'sharpen', label: 'Sharpen', description: 'Boost the center and subtract four neighbors' },
+      ...Array.from({ length: 10 }, (_, i) => ({
+        id: String(i), label: String(i), description: 'Run MNIST sample ' + i
+      }))
     ],
-    batch: 64, watch: ['csb_writes', 'reads', 'writes', 'last_write', 'checked', 'irq'],
-    memory: { addressSpace: 0xa00, dumpStart: 0x800, dumpLength: 128 }
+    batch: 256, watch: ['csb_writes', 'reads', 'writes', 'last_write', 'layers_done', 'checked', 'digit', 'irq'],
+    memory: { addressSpace: 0xd800, dumpStart: scoreAddress, dumpLength: 16 }
   }
 } as const;
 export type Processor = keyof typeof experiments;
@@ -65,5 +73,9 @@ export function variantIndex(id: Processor, params: URLSearchParams) {
   const variant = params.get('variant');
   const index = processorId(params.get('runner')) === id
     ? experiment.variants.findIndex(item => item.id === variant) : -1;
+  if (id === 'nvdla' && params.get('runner') === id) {
+    if (params.get('demo') === 'filters') return index >= 0 && index < firstDigit ? index : 1;
+    if (params.get('demo') === 'mnist' && index < firstDigit) return experiment.default;
+  }
   return index < 0 ? experiment.default : index;
 }

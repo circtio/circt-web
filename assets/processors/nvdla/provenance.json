@@ -11,8 +11,13 @@
     "NV_nvdla.sv": "3cd044dfcbff6a41ceb79ceabf613dca1c3148e12d10b4c9f7728105728e14e0"
   },
   "guest": {
-    "accelerator.hpp": "cd54a7fbcdb4c75dcf8461c51125ed9dcf1c595dbaf1dba2cc00d176b7e367b7",
-    "layer.hpp": "f741446488072efc4f672833da61a7cc86692ed705e131db33541a05b890e745"
+    "accelerator.hpp": "85739e6ed17364e251cc64d1071c7493e78a052d4b2015efb3c1463c394ce137",
+    "layer.hpp": "f1f6397e84dedfbf7e35ee32c136e776fc27b87690bb002f0c4a744d85aa50be",
+    "mnist/images.inc": "9d33a6c9d6ecaddca55cd0bf56effbd2f09ad4a257b11b2e6c0338b9e34e56de",
+    "mnist/indices.inc": "b274fc3946c9c5b674a83af8f687bfcdc9f5f28ebd29711d1cf5d47f8b7642e2",
+    "mnist/shifts.inc": "b6e03138cac3179fccdf5f60de5a23dae03f3fe4fa8bc72784459201df0e388e",
+    "mnist/weights.inc": "939d593ffd83d92d6e693a7f3a72a5a0b14ac179599218230d5c546b575f9ba9",
+    "mnist.hpp": "8a3020648f95017203cc4755d4146acae14298efda1633d46ac16aae3965e898"
   },
   "web": {
     "adapter.cpp": "1aa01d5f33915d6a443ba44bc0eb20a83d7c649df29b43038e71a161d50cb5ef",
@@ -21,12 +26,12 @@
     "BUILD.txt": "cb47e73a4880c55d40d63c89c62b1bc4458643b44cb60103150966726cfa052a",
     "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
     "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109",
-    "nvdla/NOTICE": "0ba3457011b5d80732c9b9d2ba2c4c84aed472a1557356cbc202c96066967733",
-    "nvdla/board.hpp": "01b6ceb942eaefcd7499e15262b91fbe8a6dc9c0eb27cbca403028ecfa97613b",
-    "nvdla/pins.def": "d13fe102758f2879e3e42b9c432ce6629537cd3fcf4c140a5befaf13ca6cc9a6"
+    "nvdla/NOTICE": "09369916b6d044ba6a7c61b4bfd79100f1b5eb8a02fd5d858a37454bc2ba739f",
+    "nvdla/board.hpp": "5322502b62e70027722e1ab8caa36a412b6571d994818e9a9c3f98bda10c0617",
+    "nvdla/pins.def": "3dd3d71e40999a32fddc6be21a5bc65a2d50b3647a8909f919ba3118d12c421c"
   },
   "notices": {
-    "NOTICE": "0ba3457011b5d80732c9b9d2ba2c4c84aed472a1557356cbc202c96066967733",
+    "NOTICE": "09369916b6d044ba6a7c61b4bfd79100f1b5eb8a02fd5d858a37454bc2ba739f",
     "LICENSE": "0f232029d97359752ac8a67f20e5fd6a703bb3af80f812ebff927a059a84cccb",
     "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
     "LICENSE.web": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76",
@@ -36,20 +41,25 @@
     "design": "system",
     "sha256": "e3209b6f1cc440c461a8b397ffa89fbfca70f742c11b24f7005231b6e4129133",
     "drivers": {
-      "simulation/accelerator.hpp": "cd54a7fbcdb4c75dcf8461c51125ed9dcf1c595dbaf1dba2cc00d176b7e367b7",
-      "simulation/layer.hpp": "f741446488072efc4f672833da61a7cc86692ed705e131db33541a05b890e745"
+      "simulation/accelerator.hpp": "85739e6ed17364e251cc64d1071c7493e78a052d4b2015efb3c1463c394ce137",
+      "simulation/layer.hpp": "f1f6397e84dedfbf7e35ee32c136e776fc27b87690bb002f0c4a744d85aa50be",
+      "simulation/mnist/images.inc": "9d33a6c9d6ecaddca55cd0bf56effbd2f09ad4a257b11b2e6c0338b9e34e56de",
+      "simulation/mnist/indices.inc": "b274fc3946c9c5b674a83af8f687bfcdc9f5f28ebd29711d1cf5d47f8b7642e2",
+      "simulation/mnist/shifts.inc": "b6e03138cac3179fccdf5f60de5a23dae03f3fe4fa8bc72784459201df0e388e",
+      "simulation/mnist/weights.inc": "939d593ffd83d92d6e693a7f3a72a5a0b14ac179599218230d5c546b575f9ba9",
+      "simulation/mnist.hpp": "8a3020648f95017203cc4755d4146acae14298efda1633d46ac16aae3965e898"
     }
   },
   "packaging": {
     "hierarchy.py": "92411e22a73f9b5892656896aba77766f37652f40f56f9f799269becabfd60f9",
-    "stage.py": "069bf40907b672ae2d2df899de9140b771ee97af9697a5f5a2197f495e5b341f",
-    "package.py": "9db57c5d19b4b7d992c6de4e0d1a9dbf4c02594dfe948a235aafea8ea344aace"
+    "stage.py": "d50476caa7ed0e372d387c97fe761d860a8192aa6e052e3a365aaf3c60b10c58",
+    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
   },
   "assets": {
     "path": "./assets/pkg/nvdla_verilator.wasm",
-    "sha256": "6623e01843be252e23809a0ca24aa914a6080486957490a5cd8952f96b855c02",
-    "pins": "3c13b9d5cc8c6e3be022f6a5b68b02d6a83592c6038bd4c25018cef6c00a3a12",
-    "hierarchy": "c9d308968b334720c1a2e0811ed37a6ed3746668ee9c66d04a1e3c39c771a02d",
-    "source": "d26931accd85725e50b0f2baba89d874c0bcae3423fa996f8d3e449bbd863e6a"
+    "sha256": "e0d143128a39fdfa6fb4adceae0778f9a7361a9f9aae0643e0340d032d75ad3b",
+    "pins": "fdc2003004a35c2f43ab7ca394235e925935b37c0486a6ebf526afbdc48692d0",
+    "hierarchy": "fec4f5ecc2d7e85b63eb00526df21561da5b0d8be1dea05b6cf1d294535e0781",
+    "source": "34cb10b8daea19124d13f3a0506f9af1e711f232b893ac96fc795dc60528702d"
   }
 }

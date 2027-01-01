@@ -58,8 +58,9 @@ function mapHint(runner: Runner, block: Block, snapshot?: ActivitySnapshot) {
   if (isProcessor(runner)) {
     if (reading.value == null) return '—';
     if (runner === 'nvdla' && block !== 'memory') {
-      return block === 'input' ? (['Identity', 'Edges', 'Sharpen'][reading.value] ?? '—')
-        : reading.value + (block === 'display' ? ' / 512' : '');
+      return block === 'input' ? (['Identity', 'Edges', 'Sharpen', 'MNIST'][reading.value] ?? '—')
+        : reading.value.toLocaleString('en-US') + (block === 'display' ?
+          (snapshot.input.value === 3 ? ' / 8,240' : ' / 512') : '');
     }
     if (block === 'bus' || (runner === 'boom' && (block === 'display' || block === 'cpu')) ||
       (runner === 'a2o' && block === 'input') || (runner === 'sparc_t1' && (block === 'cpu' || block === 'memory'))) {
@@ -129,7 +130,9 @@ export function systemMap({ runner, snapshot, focus, demo, program, sampling, co
   const count = device ? board?.activity?.[device.id].value : null;
   const dos = !program && isAo486Runner(runner) && focus === 'floppy';
   const title = dos && promptReached ? 'DOS prompt reached' : guide?.title || (focus && blocks[focus]) || program || boards[runner].name;
-  const note = complete && (guide || !focus) ? 'The program has stopped. Choose Run to replay it or Reset to return to the first cycle.'
+  const note = complete && guide?.id === 'mnist'
+    ? 'The highest score wins. Try Draw to test your handwriting. The CNN recognized 9,940 of 10,000 MNIST test images.'
+    : complete && (guide || !focus) ? 'The program has stopped. Choose Run to replay it or Reset to return to the first cycle.'
     : program && !focus ? 'The loaded program runs on this machine. Select a block to explore it or open Editor to follow the source.'
     : dos && promptReached ? 'Type VER to check the DOS version or DIR to list the files on drive A.'
     : dos && startupKey && bootFile === 'CONFIG.SYS' ? 'The keyboard sent Backspace to skip the DOS startup wait.'

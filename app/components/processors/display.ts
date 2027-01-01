@@ -1,7 +1,9 @@
 import { html, nothing, render } from 'lit';
 import { chip8 } from './chip8';
 import { convolution, firstPixel } from './convolution';
-import { experiments, isProcessor, variantIndex, type Processor } from './experiments';
+import { experiments, firstDigit, isProcessor, variantIndex, type Processor } from './experiments';
+import { Recognition } from './recognition';
+import { MNIST_STYLE } from './recognition_style';
 import { PROCESSOR_STYLE } from './style';
 
 type Pins = { peek(name: string): number; processorVariant?: number; dlaMemory?: Uint8Array };
@@ -130,6 +132,7 @@ export class ProcessorDisplay {
   private at?: number;
   private variant = 0;
   private selection = firstPixel;
+  private recognition!: Recognition;
   private lastCycles = 0;
   private results = new Map<number, number>();
 
@@ -140,6 +143,7 @@ export class ProcessorDisplay {
     this.at = undefined;
     this.lastCycles = 0;
     this.results.clear();
+    this.recognition = new Recognition(this.root);
     this.selection = firstPixel;
     this.root.hidden = this.source.hidden = this.assembly.hidden = !this.id;
     if (!this.id) {
@@ -159,8 +163,10 @@ export class ProcessorDisplay {
     this.variant = p.processorVariant ?? this.variant;
     const name = id === 'sparc_t1' ? 'tso_false_sharing_8c_veryshort' : id === 'sparc_t2' ? 't2'
       : id === 'a2o' ? 'a2o-' + exp.variants[this.variant].id : 'boom';
-    this.assembly.textContent = id === 'nvdla' ? 'Layer code' : 'Assembly';
-    this.assembly.href = './assets/processors/' + id + '/' + (id === 'nvdla' ? 'layer.hpp.txt' : name + '.s.txt');
+    const mnist = id === 'nvdla' && this.variant >= firstDigit;
+    this.assembly.textContent = mnist ? 'CNN code' : id === 'nvdla' ? 'Layer code' : 'Assembly';
+    const code = mnist ? 'mnist.hpp.txt' : id === 'nvdla' ? 'layer.hpp.txt' : name + '.s.txt';
+    this.assembly.href = './assets/processors/' + id + '/' + code;
     const cycles = p.peek('cycles');
     if (running || cycles !== this.lastCycles) this.at = undefined;
     this.lastCycles = cycles;
@@ -174,21 +180,34 @@ export class ProcessorDisplay {
       this.paint(p, false);
     };
     const link = (variant: string) => {
-      const params = new URLSearchParams({ runner: id, demo: exp.demo, variant });
+      const params = new URLSearchParams({ runner: id, demo: id === 'nvdla' && !mnist ? 'filters' : exp.demo, variant });
       const speed = new URLSearchParams(location.search).get('speed');
       if (speed === 'slow' || speed === 'max') params.set('speed', speed);
       return '?' + params;
     };
+    if (mnist) {
+      render(html`
+        <style>${PROCESSOR_STYLE}${MNIST_STYLE}</style>
+        <section class="proc proc-mnist" data-status=${status} aria-label="MNIST digit recognition">
+          ${this.recognition.render(p, this.variant, label, link, () => this.paint(p, running))}
+        </section>`, this.root);
+      return;
+    }
+    const variants = id === 'nvdla' ? exp.variants.slice(0, firstDigit) : exp.variants;
     render(html`
       <style>${PROCESSOR_STYLE}</style>
       <section class="proc" data-status=${status} aria-label=${exp.label + ' experiment'}>
-        <div class="proc-top"><strong>${label}</strong><span>${format(this.at ?? cycles)} clocks</span></div>
+        <div class="proc-top">
+          <strong>${label}</strong>
+          ${id === 'nvdla' ? html`<a class="dla-mnist-link" href="?runner=nvdla&demo=mnist">MNIST demo</a>` : nothing}
+          <span>${format(this.at ?? cycles)} clocks</span>
+        </div>
         <nav aria-label="Experiment">
           ${id === 'sparc_t1' ? html`
             <button data-live aria-pressed=${String(!recorded)} @click=${() => select()}>Live chip</button>
             <button data-recorded ?disabled=${running} aria-pressed=${String(recorded)}
               @click=${() => select(22398)}>${running ? 'Pause for recording' : 'Recorded run'}</button>`
-          : exp.variants.map((v, i) => html`<a data-variant=${v.id} data-index=${i} href=${link(v.id)} title=${v.description}
+          : variants.map((v, i) => html`<a data-variant=${v.id} data-index=${i} href=${link(v.id)} title=${v.description}
               aria-current=${i === this.variant ? 'page' : nothing}>
               ${v.label}${this.results.has(i) ? html`<small>${format(this.results.get(i)!)} clocks</small>` : nothing}</a>`)}
         </nav>

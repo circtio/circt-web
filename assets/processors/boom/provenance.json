@@ -47,8 +47,8 @@
   },
   "packaging": {
     "hierarchy.py": "92411e22a73f9b5892656896aba77766f37652f40f56f9f799269becabfd60f9",
-    "stage.py": "069bf40907b672ae2d2df899de9140b771ee97af9697a5f5a2197f495e5b341f",
-    "package.py": "9db57c5d19b4b7d992c6de4e0d1a9dbf4c02594dfe948a235aafea8ea344aace"
+    "stage.py": "d50476caa7ed0e372d387c97fe761d860a8192aa6e052e3a365aaf3c60b10c58",
+    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
   },
   "assets": {
     "path": "./assets/pkg/boom_verilator.wasm",

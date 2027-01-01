@@ -1,6 +1,7 @@
 import { invalidateWaveforms } from '../../watch/lib/waveform_updates';
 import { startSimulation } from '../services/loop_runtime_service';
 import type { GameBoyAction } from '../../gameboy/ui/panel';
+import { drawingVariant } from '../../processors/experiments';
 import { createListenerGroup } from '../../../core/bindings/listener_group';
 
 export function bindSimBindings({
@@ -72,7 +73,7 @@ export function bindSimBindings({
     }
   });
 
-  async function resetSimulation(variant?: number) {
+  async function resetSimulation(variant?: number, digitImage?: Uint8Array) {
     if (!runtime.sim) {
       return;
     }
@@ -90,7 +91,7 @@ export function bindSimBindings({
         if (target.advance) await reset;
       } else {
         store.setRunningState(false);
-        const reset = variant == null ? target.reset() : target.reset(undefined, variant);
+        const reset = variant == null ? target.reset() : target.reset(undefined, variant, digitImage);
         if (target.advance) await reset;
         if (runtime.sim !== target) return;
         store.setCycleState(0);
@@ -107,9 +108,29 @@ export function bindSimBindings({
 
   listeners.on(dom.resetBtn, 'click', () => resetSimulation());
 
-  // Reuse the current worker for another built-in input. Links still
-  // support sharing, opening a new tab and non-intercepted navigation.
+  // Keep drawings local. A shared URL always starts with a bundled image.
   let selection = 0;
+  async function selectInput(index: number, href: string, image?: Uint8Array) {
+    const request = ++selection;
+    const target = runtime.sim;
+    if (await resetSimulation(index, image) && request === selection && target === runtime.sim) {
+      if (location.protocol === 'http:' || location.protocol === 'https:') {
+        history.replaceState(history.state, '', href);
+      }
+      dom.runBtn.click();
+    }
+  }
+
+  listeners.on(dom.processorDisplay, 'mnist-run', (event: Event) => {
+    if (!(event instanceof CustomEvent) || !(event.detail instanceof Uint8Array) ||
+        runtime.sim?.runner_kind?.() !== 'processor') return;
+    const params = new URLSearchParams(location.search);
+    params.set('runner', 'nvdla');
+    params.set('demo', 'mnist');
+    params.delete('variant');
+    void selectInput(drawingVariant, '?' + params, event.detail);
+  });
+
   listeners.on(dom.processorDisplay, 'click', async (event: Unsafe) => {
     if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest?.('a[data-variant]');
@@ -117,14 +138,7 @@ export function bindSimBindings({
     const index = Number(link.dataset.index);
     if (!Number.isInteger(index) || index < 0) return;
     event.preventDefault();
-    const request = ++selection;
-    const target = runtime.sim;
-    if (await resetSimulation(index) && request === selection && target === runtime.sim) {
-      if (location.protocol === 'http:' || location.protocol === 'https:') {
-        history.replaceState(history.state, '', link.href);
-      }
-      dom.runBtn.click();
-    }
+    await selectInput(index, link.href);
   });
 
   listeners.on(dom.stepBtn, 'click', async () => {

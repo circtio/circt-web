@@ -249,11 +249,11 @@ export class ActivitySampler {
         break;
       }
       case 'nvdla':
-        this.input = meter('Kernel', 2, 'filter');
-        this.cpu = meter('CSB writes', 8, 'csb_writes');
+        this.input = meter('Workload', 2, 'filter');
+        this.cpu = meter('CSB writes', 16, 'csb_writes');
         this.memory = meter('Last write', 32, 'last_write');
         this.bus = meter('AXI reads', 16, 'reads');
-        this.display = meter('Checked bytes', 10, 'checked');
+        this.display = meter('Checked bytes', 16, 'checked');
         break;
       case 'sparc_t2':
         this.input = meter('Enabled', 8, 'enabled');
