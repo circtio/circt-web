@@ -58,7 +58,10 @@ async function sample(page: Page, cdp: CDPSession, enabled: boolean, runner: Dem
   // six elements per button, three per bus tap, and 96 for controls and plots.
   const devices = runner === 'ao486' ? systemComponents.length : 0;
   assert.equal(state.devices.length, devices, 'Expected one history per board device');
-  assert.equal(state.plots.length, enabled ? state.blocks : 0, 'Expected one history per sampled block');
+  // AO486 devices already have their own counter histories. Those paths
+  // stay mounted but empty when sampling is off.
+  assert.equal(state.plots.length, enabled ? state.blocks - devices : 0, 'Expected one history per sampled block');
+  if (!enabled) assert(state.devices.every(n => !n), 'Device activity still visible with sampling disabled');
   const maxNodes = devices ? 96 + 9 * devices : 200;
   assert(state.nodes <= maxNodes && state.cells <= 32, 'The system map or memory strip grew beyond its fixed layout');
   if (enabled) assert.equal(state.columns.length, 3);
