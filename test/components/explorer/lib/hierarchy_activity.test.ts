@@ -95,6 +95,32 @@ test('T1 attributes a new writeback to the reporting core and each strand bit to
   assert.deepEqual([...activity.active].sort(), ['sparc1', 'sparc2', 'sparc7', 'top']);
 });
 
+test('T1 retains per-core progress through a slow store drain without extending recent activity', () => {
+  const values = { started: 0, arrived: 0, left: 0, good: 0, checked: 0 };
+  const activity = new HierarchyActivity('sparc_t1', board(values));
+  activity.sample(null, 0);
+  assert.equal(activity.progress('sparc7'), undefined);
+  values.started = 0xf0000001;
+  values.arrived = 0x80000000;
+  activity.sample(null, 50);
+  assert.equal(activity.progress('sparc0'), '1/4 started');
+  assert.equal(activity.progress('sparc7'), '1/4 arrived');
+  assert.equal(activity.progress('sparc1'), undefined);
+  values.left = 0xffffffff;
+  activity.sample(null, 100);
+  assert.equal(activity.progress('sparc7'), '4/4 released');
+  values.good = 0xffffffff;
+  activity.sample(null, 150);
+  values.checked = 129;
+  activity.sample(null, 9500);
+  assert.deepEqual([...activity.active], ['top']);
+  for (let i = 0; i < 8; i++) {
+    assert.equal(activity.get('sparc' + i)?.path(), '');
+    assert.equal(activity.progress('sparc' + i), '4/4 passed');
+  }
+  assert.equal(activity.progress('top'), undefined);
+});
+
 test('NVDLA reports the owning DMA, output and interrupt blocks for each layer', () => {
   const values = { reads: 0, writes: 0, layers_done: 0, irq: 0 };
   const activity = new HierarchyActivity('nvdla', board(values));

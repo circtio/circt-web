@@ -23,7 +23,7 @@ function boardProbes(runner: string, sim: Pins, connect: Connect) {
     case 'sparc_t1': {
       // Cold boot progresses in physical pad events before the first
       // monitored clock. It is a package observation, not core activity.
-      connect('top', 'pad_events ready retired dram_reads stores');
+      connect('top', 'pad_events ready retired dram_reads stores checked');
       const lastStrand = pin(sim, 'last_strand');
       for (let core = 0; core < 8; core++) {
         // Each group of four strands belongs to exactly one SPARC.
@@ -113,6 +113,7 @@ class BlockHistory extends EventHistory {
   }
 
   active(now: number) { return now - this.lastChange < 400; }
+  lastValue(name: string) { return this.probes[this.names.indexOf(name)]?.previous; }
   path() { return super.path(6); }
 }
 
@@ -184,4 +185,20 @@ export class HierarchyActivity {
   }
 
   get(path: string) { return this.histories.get(path); }
+
+  // The final 128 drain clocks can outlast the six-second charts. Keep
+  // the live strand masks readable without treating held bits as events.
+  progress(path: string) {
+    if (this.runner !== 'sparc_t1' || !/^sparc[0-7]$/.test(path)) return;
+    const history = this.get(path);
+    if (!history) return;
+    for (const [pin, label] of [['good', 'passed'], ['left', 'released'], ['arrived', 'arrived'], ['started', 'started']]) {
+      let mask = history.lastValue(pin);
+      if (!mask) continue;
+      let count = 0;
+      // The probe already restricts each word to the owning four strands.
+      while (mask) { mask &= mask - 1; count++; }
+      return count + '/4 ' + label;
+    }
+  }
 }

@@ -310,7 +310,7 @@ export class RhdlHierarchy extends LitElement {
     const source = hasHierarchySource(this.session, node);
     const name = hierarchyLabel(node);
     const label = (next ? 'Open ' : source ? 'Select ' : 'Inspect ') + name;
-    const summary = description || roles.get(hierarchyModule(node)) || this.preview(node)
+    const summary = description || this.activity?.progress(node.path) || roles.get(hierarchyModule(node)) || this.preview(node)
       || (next ? next + (next === 1 ? ' instance' : ' instances') : hierarchyModule(node));
     return html`<button class=${'block ' + tone + (wide ? ' wide' : '')}
         title=${node.path} aria-label=${label} data-block=${node.name} aria-pressed=${this.selected === node}

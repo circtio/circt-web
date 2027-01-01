@@ -282,6 +282,15 @@ test('T1 drains all stores and validates the final L2 lines in a live worker', {
     if (line) console.info('chip8', line.split('\n')[1], line.trim().split('\n').at(-1));
   }, 60000);
   try {
+    // Check the charts while the cores are working. At the end the
+    // memory system can keep draining long after the cores have stopped.
+    await page.click('#tab-componentTab');
+    const blocks = page.locator('#componentTree [data-block^=sparc]');
+    await page.waitForSelector('#componentTree [data-block^=sparc] .plot path[d*="M"]', {
+      state: 'attached', timeout: 6900000
+    });
+    assert.equal(await blocks.count(), 8);
+    await page.click('#tab-ioTab');
     await page.waitForSelector('#processorDisplay [data-status]:not([data-status=ready])', { timeout: 7000000 });
   } finally {
     clearInterval(report);
@@ -295,9 +304,7 @@ test('T1 drains all stores and validates the final L2 lines in a live worker', {
   assert.equal(await page.getAttribute('#executionState', 'data-state'), 'Complete');
   await page.click('#tab-componentTab');
   await page.waitForSelector('#componentTree [data-block=sparc0]');
-  const cores = page.locator('#componentTree [data-block^=sparc] .plot path');
-  assert.equal(await cores.count(), 8);
-  assert.ok(await cores.evaluateAll(paths => paths.some(path => path.getAttribute('d')?.includes('M'))),
-    'the last six seconds of the barrier contain observed strand activity');
+  const results = page.locator('#componentTree [data-block^=sparc] .sub');
+  assert.deepEqual(await results.allTextContents(), Array(8).fill('4/4 passed'));
   assert.deepEqual(errors, []);
 });
