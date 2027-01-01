@@ -1,4 +1,5 @@
 import { html, nothing, render } from 'lit';
+import type { RunSpeed } from '../sim/services/speed';
 import { chip8 } from './chip8';
 import { convolution, firstPixel } from './convolution';
 import { experiments, firstDigit, isProcessor, variantIndex, type Processor } from './experiments';
@@ -156,7 +157,7 @@ export class ProcessorDisplay {
     this.source.textContent = this.id.startsWith('sparc_') ? 'Model source · GPLv2' : 'Model source';
   }
 
-  paint(p: Pins, running: boolean) {
+  paint(p: Pins, running: boolean, speed: RunSpeed) {
     const id = this.id;
     if (!id) return;
     const exp = experiments[id];
@@ -177,19 +178,18 @@ export class ProcessorDisplay {
       : status === 'passed' ? 'Verified' : status === 'recorded' ? 'Recorded' : status === 'timeout' ? 'Timed out' : 'Check failed';
     const select = (at?: number) => {
       this.at = at;
-      this.paint(p, false);
+      this.paint(p, false, speed);
     };
-    const link = (variant: string) => {
-      const params = new URLSearchParams({ runner: id, demo: id === 'nvdla' && !mnist ? 'filters' : exp.demo, variant });
-      const speed = new URLSearchParams(location.search).get('speed');
-      if (speed === 'slow' || speed === 'max') params.set('speed', speed);
+    const link = (demo: string, variant?: string) => {
+      const params = new URLSearchParams({ runner: id, demo, speed });
+      if (variant) params.set('variant', variant);
       return '?' + params;
     };
     if (mnist) {
       render(html`
         <style>${PROCESSOR_STYLE}${MNIST_STYLE}</style>
         <section class="proc proc-mnist" data-status=${status} aria-label="MNIST digit recognition">
-          ${this.recognition.render(p, this.variant, label, link, () => this.paint(p, running))}
+          ${this.recognition.render(p, this.variant, label, link, () => this.paint(p, running, speed))}
         </section>`, this.root);
       return;
     }
@@ -199,7 +199,7 @@ export class ProcessorDisplay {
       <section class="proc" data-status=${status} aria-label=${exp.label + ' experiment'}>
         <div class="proc-top">
           <strong>${label}</strong>
-          ${id === 'nvdla' ? html`<a class="dla-mnist-link" href="?runner=nvdla&demo=mnist">MNIST demo</a>` : nothing}
+          ${id === 'nvdla' ? html`<a class="dla-mnist-link" href=${link('mnist')}>MNIST demo</a>` : nothing}
           <span>${format(this.at ?? cycles)} clocks</span>
         </div>
         <nav aria-label="Experiment">
@@ -207,13 +207,13 @@ export class ProcessorDisplay {
             <button data-live aria-pressed=${String(!recorded)} @click=${() => select()}>Live chip</button>
             <button data-recorded ?disabled=${running} aria-pressed=${String(recorded)}
               @click=${() => select(22398)}>${running ? 'Pause for recording' : 'Recorded run'}</button>`
-          : variants.map((v, i) => html`<a data-variant=${v.id} data-index=${i} href=${link(v.id)} title=${v.description}
+          : variants.map((v, i) => html`<a data-variant=${v.id} data-index=${i} href=${link(id === 'nvdla' ? 'filters' : exp.demo, v.id)} title=${v.description}
               aria-current=${i === this.variant ? 'page' : nothing}>
               ${v.label}${this.results.has(i) ? html`<small>${format(this.results.get(i)!)} clocks</small>` : nothing}</a>`)}
         </nav>
         ${id === 'nvdla' ? convolution(p, this.selection, next => {
           this.selection = next;
-          this.paint(p, running);
+          this.paint(p, running, speed);
         }) : id === 'boom' ? pixels(p) : id === 'sparc_t2' ? strands(p) : id === 'a2o' ? chains(p) : barrier(p, this.at)}
         ${recorded ? html`<label class="proc-scrub">Native recording · Live chip unchanged
           <input type="range" aria-label="Recorded clock" min="0" max="27168" .value=${String(this.at)}

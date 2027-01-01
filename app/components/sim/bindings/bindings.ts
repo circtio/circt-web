@@ -1,4 +1,5 @@
 import { invalidateWaveforms } from '../../watch/lib/waveform_updates';
+import { getRunSpeed } from '../services/speed';
 import { startSimulation } from '../services/loop_runtime_service';
 import type { GameBoyAction } from '../../gameboy/ui/panel';
 import { drawingVariant } from '../../processors/experiments';
@@ -127,6 +128,7 @@ export function bindSimBindings({
     const params = new URLSearchParams(location.search);
     params.set('runner', 'nvdla');
     params.set('demo', 'mnist');
+    params.set('speed', getRunSpeed(runtime));
     params.delete('variant');
     void selectInput(drawingVariant, '?' + params, event.detail);
   });

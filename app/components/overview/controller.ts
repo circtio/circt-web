@@ -114,7 +114,11 @@ export class SystemOverview {
     if (isRunSpeed(speed)) setRunSpeed(this.runtime, speed);
     this.speed.disabled = false;
     this.speed.value = getRunSpeed(this.runtime);
-    this.speed.addEventListener('change', () => setRunSpeed(this.runtime, this.speed.value as RunSpeed), { signal });
+    this.speed.addEventListener('change', () => {
+      setRunSpeed(this.runtime, this.speed.value as RunSpeed);
+      // Refresh workload links even when the experiment is paused or complete.
+      if (isProcessor(this.runner)) this.paint();
+    }, { signal });
     button('showDemos', () => {
       render(gallery(this.runner, this.demo), this.dialog);
       this.dialog.showModal();
@@ -443,7 +447,7 @@ export class SystemOverview {
     if ((!this.visible && !this.inset) || document.hidden || !this.pins || this.pins !== this.runtime.sim || !this.ready) return;
     this.lastPaint = performance.now();
     if (this.runner === 'generic' && this.state.running) this.renderPorts();
-    if (isProcessor(this.runner)) this.processor.paint(this.pins, this.state.running);
+    if (isProcessor(this.runner)) this.processor.paint(this.pins, this.state.running, getRunSpeed(this.runtime));
     if (!this.hardware.hidden) {
       renderBoardStatus(this.hardware, this.startup,
         boardStatus(this.pins, this.state.cycle, byId('apple2TextScreen').textContent || ''));

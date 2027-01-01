@@ -78,7 +78,7 @@ export class Recognition {
     </div>`;
   }
 
-  render(p: Snapshot, variant: number, label: string, link: (id: string) => string, refresh: () => void) {
+  render(p: Snapshot, variant: number, label: string, link: (demo: string, variant?: string) => string, refresh: () => void) {
     if (variant !== this.variant) {
       this.variant = variant;
       this.editor = undefined;
@@ -123,7 +123,7 @@ export class Recognition {
       </div>
       <nav aria-label="MNIST samples" class="mnist-samples">
         ${experiments.nvdla.variants.slice(firstDigit).map((v, i) => html`
-          <a data-variant=${v.id} data-index=${firstDigit + i} href=${link(v.id)} title=${v.description}
+          <a data-variant=${v.id} data-index=${firstDigit + i} href=${link('mnist', v.id)} title=${v.description}
             aria-label=${v.description} aria-current=${!this.editor && !this.pending && sample === i ? 'page' : nothing}
             @click=${browse}>${v.label}</a>`)}
         <button @click=${draw} ?disabled=${!!this.pending} aria-pressed=${String(!!this.editor)}>
@@ -152,7 +152,7 @@ export class Recognition {
         ${this.showMaps(memory, done, refresh)}
         <div class="mnist-foot">
           <span>${done}/5 layers · ${p.peek('checked').toLocaleString('en-US')}/8,240 bytes checked</span>
-          <a href="?runner=nvdla&demo=filters">Inspect filters</a>
+          <a href=${link('filters')}>Inspect filters</a>
         </div>`}
     `;
   }

@@ -187,6 +187,33 @@ for (const [runner, demo, cases] of [
   });
 }
 
+test('processor links keep an explicit speed on reload and across workloads', { timeout: 120000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage();
+  const errors = failures(page);
+  await page.goto(session.baseUrl + '/?runner=nvdla&demo=filters&speed=normal');
+  const panel = page.locator('#processorDisplay');
+  const variant = panel.locator('a[data-variant=identity]');
+  const linkSpeed = (href: string | null) => new URL(href!, session.baseUrl).searchParams.get('speed');
+  assert.equal(linkSpeed(await variant.getAttribute('href')), 'normal');
+  await variant.click();
+  await panel.locator('[data-variant=identity][aria-current=page]').waitFor();
+  await page.waitForURL(/variant=identity/);
+  assert.equal(linkSpeed(page.url()), 'normal');
+  await panel.locator('[data-status=passed]').waitFor({ timeout: 60000 });
+  await page.selectOption('#runSpeed', 'slow');
+  assert.equal(linkSpeed(await variant.getAttribute('href')), 'slow');
+  await panel.getByRole('link', { name: 'MNIST demo' }).click();
+  await panel.locator('a[data-variant="2"]').waitFor();
+  assert.equal(await page.inputValue('#runSpeed'), 'slow');
+  const filters = panel.getByRole('link', { name: 'Inspect filters' });
+  assert.equal(linkSpeed(await filters.getAttribute('href')), 'slow');
+  await page.selectOption('#runSpeed', 'max');
+  assert.equal(linkSpeed(await filters.getAttribute('href')), 'max');
+  assert.deepEqual(errors, []);
+});
+
 test('NVDLA shows signed outputs from three real convolutions on desktop and mobile', { timeout: 240000 }, async t => {
   const session = await startBrowserTest(t);
   if (!session) return;
