@@ -10,27 +10,27 @@ export const processorModels = {
   },
   "a2o": {
     "path": "./assets/pkg/a2o_verilator.wasm",
-    "sha256": "1c9f78f05c25e85cd70dcdb60d705dc08c13d4453ce0bed74a8c9e87923d4af1",
+    "sha256": "ca62b29796d77a39ca3620d47986fb78f2c86d8f188d7c26de8b6953cd69e5b0",
     "pins": "327f39ce24ec8e22695fb594f9d27a785fc08f8deebac0764241b25baa611f4e",
     "hierarchy": "0bbc8ef3fe79d2763d20c5f7bc74ac9d90aec3cfdaed26c08acf118dbac8674d",
-    "source": "2e92d1e01ddb1e86d1533f9026437165b79aa2855cdbe5f47929fc9fea96f425",
-    "provenance": "b47ce0b79c876c208118d81055315935c57cd1f9c65d8449aca21569b4bf2d4a"
+    "source": "3ec79a84ff35cc2a1fc717dfcb2ef729607eff8ec3d04369276376921cfedfbd",
+    "provenance": "44dd91b7295ec6933e8d77de4142ed82a82bb77b61903a236063b74145fbb9f9"
   },
   "sparc_t2": {
     "path": "./assets/pkg/sparc_t2_verilator.wasm",
-    "sha256": "fb5da036925d0a12efa63d9eaf4a988bc37e95b9131ba7ed68890bfc6004021d",
+    "sha256": "5c3c24876043ec26d71b5bb34d356a39296783d544c05dad4271b8fd589154b6",
     "pins": "a7be9a951d5905ff97d9e052deff80df8db9845ce81ff81040700304331fcddb",
     "hierarchy": "efd1a3733c691e233b4239c033c69fb747e339f4746668dced8c63316f3e9586",
-    "source": "03a7d38ff4cd81eec42eca1342a0a1556dd2725679a95847d060f9f28f6a1d49",
-    "provenance": "58078eff57581322e5615927f7bfe626be6eaf4eed650308667d724b550acf4a"
+    "source": "e56cc3f4f3f4373bac03476b721cf3be45d08a3bcf5163c9588636478adec5fd",
+    "provenance": "17093e607ac41b5aa4a74498c84d86e5505aca2d84fd757d56b3a0c703f1e389"
   },
   "sparc_t1": {
     "path": "./assets/pkg/sparc_t1_verilator.wasm",
-    "sha256": "b07fe4568877358abfbcf80f541409ef83fe1a4f9e5c6d70b594094449516240",
+    "sha256": "ffdf80b08dbeb7dc8095674b9605dda03fefd29d89679f915f5e380975c61f96",
     "pins": "70b239d19b188846cbc950d5538f89c56fca1a121d78131cbc454415cc3fd7c0",
     "hierarchy": "bd9020ba6bbec48b47b63294195902e83be0ef5c816369aced5716d5203b4b62",
-    "source": "5ab0f19f3fe4bf8c010dc069c5b168b1d3034d27b626a06621dd9ffdd55de3a5",
-    "provenance": "b71fc86142a1fee6944e68031d7e69b5478502d44d6a7bde9a2680161f0f057d"
+    "source": "d18b12a4a314f03b1af12e5a955a51a2fc5ade22152c13e18574972dbb12ccba",
+    "provenance": "fe940d617d3effe893807bffa61b44f8e2fb8f25ce076df4235af711f7f75e63"
   },
   "nvdla": {
     "path": "./assets/pkg/nvdla_verilator.wasm",
