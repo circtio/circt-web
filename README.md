@@ -437,6 +437,14 @@ Use `bun run test:med` here for Chromium coverage with available fixtures.
 production bundle. See the [test levels](https://github.com/circtio/circt-docs/blob/main/docs/contributing/tools-web.md#browser-tests)
 for the required browser install and asset generation.
 
+The full suite opens every hardware preset in **Schematic**, runs the machine
+and compares both the group outlines and minimap against their paused state.
+To check just this matrix on a production bundle, run
+
+```sh
+RHDL_TEST_DIST_ONLY=1 RHDL_REQUIRE_CHROMIUM=1 bun test test/integration/schematic_activity.test.ts
+```
+
 For a full Verilator boot check after building the bundle, run the following
 command. It boots xv6 and Linux at the default speed in Chromium, sends
 `echo 42` through each serial console and checks the response and activity.
