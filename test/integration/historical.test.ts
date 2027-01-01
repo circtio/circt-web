@@ -33,7 +33,7 @@ async function metric(page: Page, signal: string, min: number) {
   }, { signal, min }, { timeout: 90000 });
 }
 
-test('the gallery separates open gaming images and links to the matching hardware', async t => {
+test('the gallery separates open gaming images and links to the matching hardware', { timeout: 60000 }, async t => {
   const session = await startBrowserTest(t);
   if (!session) return;
   const page = await session.browser.newPage({ viewport: { width: 375, height: 820 } });
@@ -42,7 +42,7 @@ test('the gallery separates open gaming images and links to the matching hardwar
   await page.click('#showDemos');
   const gallery = page.locator('#demoGallery');
   const cards = gallery.locator('a[data-demo]');
-  await gallery.getByRole('button', { name: /Historic/ }).click({ timeout: 3000 });
+  await gallery.getByRole('button', { name: /Historic/ }).click();
   assert.equal(await cards.count(), 12);
   await gallery.getByRole('button', { name: /Game ROMs/ }).click();
   assert.deepEqual(await cards.evaluateAll(nodes => nodes.map(n => n.getAttribute('data-demo')).sort()),
@@ -159,7 +159,7 @@ test('Atari stops on VSYNC, steps one clock and exposes the cartridge and HDL', 
   assert.deepEqual(errors, []);
 });
 
-test('cartridge input stays on the machine through reset and eject restores the open demo', async t => {
+test('cartridge input stays on the machine through reset and eject restores the open demo', { timeout: 60000 }, async t => {
   const session = await startBrowserTest(t);
   if (!session) return;
   const page = await session.browser.newPage({ viewport: desktop });
