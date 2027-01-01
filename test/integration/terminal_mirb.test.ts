@@ -116,6 +116,20 @@ test('terminal mirb supports one-shot and session flows', { timeout: 300000 }, a
   ].join('; ');
   await runTerminalCommand(page, `irb "${decoder}"`, '=> [[5, 1, 1], [5, 1, 3], [2, 0, 5], [2, 0, 6]]');
 
+  // An explicit Behavior mixin has the same ordered writes and fixed mux width.
+  const branches = [
+    "require 'circt/sim/ruby'", 'class OrderedPaths < CIRCT::Component',
+    'include CIRCT::DSL::Behavior', 'input :sel',
+    'output :rebound, width: 8', 'output :negative, width: 8',
+    'behavior do', 'negative <= mux(sel, -1, 0xcf)', 'selected = sel == 1', 'if_chain do',
+    'when_cond(selected) do', 'rebound <= 0x108', 'rebound <= rebound + 2', 'end',
+    'else_do { rebound <= -2 }', 'end', 'end', 'end',
+    "paths = OrderedPaths.new('paths')", '[0, 1].map do |i|',
+    'paths.set_input(:sel, i)', 'paths.propagate',
+    '[paths.get_output(:rebound), paths.get_output(:negative)]', 'end'
+  ].join('; ');
+  await runTerminalCommand(page, `irb "${branches}"`, '=> [[254, 207], [10, 255]]');
+
   // Check power-on state before reset and exercise active-low reset inference.
   const register = `
     require 'rhdl'
