@@ -94,8 +94,13 @@ export function bindSimBindings({
     // Keep input from entering the worker between reset and display of
     // the new controls. A release could otherwise lose its matching press.
     const panel = dom.processorDisplay?.querySelector?.('[data-machine]');
+    // A read-only instrument only needs to block its Run/Replay button.
+    // Making the whole instrument inert invalidates layout and focus for
+    // every displayed value. Pick the same target for Step and Reset too.
+    const lock = panel?.querySelector('input, select, textarea, button:not([data-toggle])')
+      ? panel : panel?.querySelector('[data-toggle]') ?? panel;
     const request = ++panelReset;
-    if (panel) panel.inert = true;
+    if (lock) lock.inert = true;
     try {
       const useSequence = variant == null && apple2.isUiEnabled();
       if (useSequence) {
@@ -119,7 +124,7 @@ export function bindSimBindings({
     } catch (error) {
       if (runtime.sim === target) log('Reset failed: ' + error);
     } finally {
-      if (panel && request === panelReset) panel.inert = false;
+      if (lock && request === panelReset) lock.inert = false;
     }
   }
 

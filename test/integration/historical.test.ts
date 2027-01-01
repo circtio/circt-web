@@ -142,14 +142,18 @@ test('the 4004 can replay, stop on a superseding Reset, and step from zero', { t
   }));
   assert.deepEqual(states, ['Running', 'Complete']);
   assert.equal(await terms.count(), 16);
-  await page.evaluate(() => {
-    document.querySelector<HTMLButtonElement>('[data-machine] [data-toggle]')!.click();
+  const locked = await page.evaluate(() => {
+    const board = document.querySelector<HTMLElement>('[data-machine]')!;
+    const button = board.querySelector<HTMLButtonElement>('[data-toggle]')!;
+    button.click();
     document.getElementById('resetBtn')!.click();
+    return { board: board.inert, button: button.inert };
   });
+  assert.deepEqual(locked, { board: false, button: true });
   const clock = page.locator('#cycleCount');
   await clock.filter({ hasText: /^0$/ }).waitFor();
   await page.locator('#executionState[data-state=Paused]').waitFor();
-  await panel.locator('[data-machine]:not([inert])[data-status=ready]').waitFor();
+  await panel.locator('[data-machine]:not([inert])[data-status=ready] [data-toggle]:not([inert])').waitFor();
   assert.equal(await terms.count(), 0);
   await page.click('#stepBtn');
   await clock.filter({ hasText: /^1$/ }).waitFor();

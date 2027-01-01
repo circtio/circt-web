@@ -211,8 +211,15 @@ test('a timed replay publishes Running once without repainting an intermediate p
 });
 
 test('a later toolbar Reset supersedes a pending Replay or Step on a finished board', async () => {
-  for (const action of ['runBtn', 'stepBtn'] as const) {
-    const panel = { inert: false };
+  for (const [action, hasInputs] of [
+    ['runBtn', false], ['runBtn', true], ['stepBtn', false], ['stepBtn', true]
+  ] as const) {
+    const toggle = { inert: false };
+    const panel = {
+      inert: false,
+      querySelector: (selector: string) => selector === '[data-toggle]' ? toggle : hasInputs ? {} : null
+    };
+    const lock = hasInputs ? panel : toggle;
     const dom = {
       resetBtn: makeTarget(), runBtn: makeTarget(), stepBtn: makeTarget(),
       processorDisplay: makeTarget({ querySelector: () => panel })
@@ -248,14 +255,17 @@ test('a later toolbar Reset supersedes a pending Replay or Step on a finished bo
     dom[action].dispatchEvent(new Event('click'));
     dom.resetBtn.dispatchEvent(new Event('click'));
     assert.equal(resets, 2);
-    assert.equal(panel.inert, true);
+    assert.equal(lock.inert, true);
+    assert.equal(hasInputs ? toggle.inert : panel.inert, false);
     first.resolve();
     await new Promise(resolve => setTimeout(resolve, 0));
-    assert.equal(panel.inert, true);
+    assert.equal(lock.inert, true);
+    assert.equal(hasInputs ? toggle.inert : panel.inert, false);
     second.resolve();
     await new Promise(resolve => setTimeout(resolve, 0));
     teardown();
     assert.equal(panel.inert, false);
+    assert.equal(toggle.inert, false);
     assert.equal(completions, 1);
     assert.equal(advances, 0);
     assert.deepEqual(state, { running: false, cycle: 0 });
