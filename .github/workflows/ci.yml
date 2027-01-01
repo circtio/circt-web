@@ -2,7 +2,7 @@ name: Web simulator
 
 on:
   push:
-    branches: [main, codex/chisel-parity, codex/native-core, "codex/import-*"]
+    branches: [main, codex/unified-typed-builder, codex/chisel-parity, codex/native-core, "codex/import-*"]
   pull_request:
   workflow_dispatch:
 
@@ -47,9 +47,9 @@ jobs:
         env:
           RHDL_REQUIRE_CHROMIUM: "1"
           RHDL_TEST_DIST_ONLY: "1"
-          # Branches and PRs boot the disk and validate the BIOS. Main and
-          # manual runs also exercise both input paths and reset at the prompt.
-          CIRCT_TEST_DOS_BOOT: ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main') && '1' || '0' }}
+          # Also test both input paths and reset at the DOS prompt for the
+          # builder migration, main, and manual runs.
+          CIRCT_TEST_DOS_BOOT: ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/unified-typed-builder') && '1' || '0' }}
         run: bun test test/integration/editor_tab.test.ts test/integration/ao486_dos.test.ts test/integration/multicore_pipeline.test.ts test/integration/processors.test.ts
       - name: Check the entry point, worker scripts and stamped binaries
         run: |
