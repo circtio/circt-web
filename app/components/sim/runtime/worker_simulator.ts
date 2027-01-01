@@ -1,3 +1,4 @@
+import { historicalHz } from '../../processors/historical_timing';
 import { WorkerChannel } from './worker_channel';
 import type { SimulationSource } from './simulation_worker';
 import type {
@@ -7,6 +8,7 @@ import type {
 // Read-only, synchronous inspection of the last accepted hardware boundary.
 // All operations that change the design are ordered commands to the worker.
 export class WorkerSimulator {
+  readonly boardHz?: number;
   private readonly channel: WorkerChannel<MachineInit, MachineCommand, MachineResult>;
   private readonly slots = new Map<string, number>();
   private readonly clocks = new Map<string, string>();
@@ -17,13 +19,18 @@ export class WorkerSimulator {
   private input: number[] = [];
   private stopped = false;
   private resetEpoch = 0;
+  private panelEpoch = 0;
   finished?: Execution['finished'];
   private advancing?: Promise<MachineResult>;
   get generation() { return this.resetEpoch; }
+  // A pending reset cancels earlier requests immediately. The current
+  // display belongs to the old run until its replacement arrives.
+  get panelGeneration() { return this.panelEpoch; }
   get closed() { return this.stopped; }
   get pendingAdvance() { return this.advancing; }
 
   constructor(source: SimulationSource, init: MachineInit, failed: (error: Error) => void) {
+    this.boardHz = historicalHz(init.preset.id);
     this.channel = new WorkerChannel('./assets/pkg/simulation_worker.js', source, init, error => {
       this.stopped = true;
       failed(error);
@@ -36,6 +43,7 @@ export class WorkerSimulator {
     if (this.stopped) throw new Error('Simulation worker closed');
     if (command.type === 'program' && reply.ok || command.type === 'reset' || (command.type === 'trace' && command.action === 'clear')) this.live = '';
     if (reply.snapshot) {
+      if (command.type === 'reset' && !reply.error) this.panelEpoch++;
       this.latest = reply.snapshot;
       if (reply.snapshot.uart) this.uart = reply.snapshot.uart;
       this.live += this.latest.trace.vcd;

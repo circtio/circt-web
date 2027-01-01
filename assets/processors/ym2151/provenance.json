@@ -63,9 +63,9 @@
   },
   "assets": {
     "path": "./assets/pkg/ym2151_verilator.wasm",
-    "sha256": "db19bc7200a2057e327a77e2cb691ddab9338d5ddbaa07a470b278a198bd6fb4",
+    "sha256": "9cb5807b730111b6e90fe199fcfe5fef8f366b855dad9c6268f3f539eaf18a4f",
     "pins": "47f9c46669276d87a4d5444be4bc7dd0198132b4718298d3dae6d548d3bc6df8",
     "hierarchy": "873b7ed09f41b479b5cceb2f0a47624c1eda8d9fed2968a8d4215179165c1a6e",
-    "source": "1a8c7e049a0f2290723dd33562693710941637b5c11adc2e24f936cec3906c0c"
+    "source": "adb3ef00f1439b204fdedc46b70fff38e4bf3d6307ed25f39abb815aa87aed3b"
   }
 }

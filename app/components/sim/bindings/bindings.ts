@@ -1,4 +1,5 @@
 import { invalidateWaveforms } from '../../watch/lib/waveform_updates';
+import { getRunSpeed } from '../services/speed';
 import { startSimulation } from '../services/loop_runtime_service';
 import type { GameBoyAction } from '../../gameboy/ui/panel';
 import { drawingVariant } from '../../processors/experiments';
@@ -25,11 +26,11 @@ export function bindSimBindings({
     sim.initializeSimulator();
   });
 
-  function finishReset(traceEnabled: boolean) {
+  function finishReset(traceEnabled: boolean, replay = false) {
     sim.resetThroughputSampling?.();
     // Restoring a different Game Boy checkpoint can also move time forward.
     runtime.program?.reset();
-    runtime.overview?.resetActivity();
+    runtime.overview?.resetActivity(replay);
     sim.initializeTrace({ enabled: traceEnabled });
     watch.refreshTable();
     apple2.refreshScreen();
@@ -39,7 +40,9 @@ export function bindSimBindings({
       components.refreshActiveTab();
     }
     apple2.updateSpeakerAudio(0, 0);
-    sim.refreshStatus();
+    // startSimulation immediately publishes Running for a replay. Showing
+    // a blank, paused panel in between causes a second layout and flicker.
+    if (!replay) sim.refreshStatus();
   }
 
   async function restartGameBoy(action: GameBoyAction, run: boolean) {
@@ -73,7 +76,10 @@ export function bindSimBindings({
     }
   });
 
-  async function resetSimulation(variant?: number, digitImage?: Uint8Array, media?: Uint8Array | null) {
+  let panelReset = 0;
+  async function resetSimulation({ variant, digitImage, media, replay }: {
+    variant?: number; digitImage?: Uint8Array; media?: Uint8Array | null; replay?: boolean;
+  } = {}) {
     if (!runtime.sim) {
       return;
     }
@@ -85,8 +91,14 @@ export function bindSimBindings({
       ? runtime.sim.trace_enabled() === true
       : false;
     const target = runtime.sim;
+    // Keep input from entering the worker between reset and display of
+    // the new controls. A release could otherwise lose its matching press.
+    const panel = dom.processorDisplay?.querySelector?.('[data-machine]');
+    const request = ++panelReset;
+    if (panel) panel.inert = true;
     try {
-      if (variant == null && apple2.isUiEnabled()) {
+      const useSequence = variant == null && apple2.isUiEnabled();
+      if (useSequence) {
         const reset = apple2.performResetSequence();
         if (target.advance) await reset;
       } else {
@@ -94,16 +106,20 @@ export function bindSimBindings({
         const reset = media !== undefined ? target.reset(undefined, 0, undefined, media)
           : variant == null ? target.reset() : target.reset(undefined, variant, digitImage);
         if (target.advance) await reset;
-        if (runtime.sim !== target) return;
+      }
+      // A later Reset also cancels the earlier caller's Replay or Step.
+      if (runtime.sim !== target || request !== panelReset) return;
+      if (!useSequence) {
         store.setCycleState(0);
         store.setUiCyclesPendingState(0);
       }
-      if (runtime.sim !== target) return;
-      finishReset(traceEnabled);
+      finishReset(traceEnabled, replay);
       log('Simulator reset');
       return true;
     } catch (error) {
       if (runtime.sim === target) log('Reset failed: ' + error);
+    } finally {
+      if (panel && request === panelReset) panel.inert = false;
     }
   }
 
@@ -122,7 +138,7 @@ export function bindSimBindings({
     if (!(event instanceof CustomEvent)) return;
     const { bytes, done } = event.detail;
     const target = runtime.sim;
-    const ok = !!target?.panelInput && !!await resetSimulation(0, undefined, bytes) && runtime.sim === target;
+    const ok = !!target?.panelInput && !!await resetSimulation({ variant: 0, media: bytes }) && runtime.sim === target;
     done(ok);
     if (ok && !state.running) dom.runBtn.click();
   });
@@ -132,7 +148,7 @@ export function bindSimBindings({
   async function selectInput(index: number, href: string, image?: Uint8Array) {
     const request = ++selection;
     const target = runtime.sim;
-    if (await resetSimulation(index, image) && request === selection && target === runtime.sim) {
+    if (await resetSimulation({ variant: index, digitImage: image }) && request === selection && target === runtime.sim) {
       if (location.protocol === 'http:' || location.protocol === 'https:') {
         history.replaceState(history.state, '', href);
       }
@@ -166,9 +182,11 @@ export function bindSimBindings({
   });
 
   listeners.on(dom.runBtn, 'click', async () => {
-    if (runtime.sim?.finished && !await resetSimulation()) return;
+    const replay = !!runtime.sim?.finished;
+    const continuous = !!runtime.sim?.boardHz && getRunSpeed(runtime) !== 'slow';
+    if (replay && !await resetSimulation({ replay: continuous })) return;
     startSimulation({
-      runtime, state,
+      runtime, state, replay,
       resetThroughputSampling: sim.resetThroughputSampling,
       setRunningState: store.setRunningState,
       refreshStatus: sim.refreshStatus,

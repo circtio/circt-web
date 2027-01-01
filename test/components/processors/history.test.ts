@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { blocksFor, knownRunner, linkedDemo } from '../../../app/components/overview/lib/catalog';
+import { PanelClock } from '../../../app/components/processors/historical_timing';
 import { validateMedia } from '../../../app/components/processors/history';
 import { RUNNER_PRESETS, startupRunnerId } from '../../../app/components/runner/config/presets';
 import { createWasmImportObject } from '../../../app/components/sim/controllers/runtime_controller';
@@ -213,3 +214,75 @@ for (const [id, clocks, key, pin, value] of [
     assert.equal(sim.peek(pin), value);
   });
 }
+
+test('board counter rollover keeps a live display past startup until reset', () => {
+  const clock = new PanelClock();
+  clock.sample(0xfffffffe, 9);
+  assert.equal(clock.sample(0, 9), false);
+  assert.equal(clock.cycles, 0x1_0000_0000);
+  assert.equal(clock.sample(13, 9), false);
+  assert.equal(clock.cycles, 0x1_0000_000d);
+  assert.equal(clock.sample(14, 10), true);
+  assert.equal(clock.cycles, 14);
+  assert.equal(clock.sample(0, 11), true);
+  assert.equal(clock.cycles, 0);
+  const simple = new PanelClock();
+  simple.sample(101);
+  assert.equal(simple.sample(3), true);
+  assert.equal(simple.cycles, 3);
+});
+
+test('Run yields each completed Atari picture and a step still advances one board clock', async t => {
+  const { sim, execute, advance } = setup('atari2600');
+  t.after(() => sim.destroy());
+  await execute({ type: 'boot' });
+  const count = RUNNER_PRESETS.atari2600.defaults.runBatch;
+  assert.ok(count >= 79_546);
+  const frames = [];
+  for (let i = 0; i < 60 && frames.length < 5; ++i) {
+    const before = sim.peek('frames');
+    const result = await execute({ type: 'advance', interactive: true, count, clock: null });
+    assert.ok(result.execution!.cycles_run > 0);
+    if (sim.peek('frames') === before) continue;
+    assert.equal(sim.peek('frames'), before + 1);
+    frames.push(sim.peek('cycles'));
+  }
+  assert.equal(frames.length, 5);
+  const [a, b, c] = frames.slice(2);
+  assert.deepEqual([b - a, c - b], [79008, 79008]);
+  await advance(1);
+  assert.equal(sim.peek('cycles'), c + 1);
+
+  // A probe requests one clock at a time. Even then the client must see
+  // the complete picture before any part of the next one is overwritten.
+  const probe = (target: bigint) => execute({ type: 'advance', interactive: true, count: 32,
+    clock: null, breakpoints: [{ name: 'frames', value: target }] });
+  await advance(79006);
+  const next = await probe(7n);
+  assert.equal(next.execution?.hit, undefined);
+  assert.equal(next.execution?.cycles_run, 1);
+  assert.equal(sim.peek('frames'), 6);
+  await advance(79007);
+  const hit = await probe(7n);
+  assert.equal(hit.execution?.cycles_run, 1);
+  assert.equal(hit.execution?.hit?.value, 7n);
+});
+
+test('the finite 4004 demonstration fits one Run reply and respects clock breakpoints', async t => {
+  const { sim, execute } = setup('i4004');
+  t.after(() => sim.destroy());
+  await execute({ type: 'boot' });
+  const command = { type: 'advance' as const, interactive: true, count: 12500, clock: null };
+  const run = await execute(command);
+  assert.equal(run.execution?.finished, 'passed');
+  assert.equal(run.execution?.cycles_run, 1672);
+  await execute({ type: 'reset' });
+  const stop = await execute({ ...command, breakpoints: [{ name: 'cycles', value: 19n }] });
+  assert.equal(stop.execution?.hit?.value, 19n);
+  assert.equal(sim.peek('cycles'), 19);
+  await execute({ type: 'advance', count: 1652, clock: null });
+  const final = await execute({ ...command, breakpoints: [{ name: 'status', value: 1n }] });
+  assert.equal(final.execution?.finished, 'passed');
+  assert.equal(final.execution?.cycles_run, 1);
+  assert.deepEqual(final.execution?.hit, { signal: 'status', value: 1n });
+});

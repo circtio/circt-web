@@ -70,9 +70,9 @@
   },
   "assets": {
     "path": "./assets/pkg/pdp1_verilator.wasm",
-    "sha256": "0009957d5abf11dd0095c0bcca8302363e0b1f8666dec29a8365f4d85f2b5986",
+    "sha256": "3cb75dd54b33d7510917289ba31eb7425bc7f72637fc4dd5e41b65001bceec81",
     "pins": "f96442848b07ad1640183fd084dcb893584830cf1804b50699b56e78bdbad443",
-    "hierarchy": "493d41cb5ff6c449e9d938aba7b26413b54cceb099537787471a967b93297ca5",
-    "source": "48cb9aa4462478230fd082efeccc5f34dcce3570452dd89e7b5b4313f62d6738"
+    "hierarchy": "298d35a1483fd86c9eaab9cb94f634bc11c339b98754497a813dc8c620da9767",
+    "source": "d7e1160daccfbdf279993a45a9e86a43c2f3ff6cd88f50fa7802850b638f4394"
   }
 }

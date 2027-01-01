@@ -3,6 +3,7 @@ import { displayDigits, sampleRate, serialOutput } from './historical_output';
 
 export interface PanelPins {
   peek(name: string): number;
+  panelGeneration?: number;
   retroPanel?: Uint8Array;
   localMedia?: boolean;
 }

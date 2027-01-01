@@ -202,6 +202,18 @@ images for Atari 2600, Amiga, PlayStation and Super Nintendo.
 Use `?runner=snes&demo=grove` to start Firefly Grove directly. Select the
 display for arrow keys, Z or Space for B and Enter for Start.
 
+**Normal** paces the Atari 2600, Apollo, PDP-1, Intel 4004, Yamaha YM2151,
+HP-35 and Altair 8800 against their own board clocks. **Max** runs without
+that limit. A slow host can fall behind. **Step** still advances one board
+tick by default. Atari sends each completed picture to System while running.
+
+After `bun run build:prod`, run `bun run bench:historical` with Playwright
+Chromium installed. Append runner IDs to select designs. For example,
+`HISTORIC_SPEED=normal HISTORIC_MS=8000 bun run bench:historical atari2600`
+measures hardware and canvas FPS separately. The default is Max with a
+one-second warmup and five-second sample. Finite 4004 and YM2151 programs
+report worker round trips for one launch and three replays.
+
 **Open ROM** accepts flat Atari cartridges, ROM-only SNES LoROMs and
 Amiga or PlayStation boot images. The active file lives in the worker.
 Reset retains it, Eject restores the bundled image, and links omit local

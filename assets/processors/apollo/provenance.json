@@ -63,9 +63,9 @@
   },
   "assets": {
     "path": "./assets/pkg/apollo_verilator.wasm",
-    "sha256": "f7fbb20c7f77c72df1a4b76f53cacfbba5c4d4f4c19d4a4c2bda446628879dc4",
+    "sha256": "b383be29192ae5c3797fa00c12bf49eb99e922d6284b35d493bf6bd94d1b1e09",
     "pins": "55c4c63e423653db753063dea8795f974d104ab078df040651708c7dfff68d9c",
     "hierarchy": "f5fc729678a351a4cf2b1167c4f30a2c559e526fec96add4ca4d00464efb3674",
-    "source": "dbc3274e5d0485e2bd4dc0bdc542ad17e85a70dc1f92aab58cd05ff141245a91"
+    "source": "19bf243620e9e444576bdf378855a653385470e0e03c31cc232ede78ada852bc"
   }
 }

@@ -342,6 +342,12 @@ export function createSimLoopRunnerService({
   // paint can coalesce screen updates, never clock edges or trace data.
   function requestWorkerPaint(clock: WorkerClock, uiEvery: number) {
     if (paintPending === clock) return;
+    // Historical displays receive their own signal samples and video frames
+    // in acceptRunnerResult. Avoid rebuilding hidden inspector panels on
+    // every animation frame while they are playing at hardware speed.
+    if (runtime.sim?.boardHz && speed !== 'slow' && state.activeTab === 'ioTab' &&
+        runtime.overview && !runtime.overview.detailsOpen && !runtime.program?.visible &&
+        !state.breakpoints?.length && !isTraceFollowEnabled() && nowMs() - lastStatus < 100) return;
     paintPending = clock;
     requestFrame(() => {
       if (paintPending !== clock) return;
@@ -525,9 +531,13 @@ export function createSimLoopRunnerService({
     const playback = board?.runWorker && !board.usingFallback && speed === 'normal' && !state.breakpoints?.length && !runtime.program?.hasStops;
     const start = playback ? 0 : nowMs();
     const kind = board ? 'gameboy' : runtime.sim.runner_kind?.() ?? null;
-    const batch = playback ? config.batch : pacer.budget(speed, kind, config.batch, start, state.cycle);
+    const batch = playback ? config.batch : pacer.budget(speed, kind, config.batch, start, state.cycle, runtime.sim.boardHz);
     if (!batch) {
-      scheduleRunFrame(runtime, requestFrame, runFrame, requestFrame);
+      // A partial timed-board reply can be due before the next refresh.
+      // Keep the existing generation guard around the delayed callback.
+      if (runtime.sim.boardHz && speed === 'normal') {
+        scheduleRunFrame(runtime, next => setTimeout(next, Math.ceil(pacer.delayMs)), runFrame);
+      } else scheduleRunFrame(runtime, requestFrame, runFrame, requestFrame);
       return;
     }
     const uiEvery = speed === 'slow' ? Math.min(batch, config.uiEvery) : config.uiEvery;

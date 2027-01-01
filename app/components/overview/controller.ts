@@ -73,6 +73,7 @@ export class SystemOverview {
   private enabled = true;
   private ready = false;
   private lastCycle = -1;
+  private lastPicture = -1;
   private lastPaint = -Infinity;
   private paintTimer = 0;
   private toastTimer = 0;
@@ -146,11 +147,7 @@ export class SystemOverview {
         this.presentation(false);
       }
     }, { signal });
-    document.addEventListener('visibilitychange', () => {
-      this.activityTime.pause();
-      if (document.hidden && this.board) this.memory.forgetScreen();
-      if (!document.hidden) this.sync();
-    }, { signal });
+    document.addEventListener('visibilitychange', () => this.onVisibilityChange(document.hidden), { signal });
 
     // Reflow the UART even when the board is paused or entering the inset.
     const resize = new ResizeObserver(() => {
@@ -267,7 +264,7 @@ export class SystemOverview {
     this.resetActivity();
   }
 
-  resetActivity() {
+  resetActivity(replay = false) {
     if (isAo486Runner(this.runner) && !this.state.cycle) this.updateBoot(true);
     if (!this.sparc.hidden && !this.state.cycle) renderSparcDisplay(this.sparc, null, !!this.runtime.program?.image);
     this.activityTime = new ActivityTime();
@@ -283,8 +280,10 @@ export class SystemOverview {
       : this.runner === 'gameboy' ? ['cpu', 'memory', 'display'] : ['cpu', 'memory', 'bus'];
     this.histories = sources.map(id => new History(id));
     this.memory = new MemoryActivity(this.runner);
-    this.lastPaint = -Infinity;
-    this.lastCycle = -1;
+    // Let the next live sample or completion paint a timed replay. Keep
+    // a manual reset synchronous, even if the previous run just finished.
+    this.lastPaint = replay ? performance.now() : -Infinity;
+    this.lastCycle = this.lastPicture = -1;
     this.sample(this.state.cycle);
   }
 
@@ -295,7 +294,19 @@ export class SystemOverview {
   }
 
   sample(cycle: number, batch?: ActivityBatch) {
-    if (!this.sampler || !this.pins || this.pins !== this.runtime.sim) return;
+    if (!this.pins || this.pins !== this.runtime.sim) return;
+    // The activity graph is intentionally limited to 10 Hz. Deliver every
+    // Atari VSYNC from the worker to the visible canvas before another
+    // request can overwrite that hardware snapshot.
+    if (this.runner === 'atari2600' && this.ready && this.state.running && this.views.displayEnabled &&
+        (this.visible || (this.inset && !document.hidden))) {
+      const picture = this.pins.peek('frames');
+      if (picture !== this.lastPicture) {
+        this.lastPicture = picture;
+        this.processor.paint(this.pins, true);
+      }
+    }
+    if (!this.sampler) return;
     // The board runs while its schematic is open. Keep the event history
     // current so returning to System never reports a burst of old traffic.
     if (!this.visible && (!this.board || document.hidden)) return;
@@ -357,6 +368,19 @@ export class SystemOverview {
     if (this.visible) this.schedulePaint(performance.now());
   }
 
+  onVisibilityChange(hidden: boolean) {
+    this.activityTime.pause();
+    if (hidden) {
+      if (this.board) this.memory.forgetScreen();
+      return;
+    }
+    // A throttled timer may never have observed the hidden tab. Start
+    // the board's pacing deadline at resume, without charging hidden time.
+    const sim = this.runtime.sim as { boardHz?: number } | null;
+    if (this.state.running && sim?.boardHz) this.app.sim.resetThroughputSampling();
+    this.sync();
+  }
+
   onTab(tab: string) {
     this.views.onTab(tab);
     if (tab !== 'componentGraphTab' && tab !== 'componentTab') this.setInset(false);
@@ -380,7 +404,13 @@ export class SystemOverview {
       else this.renderPorts();
     }
     this.views.sync();
-    if (!this.visible) return;
+    if (!this.visible) {
+      if (this.inset && !document.hidden && isProcessor(this.runner)) {
+        if (this.state.running) this.schedulePaint(performance.now());
+        else this.paint();
+      }
+      return;
+    }
     // Paint the stage strip and fetch PC from the same worker snapshot.
     // Stages remain visible when history sampling is turned off.
     if ((!this.pipeline.hidden || !this.hardware.hidden || isProcessor(this.runner)) && !this.enabled) {

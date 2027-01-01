@@ -62,9 +62,9 @@
   },
   "assets": {
     "path": "./assets/pkg/altair8800_verilator.wasm",
-    "sha256": "9d69579163ed7bd7ff75a7cce6eaac1bfd230f642c1c2b33360612e67818b4f8",
+    "sha256": "b1fe3c2d444e631d20bf56f6355cb53e4a57e8311567ca1c166b4f0584611c8a",
     "pins": "90d59ac720feb683a94ec2274e7747405077dab346f9a85ccb59a6762ba1ea9a",
-    "hierarchy": "267503c45461d4abeecd27a71803659d63e880ba95b2e70e79c3696cc9d3bd4b",
-    "source": "de3c61691aa5c3d706fe9bf34a8d02564684e7759c1cc8f2f159219eafc7ba05"
+    "hierarchy": "79d93dcc41fb1e5b2f231185891f0d5497907e0a327c7bd91a710af267b4c96f",
+    "source": "5db6ce9c78a9ef8135d3a2cd4db50de944da115d7f70586e2153cf13e57fd1f5"
   }
 }

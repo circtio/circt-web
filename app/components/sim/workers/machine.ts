@@ -1,4 +1,5 @@
 import { SparcBoard } from '../../sparc64/board';
+import { historicalBatch, historicalHz } from '../../processors/historical_timing';
 import { ProcessorBoard } from '../../processors/board';
 import { experiments, firstDigit, isProcessor, scoreAddress } from '../../processors/experiments';
 import { Ao486Pc, pcCounters } from '../../ao486/pc';
@@ -52,6 +53,13 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
       io.enabled = true;
       watches.push(...io.ioConfig.watchSignals);
       runLimit = debugLimit = experiments[id].batch;
+      if (historicalHz(id)) {
+        // Grow from a small first call, without capping a 50 MHz board
+        // at 65k ticks. Keep per-tick breakpoint probes on a separate budget.
+        runCeiling = historicalBatch(id, runLimit);
+        if (id === 'i4004') runLimit = runCeiling;
+        debugLimit = Math.min(debugLimit, 64);
+      }
       log.push(experiments[id].label + ' ready. Reset restarts the selected experiment.');
     } else if (init.preset.id === 'sparc64') {
       sparc = new SparcBoard(sim);
@@ -200,6 +208,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
   // Adjust the next run quantum to keep Pause and input responsive. A
   // single-step command always executes the full requested fragment.
   let runLimit = 4096;
+  let runCeiling = 65536;
   let debugLimit = 64;
   function advance({ count, clock, key, breakpoints = [], source, interactive }: Advance): Execution {
     if (!source) probe?.clear();
@@ -209,6 +218,10 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
     if (interactive) count = Math.min(count, limit);
     const out: Execution = { cycles_run: 0, key_cleared: false, speaker_toggles: 0, text_dirty: false };
     const stops = breakpoints.map(bp => ({ ...bp, index: sim.get_signal_idx(bp.name) }));
+    // One-clock breakpoint probes cannot signal a short batch at VSYNC.
+    // Check that boundary explicitly after giving a matching probe priority.
+    const picture = interactive && (stops.length || check) && init.preset.id === 'atari2600'
+      ? sim.peek('frames') : undefined;
     const initial = check?.(false);
     if (initial) return { ...out, sourceHit: initial };
     while (out.cycles_run < count) {
@@ -219,8 +232,16 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
         const ran = processor.run(ticks, !!interactive);
         out.cycles_run += ran;
         sim.captureTraceIfEnabled();
-        if (processor.finished) return { ...out, finished: processor.finished };
-        if (ran < ticks) return { ...out, pendingClock: !out.cycles_run };
+        if (processor.finished) {
+          // A status or cycle breakpoint can coincide with the final edge.
+          out.finished = processor.finished;
+          if (!ran || !stops.length) return out;
+        } else if (ran < ticks) {
+          if (!out.cycles_run || !interactive || !historicalHz(init.preset.id)) {
+            return { ...out, pendingClock: !out.cycles_run };
+          }
+          break;
+        }
       } else if (sparc) {
         out.cycles_run += sparc.run(ticks);
         sim.captureTraceIfEnabled();
@@ -264,11 +285,14 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
           return out;
         }
       }
+      if (out.finished) return out;
+      if (picture !== undefined && sim.peek('frames') !== picture) break;
     }
     if (interactive) {
       const elapsed = Math.max(0.01, performance.now() - started);
       if (count === limit || elapsed > 12) {
-        const next = Math.max(1, Math.min(65536, limit * 2, Math.floor(12 * out.cycles_run / elapsed)));
+        const ceiling = stops.length || check ? 65536 : runCeiling;
+        const next = Math.max(1, Math.min(ceiling, limit * 2, Math.floor(12 * out.cycles_run / elapsed)));
         if (stops.length || check) debugLimit = next;
         else runLimit = next;
       }

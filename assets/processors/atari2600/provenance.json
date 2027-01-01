@@ -80,9 +80,9 @@
   },
   "assets": {
     "path": "./assets/pkg/atari2600_verilator.wasm",
-    "sha256": "a68a49ecc37fca406bb9572587ae5d9cd1507fdc9ed49170b5f853ffd8c5bd89",
+    "sha256": "3e83d20b53a6eb2d46e03adb1b2ab8fdb41e842e20b72638e4cab34d9042f219",
     "pins": "7ec28923b3414d006a8dd0d05c4e169f91b906f6fe2d8170bc836a2a82c3f8a9",
     "hierarchy": "7360ad3bf30068e4bd1d01675f29b5e6d1e23cebb0c6cff7bb7ae536a124b953",
-    "source": "03b89c105fc294d02fe0de1a67948d79deffab65e8455c18726049ae0c07c2a0"
+    "source": "9841cebe49772a7d76f19db2426d84f286f0225e0e7bc8ea44fbebfddb660761"
   }
 }

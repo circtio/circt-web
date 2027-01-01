@@ -113,6 +113,85 @@ test('historical machines render real output and fit desktop and phone displays'
   assert.deepEqual(errors, []);
 });
 
+test('the 4004 can replay, stop on a superseding Reset, and step from zero', { timeout: 60000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage({ viewport: desktop });
+  const errors = failures(page);
+  const panel = await open(page, session.baseUrl, 'i4004');
+  const done = panel.locator('[data-status=passed]');
+  await done.waitFor();
+  const terms = panel.locator('.nibbles .written');
+  assert.equal(await terms.count(), 16);
+
+  // Replay may finish between two browser paints. Wait on the actual
+  // execution transitions so the previous result cannot satisfy this check.
+  const states = await page.evaluate(() => new Promise<string[]>(resolve => {
+    const el = document.getElementById('executionState')!;
+    const seen: string[] = [];
+    const observer = new MutationObserver(() => {
+      const state = el.dataset.state!;
+      seen.push(state);
+      if (state === 'Complete') {
+        observer.disconnect();
+        resolve(seen);
+      }
+    });
+    observer.observe(el, { attributes: true, attributeFilter: ['data-state'] });
+    document.querySelector<HTMLButtonElement>('[data-machine] [data-toggle]')!.click();
+  }));
+  assert.deepEqual(states, ['Running', 'Complete']);
+  assert.equal(await terms.count(), 16);
+  await page.evaluate(() => {
+    document.querySelector<HTMLButtonElement>('[data-machine] [data-toggle]')!.click();
+    document.getElementById('resetBtn')!.click();
+  });
+  const clock = page.locator('#cycleCount');
+  await clock.filter({ hasText: /^0$/ }).waitFor();
+  await page.locator('#executionState[data-state=Paused]').waitFor();
+  await panel.locator('[data-machine]:not([inert])[data-status=ready]').waitFor();
+  assert.equal(await terms.count(), 0);
+  await page.click('#stepBtn');
+  await clock.filter({ hasText: /^1$/ }).waitFor();
+  assert.equal(await terms.count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('the Atari schematic inset follows live frames, Pause and Reset', { timeout: 45000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage({ viewport: desktop });
+  const errors = failures(page);
+  await page.goto(session.baseUrl + '/?runner=atari2600&demo=harvest&speed=normal&view=schematic&inset=1');
+  const frame = page.locator('#ioTab.is-inset [data-metric=frames] strong');
+  await frame.waitFor({ timeout: 15000 });
+  const read = async () => Number((await frame.innerText()).replaceAll(',', ''));
+  const before = await read();
+  await page.waitForFunction(n => {
+    const value = document.querySelector('#ioTab.is-inset [data-metric=frames] strong')?.textContent;
+    return Number(value?.replaceAll(',', '')) > n + 3;
+  }, before, { timeout: 8000 });
+  await page.click('#pauseBtn');
+  await page.locator('#ioTab.is-inset .hist-heading strong').filter({ hasText: 'Paused' }).waitFor({ timeout: 5000 });
+  assert.ok(await read() > before);
+  // Hold a press out of the worker queue until the replacement snapshot
+  // is visible. Otherwise its keyup can be lost when old control state clears.
+  const blocked = await page.evaluate(() => {
+    document.getElementById('resetBtn')!.click();
+    const canvas = document.querySelector<HTMLElement>('#ioTab.is-inset #processorDisplay canvas')!;
+    canvas.focus();
+    return document.activeElement !== canvas;
+  });
+  assert.equal(blocked, true);
+  await page.locator('#ioTab.is-inset .hist-boot').waitFor({ timeout: 5000 });
+  const canvas = page.locator('#ioTab.is-inset #processorDisplay canvas');
+  await canvas.focus();
+  assert.equal(await canvas.evaluate(node => node === document.activeElement), true);
+  assert.equal(await read(), 0);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test('Atari stops on VSYNC, steps one clock and exposes the cartridge and HDL', { timeout: 60000 }, async t => {
   const session = await startBrowserTest(t);
   if (!session) return;

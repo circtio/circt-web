@@ -2,19 +2,19 @@
 export const historicalModels = {
   "atari2600": {
     "path": "./assets/pkg/atari2600_verilator.wasm",
-    "sha256": "a68a49ecc37fca406bb9572587ae5d9cd1507fdc9ed49170b5f853ffd8c5bd89",
+    "sha256": "3e83d20b53a6eb2d46e03adb1b2ab8fdb41e842e20b72638e4cab34d9042f219",
     "pins": "7ec28923b3414d006a8dd0d05c4e169f91b906f6fe2d8170bc836a2a82c3f8a9",
     "hierarchy": "7360ad3bf30068e4bd1d01675f29b5e6d1e23cebb0c6cff7bb7ae536a124b953",
-    "source": "03b89c105fc294d02fe0de1a67948d79deffab65e8455c18726049ae0c07c2a0",
-    "provenance": "5d39459e8588b4fa0eedd86bb5a3e42c923bef2a7b91d4ead5e10fc444961a46"
+    "source": "9841cebe49772a7d76f19db2426d84f286f0225e0e7bc8ea44fbebfddb660761",
+    "provenance": "1b5cd43f6b57b686f614a59aaf16b8ff194df0aeacc62b3d34bc187310225c97"
   },
   "apollo": {
     "path": "./assets/pkg/apollo_verilator.wasm",
-    "sha256": "f7fbb20c7f77c72df1a4b76f53cacfbba5c4d4f4c19d4a4c2bda446628879dc4",
+    "sha256": "b383be29192ae5c3797fa00c12bf49eb99e922d6284b35d493bf6bd94d1b1e09",
     "pins": "55c4c63e423653db753063dea8795f974d104ab078df040651708c7dfff68d9c",
     "hierarchy": "f5fc729678a351a4cf2b1167c4f30a2c559e526fec96add4ca4d00464efb3674",
-    "source": "dbc3274e5d0485e2bd4dc0bdc542ad17e85a70dc1f92aab58cd05ff141245a91",
-    "provenance": "452cafe18090356a68d4fa114a54dd0e55714cc2b9d7d95e791b0db1b2bf7c9f"
+    "source": "19bf243620e9e444576bdf378855a653385470e0e03c31cc232ede78ada852bc",
+    "provenance": "0ede616973f05c4add91783be59a481165624e9f448226501d01c1c6e933bcfa"
   },
   "cray1": {
     "path": "./assets/pkg/cray1_verilator.wasm",
@@ -26,11 +26,11 @@ export const historicalModels = {
   },
   "pdp1": {
     "path": "./assets/pkg/pdp1_verilator.wasm",
-    "sha256": "0009957d5abf11dd0095c0bcca8302363e0b1f8666dec29a8365f4d85f2b5986",
+    "sha256": "3cb75dd54b33d7510917289ba31eb7425bc7f72637fc4dd5e41b65001bceec81",
     "pins": "f96442848b07ad1640183fd084dcb893584830cf1804b50699b56e78bdbad443",
-    "hierarchy": "493d41cb5ff6c449e9d938aba7b26413b54cceb099537787471a967b93297ca5",
-    "source": "48cb9aa4462478230fd082efeccc5f34dcce3570452dd89e7b5b4313f62d6738",
-    "provenance": "c7328c275a49ca3378c6b475a2dde22345819f16db3d56a8ea7465c8b5db4a20"
+    "hierarchy": "298d35a1483fd86c9eaab9cb94f634bc11c339b98754497a813dc8c620da9767",
+    "source": "d7e1160daccfbdf279993a45a9e86a43c2f3ff6cd88f50fa7802850b638f4394",
+    "provenance": "6eb0e5ff7febab735ef39bc565e9c7a11bb49b58dfff8dcfe17cbce157a748c5"
   },
   "amiga": {
     "path": "./assets/pkg/amiga_verilator.wasm",
@@ -50,11 +50,11 @@ export const historicalModels = {
   },
   "ym2151": {
     "path": "./assets/pkg/ym2151_verilator.wasm",
-    "sha256": "db19bc7200a2057e327a77e2cb691ddab9338d5ddbaa07a470b278a198bd6fb4",
+    "sha256": "9cb5807b730111b6e90fe199fcfe5fef8f366b855dad9c6268f3f539eaf18a4f",
     "pins": "47f9c46669276d87a4d5444be4bc7dd0198132b4718298d3dae6d548d3bc6df8",
     "hierarchy": "873b7ed09f41b479b5cceb2f0a47624c1eda8d9fed2968a8d4215179165c1a6e",
-    "source": "1a8c7e049a0f2290723dd33562693710941637b5c11adc2e24f936cec3906c0c",
-    "provenance": "9f2e2fc51e21a8d70c3c7c5445101dd8c27ad3a9aff6848e884e0fa358574f69"
+    "source": "adb3ef00f1439b204fdedc46b70fff38e4bf3d6307ed25f39abb815aa87aed3b",
+    "provenance": "77415138135ae3988e21a795fb83ea5f2fb73efb846ae27b6eaf4eac66775336"
   },
   "pdp11": {
     "path": "./assets/pkg/pdp11_verilator.wasm",
@@ -82,11 +82,11 @@ export const historicalModels = {
   },
   "altair8800": {
     "path": "./assets/pkg/altair8800_verilator.wasm",
-    "sha256": "9d69579163ed7bd7ff75a7cce6eaac1bfd230f642c1c2b33360612e67818b4f8",
+    "sha256": "b1fe3c2d444e631d20bf56f6355cb53e4a57e8311567ca1c166b4f0584611c8a",
     "pins": "90d59ac720feb683a94ec2274e7747405077dab346f9a85ccb59a6762ba1ea9a",
-    "hierarchy": "267503c45461d4abeecd27a71803659d63e880ba95b2e70e79c3696cc9d3bd4b",
-    "source": "de3c61691aa5c3d706fe9bf34a8d02564684e7759c1cc8f2f159219eafc7ba05",
-    "provenance": "389c5048a836c514c1dcdd597aba93a7c3d6a5ede0f2fa172dd4a210e643b04f"
+    "hierarchy": "79d93dcc41fb1e5b2f231185891f0d5497907e0a327c7bd91a710af267b4c96f",
+    "source": "5db6ce9c78a9ef8135d3a2cd4db50de944da115d7f70586e2153cf13e57fd1f5",
+    "provenance": "0f9e240439d70bc0131ed58219b3bb0ca36b29786fffd4639cba85a8c59c4abe"
   },
   "snes": {
     "path": "./assets/pkg/snes_verilator.wasm",

@@ -34,11 +34,12 @@ export class RunPacer {
   private rate = 0;
   private cycle = 0;
   private deadline = 0;
+  delayMs = 0;
 
   reset() { this.rate = 0; }
 
-  budget(speed: RunSpeed, kind: string | null, batch: number, now: number, cycle: number) {
-    const rate = targetHz(speed, kind, batch);
+  budget(speed: RunSpeed, kind: string | null, batch: number, now: number, cycle: number, boardHz?: number) {
+    const rate = boardHz && speed === 'normal' ? boardHz : targetHz(speed, kind, batch);
     if (!Number.isFinite(rate)) {
       this.reset();
       return batch;
@@ -49,11 +50,17 @@ export class RunPacer {
       this.deadline = now;
     }
     const due = this.deadline + (cycle - this.cycle) * 1000 / rate;
+    this.delayMs = Math.max(0, due - now);
     if (now < due) return 0;
-    // Carry fractional time across refreshes, but discard missed frames
-    // after a stall instead of racing to catch up.
-    const maxLag = Math.max(1000 / rate, 3 * 1000 / refreshHz);
-    this.deadline = now - due >= maxLag ? now : due;
+    // Short delays while drawing must not reset a hardware timebase.
+    // Allow up to six display intervals of catch-up on timed boards.
+    // A long suspension starts a new timebase on every kind of board.
+    const lag = now - due;
+    if (boardHz && speed === 'normal') {
+      this.deadline = lag >= 250 ? now : Math.max(due, now - 6 * 1000 / refreshHz);
+    } else {
+      this.deadline = lag >= Math.max(1000 / rate, 3 * 1000 / refreshHz) ? now : due;
+    }
     this.cycle = cycle;
     return Math.min(batch, Math.ceil(rate / refreshHz));
   }

@@ -59,3 +59,26 @@ test('fast workers retain a consistent pace on slow and high-refresh displays', 
     }
   }
 });
+
+test('a paced worker can recover brief presentation delays and still forget a long suspension', () => {
+  const pacer = new RunPacer();
+  const next = (ms: number, cycles: number) => pacer.budget('normal', 'processor', 1000, ms, cycles, 60000);
+  assert.equal(next(0, 0), 1000);
+  // A busy rendering task held the reply for four display intervals.
+  for (let i = 1; i <= 4; ++i) assert.equal(next(75, i * 1000), 1000);
+  assert.equal(next(75, 5000), 0);
+  assert.equal(next(10000, 5000), 1000);
+  assert.equal(next(10000, 6000), 0);
+});
+
+test('a timed board at Normal charges partial replies against the board rate', () => {
+  const clock = new RunPacer();
+  const budget = (now: number, cycle: number) => clock.budget('normal', 'processor', 500000, now, cycle, 27e6);
+  assert.equal(budget(0, 0), 450000);
+  assert.equal(budget(1, 54000), 0);
+  assert.equal(budget(2, 54000), 450000);
+  assert.equal(budget(10, 54000 + 270000), 0);
+  assert.equal(budget(12, 54000 + 270000), 450000);
+  assert.equal(clock.budget('slow', 'processor', 450000, 12, 0, 27e6), 1);
+  assert.equal(clock.budget('max', 'processor', 900000, 12, 1, 27e6), 900000);
+});

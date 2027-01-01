@@ -5,6 +5,7 @@ import { instruments } from './instruments';
 import { calculator, count, fibonacci, frontPanel, keypad, pulsePanel, scope, teleprinter, vectors,
   type PanelPins } from './historical_devices';
 import { drawScope, drawVideo, pcmOutput, sampleRate } from './historical_output';
+import { PanelClock } from './historical_timing';
 import { HISTORY_STYLE } from './historical_style';
 
 const hints: Partial<Record<Historical, string>> = {
@@ -63,7 +64,8 @@ export class HistoricalDisplay {
   private player?: AudioBufferSourceNode;
   private pins?: PanelPins;
   private running = false;
-  private lastCycles = 0;
+  private clock = new PanelClock();
+  private picture = -1;
   private events = new AbortController();
 
   constructor(private root: HTMLElement, private id: Historical) {
@@ -231,7 +233,7 @@ export class HistoricalDisplay {
     if (video) {
       const [width, height] = video;
       const [target, label] = startup[id]!;
-      const progress = Math.min(1, p.peek('cycles') / target);
+      const progress = Math.min(1, this.clock.cycles / target);
       return html`<div class="hist-video">
           <canvas width=${width} height=${height} aria-label=${historicalExperiments[id].label + ' video'}
             tabindex="0" @pointerdown=${(e: PointerEvent) => (e.currentTarget as HTMLElement).focus()}></canvas>
@@ -260,18 +262,17 @@ export class HistoricalDisplay {
   paint(p: PanelPins, running: boolean) {
     const id = this.id, bytes = p.retroPanel;
     if (!bytes) return;
-    const cycles = p.peek('cycles');
-    if (cycles < this.lastCycles) {
+    if (this.clock.sample(p.peek('cycles'), p.panelGeneration)) {
+      this.picture = -1;
       this.held.clear();
       this.switches = 0;
       this.player?.stop();
     }
-    this.lastCycles = cycles;
     this.pins = p;
     this.running = running;
     const status = ['ready', 'passed', 'failed', 'timeout'][p.peek('status')];
     const state = status === 'passed' ? 'Verified' : status !== 'ready' ? 'Check failed'
-      : running ? 'Running' : cycles ? 'Paused' : 'Ready';
+      : running ? 'Running' : this.clock.cycles ? 'Paused' : 'Ready';
     const { label } = historicalExperiments[id];
     const counters = (p.localMedia && mediaMetrics[id]) || metrics[id];
     const blur = (event: FocusEvent) => {
@@ -293,6 +294,15 @@ export class HistoricalDisplay {
       </section>`, this.root);
     const canvas = this.root.querySelector('canvas');
     if (canvas && id === 'ym2151') drawScope(canvas, bytes, p.peek('samples'));
-    else if (canvas) drawVideo(canvas, bytes, id === 'pdp1');
+    else if (canvas) {
+      if (id === 'atari2600') {
+        // Other UI repaints can occur part-way through a scan. Stepping
+        // and Pause may inspect the partial picture at the exact tick.
+        const picture = p.peek('frames');
+        if (running && this.picture === picture) return;
+        this.picture = picture;
+      }
+      drawVideo(canvas, bytes, id === 'pdp1');
+    }
   }
 }
