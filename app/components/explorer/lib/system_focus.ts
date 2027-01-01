@@ -25,6 +25,19 @@ const targets: Record<string, Record<string, Destination>> = {
     cpu: ['sparc_0'], cpu1: ['sparc_1'], bus: ['os2wb_inst', 'wb_ack'],
     memory: ['top', 'wbm_addr_o'], display: ['top', 'wbm_we_o']
   },
+  // T1 and T2 board-wide totals stay at the top level. They span
+  // multiple cores or bridges, so no single instance owns the sample.
+  sparc_t2: { cpu: ['spc'], input: ['spc'], bus: ['spc.pku'] },
+  a2o: {
+    cpu: ['c0'], input: ['c0'], memory: ['n0'], bus: ['n0'], display: ['n0']
+  },
+  boom: {
+    cpu: ['core'], input: ['core'], memory: ['tlMasterXbar'], bus: ['tlMasterXbar'], display: ['tlMasterXbar']
+  },
+  nvdla: {
+    cpu: ['u_partition_o.u_NV_NVDLA_csb_master'], input: ['u_partition_o'],
+    memory: ['u_partition_o.u_NV_NVDLA_mcif'], bus: ['u_partition_o.u_NV_NVDLA_mcif'], display: ['u_partition_o']
+  },
   ao486: {
     cpu: ['top', 'trace_wr_eip'], memory: ['top', 'avm_address'], input: ['top', 'io_read_data'],
     display: ['top', 'avm_writedata'], floppy: ['top', 'io_write_address']

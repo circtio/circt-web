@@ -71,8 +71,8 @@
         </div>
         <select id="runSpeed" aria-label="Execution speed" title="Slow for close observation, Normal for paced playback, Max for uncapped throughput" disabled>
           <option value="slow">Slow</option>
-          <option value="normal" selected>Normal</option>
-          <option value="max">Max</option>
+          <option value="normal">Normal</option>
+          <option value="max" selected>Max</option>
         </select>
         <div class="execution">
           <span id="executionState" role="status">Loading</span>
@@ -94,14 +94,14 @@
           <h2><label for="backendSelect">Backend</label></h2>
           <div class="row">
             <select id="backendSelect" disabled>
-              <option value="interpreter" selected>Interpreter (WASM)</option>
-              <option value="jit">JIT (WASM)</option>
+              <option value="interpreter">Interpreter (WASM)</option>
+              <option value="verilator" selected>Verilator</option>
               <option value="compiler">Compiler AOT (WASM)</option>
               <option value="arcilator">Arcilator CIRCT (WASM)</option>
             </select>
           </div>
           <p id="runnerStatus" class="status">Loading runner…</p>
-          <p id="backendStatus" class="status">Backend: compiler</p>
+          <p id="backendStatus" class="status">Backend: verilator</p>
         </section>
 
         <section id="irSourceSection">

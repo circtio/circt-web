@@ -14,12 +14,13 @@ import { bootFiles, reachedPrompt } from '../ao486/boot_progress';
 import { isAo486Runner } from '../ao486/preset';
 import { boardStatus, renderBoardStatus } from '../ao486/board_status';
 import type { RhdlHierarchy } from '../explorer/ui/outline_panel';
+import { HierarchyActivity } from '../explorer/lib/hierarchy_activity';
 import type { ExplorerStateLike } from '../explorer/lib/types';
 import { focusSchematic } from '../explorer/lib/schematic_focus';
 import { focusSystemComponent, resolveSystemFocus, systemDestination } from '../explorer/lib/system_focus';
-import { getRunSpeed, setRunSpeed, type RunSpeed } from '../sim/services/speed';
+import { getRunSpeed, isRunSpeed, setRunSpeed, type RunSpeed } from '../sim/services/speed';
 import { ActivitySampler, type ActivityBatch, type ActivitySnapshot } from './lib/activity';
-import { boards, demos, isSerial, knownRunner, linkedDemo, mapTarget, viewLink, views, type Block, type Demo, type MapTarget, type Runner } from './lib/catalog';
+import { blocksFor, boards, demos, isSerial, knownRunner, linkedDemo, mapTarget, viewLink, views, type Block, type Demo, type MapTarget, type Runner } from './lib/catalog';
 import { ActivityTime, BoardHistory, History, MemoryActivity, hex } from './lib/history';
 import { activityPanel, gallery, systemMap } from './ui/templates';
 import { GliderDetail } from './ui/glider';
@@ -63,7 +64,9 @@ export class SystemOverview {
   private sampler?: ActivitySampler;
   private snapshot?: ActivitySnapshot;
   private board?: BoardHistory;
+  private activity?: HierarchyActivity;
   private histories: History[] = [];
+  private readonly blocks = new Map<Block, History>();
   private memory = new MemoryActivity('generic');
   private pins?: Pins;
   private portNames: Array<{ name: string; direction: string; bits: number }> = [];
@@ -107,8 +110,8 @@ export class SystemOverview {
       }, { signal });
     }
     this.diagram.addEventListener('hierarchy-root', () => this.showBoard(), { signal });
-    const speed = this.params.get('speed') ?? (this.demo && 'speed' in this.demo ? this.demo.speed : null);
-    if (speed === 'slow' || speed === 'max') setRunSpeed(this.runtime, speed);
+    const speed = this.params.get('speed');
+    if (isRunSpeed(speed)) setRunSpeed(this.runtime, speed);
     this.speed.disabled = false;
     this.speed.value = getRunSpeed(this.runtime);
     this.speed.addEventListener('change', () => setRunSpeed(this.runtime, this.speed.value as RunSpeed), { signal });
@@ -126,7 +129,7 @@ export class SystemOverview {
     });
     button('hideInset', () => {
       this.setInset(false);
-      if (this.board) this.memory.forgetScreen();
+      this.memory.forgetScreen();
       this.app.sim.refreshStatus();
       byId(`tab-${this.state.activeTab}`)?.focus();
     });
@@ -144,7 +147,7 @@ export class SystemOverview {
     }, { signal });
     document.addEventListener('visibilitychange', () => {
       this.activityTime.pause();
-      if (document.hidden && this.board) this.memory.forgetScreen();
+      if (document.hidden) this.memory.forgetScreen();
       if (!document.hidden) this.sync();
     }, { signal });
 
@@ -196,6 +199,7 @@ export class SystemOverview {
   dispose() {
     this.events.abort();
     this.views.dispose();
+    this.state.components.activity = undefined;
     clearTimeout(this.paintTimer);
     clearTimeout(this.toastTimer);
   }
@@ -269,14 +273,20 @@ export class SystemOverview {
     this.snapshot = undefined;
     this.sampler = this.pins && this.enabled ? new ActivitySampler(this.runner, this.pins, this.runtime.irMeta) : undefined;
     this.board = this.pins && this.enabled && this.runner === 'ao486' ? new BoardHistory(this.pins) : undefined;
-    const shared = { runner: this.runner, board: this.board, snapshot: this.snapshot };
+    this.activity = this.pins && this.enabled ? new HierarchyActivity(this.runner, this.pins) : undefined;
+    this.state.components.activity = this.activity;
+    const shared = { board: this.board, activity: this.activity, toggle: this.toggle };
     this.diagram.setActivity(shared);
     this.hierarchy.setActivity(shared);
     const sources: Block[] = this.runner === 'generic' ? ['input', 'cpu', 'display']
       : this.runner === 'sparc64' ? ['cpu', 'cpu1', 'bus']
       : isAo486Runner(this.runner) ? ['cpu', 'memory', 'floppy']
       : this.runner === 'gameboy' ? ['cpu', 'memory', 'display'] : ['cpu', 'memory', 'bus'];
-    this.histories = sources.map(id => new History(id));
+    // Share the same samples between the three charts and the hardware blocks.
+    this.blocks.clear();
+    const displayed = this.runner === 'ao486' ? sources : Object.keys(blocksFor(this.runner)) as Block[];
+    for (const id of new Set([...sources, ...displayed])) this.blocks.set(id, new History(id));
+    this.histories = sources.map(id => this.blocks.get(id)!);
     this.memory = new MemoryActivity(this.runner);
     this.lastPaint = -Infinity;
     this.lastCycle = -1;
@@ -291,9 +301,9 @@ export class SystemOverview {
 
   sample(cycle: number, batch?: ActivityBatch) {
     if (!this.sampler || !this.pins || this.pins !== this.runtime.sim) return;
-    // The board runs while its schematic is open. Keep the event history
-    // current so returning to System never reports a burst of old traffic.
-    if (!this.visible && (!this.board || document.hidden)) return;
+    // The same machine also runs while the user explores the hierarchy or
+    // schematic. Retain short jobs that finish before the next status paint.
+    if (document.hidden) return;
     if (cycle < this.lastCycle) {
       this.resetActivity();
       return;
@@ -303,8 +313,9 @@ export class SystemOverview {
     const elapsed = this.activityTime.at(now, this.state.running);
     const snapshot = this.snapshot = this.sampler.sample(cycle, batch, elapsed);
     this.board?.sample(cycle, elapsed);
+    this.activity?.sample((this.state as unknown as ExplorerStateLike).components.model, elapsed);
     this.memory.observe(snapshot, elapsed);
-    for (const history of this.histories) history.observe(snapshot[history.source], elapsed);
+    for (const [id, history] of this.blocks) history.observe(snapshot[id], elapsed);
     if (this.visible) this.schedulePaint(now);
   }
 
@@ -345,18 +356,23 @@ export class SystemOverview {
       this.updateBoot(!this.state.cycle);
       if (this.inset && !this.hardware.hidden) this.schedulePaint(performance.now());
     }
-    const samplingInset = this.board && this.inset && !document.hidden;
+    const samplingInset = this.inset && !document.hidden;
     if (!this.enabled || !(this.visible || samplingInset) || !this.pins || this.pins !== this.runtime.sim) return;
     const changed = this.memory.screenBytes(start, bytes);
-    if (changed && this.snapshot) this.snapshot.display.level = 1;
+    if (changed && this.snapshot) {
+      this.snapshot.display.level = 1;
+      // Some framebuffers (notably the CPU-only VGA host) have no write counter.
+      if (!this.snapshot.display.bits && !this.snapshot.display.event) {
+        this.blocks.get('display')?.add(1, this.activityTime.at(performance.now(), this.state.running));
+      }
+    }
     if (this.visible) this.schedulePaint(performance.now());
   }
 
   onTab(tab: string) {
     this.views.onTab(tab);
     if (tab !== 'componentGraphTab' && tab !== 'componentTab') this.setInset(false);
-    if (!this.board) this.activityTime.pause();
-    else if (tab !== 'ioTab' && !this.inset) this.memory.forgetScreen();
+    if (tab !== 'ioTab' && !this.inset) this.memory.forgetScreen();
     if (tab === 'ioTab') this.lastPaint = -Infinity;
     if (tab === 'ioTab' && this.ready) queueMicrotask(() => this.sync());
   }
@@ -393,6 +409,9 @@ export class SystemOverview {
     this.gliderZoom.hidden = this.gliderView.hidden = true;
     this.snapshot = undefined;
     this.board = undefined;
+    this.state.components.activity = this.activity = undefined;
+    this.diagram.setActivity({});
+    this.hierarchy.setActivity({});
     this.metrics.hidden = true;
     const error = this.runtime.workerError;
     render(html`<p class="map-notice">${error ? error + ' Choose Load to retry.' :
@@ -437,7 +456,7 @@ export class SystemOverview {
       demo: this.runtime.gameboy?.isDefault === false ? undefined : this.demo, sampling: this.enabled,
       complete: (this.runner === 'sparc64' || isProcessor(this.runner)) && !!(this.runtime.sim as { finished?: string }).finished,
       bootFile: bootFiles[this.bootFile], promptReached: this.promptReached,
-      board: this.board,
+      board: this.board, histories: this.blocks,
       startupKey: isAo486Runner(this.runner) && this.pins.has_signal('startup_key_sent') && !!this.pins.peek('startup_key_sent'),
       select: this.select, clear: this.clearFocus, toggle: this.toggle, explore: this.explore
     }), this.map);

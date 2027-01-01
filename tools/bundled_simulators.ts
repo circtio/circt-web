@@ -57,7 +57,8 @@ export function hasBundledEntry(dist: string): boolean {
 export function hasBundledVerilator(web: string, pkg: string, inputs: Record<string, string>): boolean {
   const release = readFileSync(resolve(web, "tools/verilator.version"), "utf8").trim();
   if (!/^\d+\.\d{3}$/.test(release) || inputs.verilator !== release) return false;
-  const binaries = ["apple2_verilator", "riscv_verilator", "gameboy_verilator",
+  const binaries = ["cpu_verilator", "mos6502_verilator", "apple2_verilator",
+    "riscv_verilator", "riscv_pipeline_verilator", "gameboy_verilator",
     "sparc64_verilator", "ao486_verilator", "ao486_system", ...processorIds.map(id => id + "_verilator")];
   return binaries.every(name => {
     const binary = resolve(pkg, name + ".wasm");
@@ -249,13 +250,15 @@ export function hasBundledSparc64(web: string, dist: string): boolean {
 
 export function hasBundledPipeline(web: string, dist: string): boolean {
   try {
-    const { simIrPath, explorerIrPath, schematicPath, sourceBundlePath, defaultBin, simulators: { interpreter } } = pipelinePreset;
+    const { simIrPath, explorerIrPath, schematicPath, sourceBundlePath, defaultBin, simulators } = pipelinePreset;
     const { rhdl_model: model } = JSON.parse(readFileSync(resolve(dist, simIrPath), "utf8"));
     if (model?.path !== simIrPath.replace(/\.json$/, ".rhdp")) return false;
     const id = validatePlan(readFileSync(resolve(dist, model.path)), model);
-    verifyDigest(readFileSync(resolve(dist, interpreter.path)), interpreter.sha256, "RV32 interpreter");
-    return id === interpreter.model_id &&
-      sameFiles(web, dist, [simIrPath, explorerIrPath, schematicPath, sourceBundlePath, defaultBin.path]);
+    for (const [name, binding] of Object.entries(simulators)) {
+      if (binding.model_id !== id) return false;
+      verifyDigest(readFileSync(resolve(dist, binding.path)), binding.sha256, "RV32 pipeline " + name);
+    }
+    return sameFiles(web, dist, [simIrPath, explorerIrPath, schematicPath, sourceBundlePath, defaultBin.path]);
   } catch {
     return false;
   }

@@ -68,3 +68,27 @@ for (const [id, backend] of [['riscv', 'arcilator'], ['riscv_linux', 'verilator'
     }
   });
 }
+
+test('MOS 6502 resets to the loaded vector and leaves guest memory intact', {
+  skip: missingWorkspaceAsset(RUNNER_PRESETS.mos6502.simIrPath)
+}, async t => {
+  const preset = RUNNER_PRESETS.mos6502;
+  const read = (path: string) => readFileSync(new URL('../../../../' + path, import.meta.url));
+  const module = new WebAssembly.Module(read(preset.simulators.verilator.path));
+  const sim = new WasmIrSimulator(new WebAssembly.Instance(module, createWasmImportObject()),
+    read(preset.simIrPath).toString(), 'verilator');
+  t.after(() => sim.destroy());
+  const machine = createMachine(sim, {
+    preset: { ...preset, defaultBin: null }, names: ['reg_pc'], clocks: [], baseURL: 'https://example.test/'
+  });
+  await machine({ type: 'boot' });
+  const bytes = Uint8Array.of(0xa9, 42, 0x8d, 0, 4, 0x4c, 5, 2);
+  assert.ok((await machine({ type: 'load', offset: 0x200, bytes, rom: false })).ok);
+  assert.ok((await machine({ type: 'load', offset: 0xfffc, bytes: Uint8Array.of(0, 2), rom: false })).ok);
+  for (const releaseCycles of [undefined, 10]) {
+    await machine({ type: 'reset', releaseCycles });
+    assert.equal(sim.peek('reg_pc'), 0x200);
+    await machine({ type: 'advance', count: 32, clock: null });
+    assert.equal(sim.memory_read(0x400, 1)[0], 42);
+  }
+});

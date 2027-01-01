@@ -286,6 +286,17 @@ export const OVERVIEW_STYLE = String.raw`
     color: var(--text);
     box-shadow: 0 2px 6px #060d1f14;
   }
+  .map-node:has(.block-history) { padding-bottom: 14px; gap: 2px; }
+  .map-node .block-history {
+    position: absolute;
+    bottom: 4px;
+    left: 8%;
+    width: 84%;
+    height: 12%;
+    color: var(--ink);
+    border-bottom: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+    pointer-events: none;
+  }
   .generic-map .map-node { top: 50%; }
   .map-node:hover:not(:disabled), .map-node[aria-pressed="true"] {
     background: color-mix(in srgb, var(--ink) 12%, var(--bg-1));

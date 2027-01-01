@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getRunSpeed, setRunSpeed, RunPacer } from '../../../../app/components/sim/services/speed';
 
-test('speed is scoped to a simulator and defaults to Normal', () => {
+test('speed is scoped to a simulator and defaults to Max', () => {
   const runtime = {};
-  assert.equal(getRunSpeed(runtime), 'normal');
+  assert.equal(getRunSpeed(runtime), 'max');
   setRunSpeed(runtime, 'slow');
   assert.equal(getRunSpeed(runtime), 'slow');
-  assert.equal(getRunSpeed({}), 'normal');
+  assert.equal(getRunSpeed({}), 'max');
   setRunSpeed(runtime, 'max');
   assert.equal(getRunSpeed(runtime), 'max');
 });

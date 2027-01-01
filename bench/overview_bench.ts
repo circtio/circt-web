@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { chromium, type CDPSession, type Page } from 'playwright';
 import { systemComponents } from '../app/components/ao486/system_activity';
 import { demos, viewLink, type Demo } from '../app/components/overview/lib/catalog';
+import { DEFAULT_RUN_SPEED } from '../app/components/sim/services/speed';
 import { HISTORY_SIZE } from '../app/components/overview/lib/history';
 import { createStaticServer, serverBaseUrl } from '../test/integration/browser_test_harness';
 
@@ -43,6 +44,8 @@ async function sample(page: Page, cdp: CDPSession, enabled: boolean, runner: Dem
         nodes: document.querySelectorAll('#systemMap *, #systemActivity *').length,
         cells: document.querySelectorAll('#systemActivity .region-cells i').length,
         columns: columns('#systemActivity .activity-plot path'),
+        blocks: document.querySelectorAll('#systemMap .map-node').length,
+        plots: columns('#systemMap .block-history path'),
         devices: columns('#systemMap .device-history path')
       };
     })
@@ -55,10 +58,11 @@ async function sample(page: Page, cdp: CDPSession, enabled: boolean, runner: Dem
   // six elements per button, three per bus tap, and 96 for controls and plots.
   const devices = runner === 'ao486' ? systemComponents.length : 0;
   assert.equal(state.devices.length, devices, 'Expected one history per board device');
+  assert.equal(state.plots.length, enabled ? state.blocks : 0, 'Expected one history per sampled block');
   const maxNodes = devices ? 96 + 9 * devices : 200;
   assert(state.nodes <= maxNodes && state.cells <= 32, 'The system map or memory strip grew beyond its fixed layout');
   if (enabled) assert.equal(state.columns.length, 3);
-  assert([...state.columns, ...state.devices].every(n => n <= HISTORY_SIZE), 'Retained more than one history window');
+  assert([...state.columns, ...state.plots, ...state.devices].every(n => n <= HISTORY_SIZE), 'Retained more than one history window');
   return { ...state, taskMs: tasks.value * 1000 };
 }
 
@@ -67,12 +71,13 @@ async function benchmark(page: Page, baseUrl: string, demo: Demo) {
   page.on('pageerror', error => errors.push(error.message));
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
-  await page.goto(viewLink(baseUrl + '/index.html', demo.runner, 'ioTab', 'normal', { focus: demo.block, demo: demo.id }),
+  await page.goto(viewLink(baseUrl + '/index.html', demo.runner, 'ioTab', DEFAULT_RUN_SPEED, { focus: demo.block, demo: demo.id }),
     { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(`#ioTab.active[data-runner="${demo.runner}"] #sampleActivity:checked`, { timeout: 90000 });
   await page.waitForFunction(() => Number(document.querySelector('#cycleCount')!.textContent!.replace(/,/g, '')) > 0);
-  assert.equal(await page.inputValue('#runSpeed'), 'normal');
+  assert.equal(await page.inputValue('#runSpeed'), DEFAULT_RUN_SPEED);
   const backend = await page.inputValue('#backendSelect');
+  assert.equal(backend, 'verilator');
   const measure = async (enabled: boolean) => {
     // W1 stops after 94,039 cycles. Start every trial on this finite
     // workload from the same cold state, excluding reset from timing.

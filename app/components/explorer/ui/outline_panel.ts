@@ -2,7 +2,7 @@ import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { formatValue } from '../../../core/lib/numeric_utils';
 import { eventTotal, systemComponents, type SystemComponent } from '../../ao486/system_activity';
 import type { BoardHistory } from '../../overview/lib/history';
-import type { ActivitySnapshot } from '../../overview/lib/activity';
+import type { HierarchyActivity } from '../lib/hierarchy_activity';
 import { hierarchyBlocks, hierarchyLabel, hierarchyModule, hierarchyPath, hierarchySearch,
   hierarchyTotals, isAo486Board } from '../lib/hierarchy';
 import { hasHierarchySource } from '../lib/hierarchy_source';
@@ -42,7 +42,8 @@ export class RhdlHierarchy extends LitElement {
   private signal?: ComponentSignal;
   private totals?: ReturnType<typeof hierarchyTotals>;
   private board?: BoardHistory;
-  private activity = true;
+  private activity?: HierarchyActivity;
+  private toggleActivity?: () => void;
   private lastPaint = -Infinity;
   private search = false;
   private query = '';
@@ -65,9 +66,11 @@ export class RhdlHierarchy extends LitElement {
     this.select = select;
   }
 
-  setActivity(data: { runner: string; board?: BoardHistory; snapshot?: ActivitySnapshot }) {
-    this.board = data.runner === 'ao486' ? data.board : undefined;
-    if (this.clientWidth && this.clientHeight) this.requestUpdate();
+  setActivity(data: { board?: BoardHistory; activity?: HierarchyActivity; toggle?: () => void }) {
+    this.board = data.board;
+    this.activity = data.activity;
+    this.toggleActivity = data.toggle;
+    this.requestUpdate();
   }
 
   refreshActivity() {
@@ -291,6 +294,17 @@ export class RhdlHierarchy extends LitElement {
     return signal && value != null ? signal.name + ' ' + formatValue(value, signal.width) : '';
   }
 
+  private plot(path: string) {
+    const history = this.activity?.get(path);
+    if (!history) return nothing;
+    const detail = 'Sampled changes over 6 s · ' + history.names.join(', ');
+    return html`<svg class="plot history" viewBox="0 0 192 28" preserveAspectRatio="none"
+        role="img" aria-label=${detail}>
+      <title>${detail}</title>
+      <path stroke="currentColor" stroke-width="3" d=${history.path()}></path>
+    </svg>`;
+  }
+
   private block(node: ComponentNode, tone = '', wide = false, description?: string) {
     const next = children(this.model!, node).length;
     const source = hasHierarchySource(this.session, node);
@@ -300,16 +314,18 @@ export class RhdlHierarchy extends LitElement {
       || (next ? next + (next === 1 ? ' instance' : ' instances') : hierarchyModule(node));
     return html`<button class=${'block ' + tone + (wide ? ' wide' : '')}
         title=${node.path} aria-label=${label} data-block=${node.name} aria-pressed=${this.selected === node}
+        ?data-active=${this.activity?.active.has(node.path)}
         @click=${() => this.drill(node)}>
       <span class="row label"><span>${name}</span>${next ? icon('right') : source ? icon('code') : nothing}</span>
       <span class="row sub">${summary}</span>
+      ${this.plot(node.path)}
     </button>`;
   }
 
   private device(device: SystemComponent, node: ComponentNode, tone: string) {
     const ddr = device.id === 'ddr';
     const label = ddr ? device.label : hierarchyLabel(node);
-    const count = this.activity ? this.board?.activity?.[device.id].value : undefined;
+    const count = this.board?.activity?.[device.id].value;
     const summary = count == null ? label : label + ' · ' + eventTotal(count, device.unit);
     const next = ddr || children(this.model!, node).length;
     const source = !ddr && hasHierarchySource(this.session, node);
@@ -463,6 +479,7 @@ export class RhdlHierarchy extends LitElement {
             </button>`}`)}
         ${this.ddr ? html`${icon('right')}<b>DDR RAM</b>` : nothing}
       </nav>
+      ${!this.ddr && !isAo486Board(node) ? this.plot(node.path) : nothing}
       <small class="end">${count}</small>
     </div>`;
   }
@@ -471,9 +488,9 @@ export class RhdlHierarchy extends LitElement {
     return html`<header class="row toolbar">
       ${icon('tiles')}<b>Hierarchy</b><small>Block diagram</small>
       <div class="end">
-        ${this.scope === this.root && !this.ddr && isAo486Board(this.root) && this.board ? html`
-          <button class="switch" role="switch" aria-checked=${this.activity}
-            @click=${() => { this.activity = !this.activity; this.requestUpdate(); }}><i></i>Activity</button>` : nothing}
+        ${this.toggleActivity ? html`
+          <button class="switch" role="switch" aria-checked=${!!this.activity}
+            title="Sample block changes over the last six seconds of running time" @click=${this.toggleActivity}><i></i>Activity</button>` : nothing}
         <button class="icon" title="Find instance, module or signal" aria-label="Find instance, module or signal"
           aria-pressed=${this.search} @click=${this.toggleSearch}>${icon('find')}</button>
         ${this.scope !== this.root || this.ddr || this.pins ? html`

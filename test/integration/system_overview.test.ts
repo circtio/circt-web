@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import type { Page } from 'playwright';
+import { RUNNER_PRESETS } from '../../app/components/runner/config/presets';
 import { demos } from '../../app/components/overview/lib/catalog';
 import { isProcessor } from '../../app/components/processors/experiments';
 import { optionalAssets, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
@@ -21,6 +22,21 @@ function watchErrors(page: Page) {
   return errors;
 }
 
+async function checkLiveHardware(page: Page, runner: string) {
+  assert.equal(await page.inputValue('#runSpeed'), 'max', runner);
+  assert.equal(await page.inputValue('#backendSelect'), 'verilator', runner);
+  await page.waitForFunction(() => {
+    const graph = document.querySelector('#systemActivity .activity-plot path[d*="M"]');
+    const device = document.querySelector('#systemMap :is(.block-history,.device-history) path[d*="M"]');
+    return !!graph && !!device;
+  });
+  await page.click('#tab-componentTab');
+  // Even a finite experiment should have a history after it has stopped.
+  await page.waitForSelector('#componentTree .plot path[d*="M"]', { state: 'attached' });
+  await page.click('#tab-ioTab');
+  assert.match((await page.textContent('#traceStatus'))!, /^Trace disabled/);
+}
+
 async function image(page: Page) {
   return page.locator('#apple2HiresCanvas').evaluate(canvas => (canvas as HTMLCanvasElement).toDataURL());
 }
@@ -34,6 +50,7 @@ test('the overview follows screen RAM, pauses, and keeps the running screen whil
     await page.goto(session.baseUrl + '/?runner=apple2&demo=video');
     await waitForApple2Startup(page);
     await running(page);
+    await checkLiveHardware(page, 'apple2');
     await page.waitForSelector('.region-cells i[title*="changed"]');
     assert.equal(await page.locator('.region-cells i').count(), 32);
     assert.equal(await page.locator('.map-node').count(), 5);
@@ -84,17 +101,23 @@ test('the overview follows screen RAM, pauses, and keeps the running screen whil
   });
 
 test('hardware demos boot the selected board without external game media and accept physical keyboard input',
-  { timeout: 180000 }, async t => {
+  { timeout: 300000 }, async t => {
     const session = await startBrowserTest(t);
     if (!session) return;
     const page = await session.browser.newPage();
     const errors = watchErrors(page);
+    const backends = new Set<string>();
+    page.on('response', response => {
+      if (response.ok() && response.url().endsWith('.wasm')) backends.add(new URL(response.url()).pathname);
+    });
     await page.route(/\/(pop\.gb|dmg_boot\.bin|karateka_mem\.[^.]+|appleiigo\.rom)$/, route => {
       errors.push('Unexpected media request ' + route.request().url());
       return route.abort();
     });
     await page.goto(session.baseUrl + '/?runner=apple2&demo=video');
     await page.waitForSelector('#showDemos:enabled');
+    await checkLiveHardware(page, 'apple2');
+    assert.ok(backends.has('/assets/pkg/apple2_verilator.wasm'));
     await page.click('#showDemos');
     assert.equal(await page.locator('#demoGallery a[data-demo]').count(), demos.length);
     await page.keyboard.press('Escape');
@@ -105,6 +128,7 @@ test('hardware demos boot the selected board without external game media and acc
         t.diagnostic('The optional xv6 kernel and disk are missing. Skipping this gallery entry.');
         continue;
       }
+      backends.clear();
       await page.click('#showDemos');
       await page.click(`a[data-demo="${demo.id}"]`);
       await page.waitForSelector(`#ioTab.active[data-runner="${demo.runner}"] .map-node[data-block="${demo.block}"][aria-pressed="true"]`);
@@ -120,12 +144,17 @@ test('hardware demos boot the selected board without external game media and acc
       } else {
         await running(page);
       }
-      assert.match((await page.textContent('#traceStatus'))!, /^Trace disabled/);
+      await checkLiveHardware(page, demo.runner);
+      const binary = new URL(RUNNER_PRESETS[demo.runner].simulators.verilator.path, session.baseUrl);
+      assert.ok(backends.has(binary.pathname), demo.id + ' must load ' + binary.pathname);
       assert.ok((await page.innerText('.map-info')).includes(demo.title));
       if (isProcessor(demo.runner)) {
         assert.equal(await page.isVisible('#processorDisplay'), true);
         assert.equal(await page.getAttribute('#executionState', 'data-state'),
           demo.id === 'barrier' ? 'Running' : 'Complete');
+        if (demo.id === 'barrier') {
+          assert.match(await page.innerText('.activity-plot[data-block=cpu]'), /Pad events|W-stage samples/);
+        }
       } else if (demo.id === 'keyboard') {
         await page.click('#apple2TextScreen');
         await page.keyboard.type('circt 123!');

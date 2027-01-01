@@ -9,7 +9,8 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
     "schematicPath": "./assets/fixtures/cpu/ir/cpu_schematic.json",
     "preferredTab": "ioTab",
     "traceEnabledOnLoad": false,
-    "preferredBackend": "compiler",
+    "preferredBackend": "verilator",
+    "verilatorWasmPath": "./assets/pkg/cpu_verilator.wasm",
     "compilerWasmPath": "./assets/pkg/ir_compiler_cpu.wasm",
     "enableApple2Ui": false,
     "usesManualIr": false,
@@ -91,6 +92,11 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
         "path": "./assets/pkg/ir_compiler_cpu.wasm",
         "sha256": "ce0846bb391a3322334e56f8ccfd2e14b14543f2c3fe4e501aca7f367f0083e3",
         "model_id": "3de952d231b29fa22f33a47cb71a5806e61eefdfc23c0edd3c22588eee6bc1c6"
+      },
+      "verilator": {
+        "path": "./assets/pkg/cpu_verilator.wasm",
+        "sha256": "4c354fe05e297d238521a1cadaf3b4569ae78e364006a08346ab76e4e919143b",
+        "model_id": "3de952d231b29fa22f33a47cb71a5806e61eefdfc23c0edd3c22588eee6bc1c6"
       }
     }
   },
@@ -102,7 +108,8 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
     "sourceBundlePath": "./assets/fixtures/mos6502/ir/mos6502_sources.json",
     "schematicPath": "./assets/fixtures/mos6502/ir/mos6502_schematic.json",
     "traceEnabledOnLoad": false,
-    "preferredBackend": "compiler",
+    "preferredBackend": "verilator",
+    "verilatorWasmPath": "./assets/pkg/mos6502_verilator.wasm",
     "compilerWasmPath": "./assets/pkg/ir_compiler_mos6502.wasm",
     "preferredTab": "ioTab",
     "enableApple2Ui": false,
@@ -167,6 +174,11 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
         "path": "./assets/pkg/ir_compiler_mos6502.wasm",
         "sha256": "28d8ded298299e04c3033cc13208cbd47761948f2cf23f78fac4b81200d1eacc",
         "model_id": "a2fd53206a36d51fbf2ce93d8908fdb87102623a36f3b801d1cbd43738ae4e87"
+      },
+      "verilator": {
+        "path": "./assets/pkg/mos6502_verilator.wasm",
+        "sha256": "40980160968d9c8395f22151750476057b97c59fedaaa0bcd82f066ac619df88",
+        "model_id": "a2fd53206a36d51fbf2ce93d8908fdb87102623a36f3b801d1cbd43738ae4e87"
       }
     }
   },
@@ -180,7 +192,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
     "romPath": "./assets/fixtures/apple2/memory/appleiigo.rom",
     "preferredTab": "ioTab",
     "traceEnabledOnLoad": false,
-    "preferredBackend": "compiler",
+    "preferredBackend": "verilator",
     "arcilatorWasmPath": "./assets/pkg/apple2_arcilator.wasm",
     "verilatorWasmPath": "./assets/pkg/apple2_verilator.wasm",
     "enableApple2Ui": true,
@@ -244,7 +256,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       },
       "verilator": {
         "path": "./assets/pkg/apple2_verilator.wasm",
-        "sha256": "0bdab3f1478bbf3979ae8158bf092a78a6383cc92b83c8793a5f83647d9c7a21",
+        "sha256": "30302b53a3ce228961476fdaea712dfb0467062c7dd94872fa5729afb706f471",
         "model_id": "52674f9be691535d3b4b1a672b7bdf4e51226159ff6ab217b83f5cf00d2aedad"
       }
     }
@@ -329,12 +341,12 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       },
       "arcilator": {
         "path": "./assets/pkg/gameboy_arcilator.wasm",
-        "sha256": "eed7e135f249a2ca0d68c0bb7b19ebc468d4e984bd306ed7b24ca85f61f24efd",
+        "sha256": "400ee88eae16681b6fbe4bfb040b6d6cfa314b7b04a3ed943e30c83d6b3afbc4",
         "model_id": "7e438861daf0ce84610466cd581f266c9bf84a01f4b7f59c455a094975cc7aa6"
       },
       "verilator": {
         "path": "./assets/pkg/gameboy_verilator.wasm",
-        "sha256": "2c544ec2cbbbcf4609f55506d10e501284d05f185f99994584b18512b706b5d1",
+        "sha256": "76b9014e9edfc3fa6a7f06209518d138d7ab1c3d13e4c8e255f98a847171f4be",
         "model_id": "7e438861daf0ce84610466cd581f266c9bf84a01f4b7f59c455a094975cc7aa6"
       }
     }
@@ -372,7 +384,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
     "defaults": {
       "memoryFollowPc": false
     },
-    "preferredBackend": "compiler",
+    "preferredBackend": "verilator",
     "compilerWasmPath": "./assets/pkg/ir_compiler_riscv.wasm",
     "arcilatorWasmPath": "./assets/pkg/riscv_arcilator.wasm",
     "verilatorWasmPath": "./assets/pkg/riscv_verilator.wasm",
@@ -430,12 +442,12 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       },
       "arcilator": {
         "path": "./assets/pkg/riscv_arcilator.wasm",
-        "sha256": "8807f53450e10e91e88cb330e382a65665a1f72a486703b8bac54cfe7dcc70b8",
+        "sha256": "f8e9df301a5a5c2f6d31fe65acdc8eb27c06f470338844428c79a16fdf2dde1c",
         "model_id": "5af20df11166133cb266cbcda2f40346f10dfa1b22ceb7e122a4a0d5f4d8169e"
       },
       "verilator": {
         "path": "./assets/pkg/riscv_verilator.wasm",
-        "sha256": "8879ff2bcde43461d87e8b417bef59d40cb85a6940fe2eb4297d4f59ac9a1fe9",
+        "sha256": "945a9fd1c41942a19dd8f2c94d973f8b8d5bf6010e8315f3d0eef73cec5f1c9e",
         "model_id": "5af20df11166133cb266cbcda2f40346f10dfa1b22ceb7e122a4a0d5f4d8169e"
       }
     }
@@ -485,7 +497,7 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
     "defaults": {
       "memoryFollowPc": false
     },
-    "preferredBackend": "compiler",
+    "preferredBackend": "verilator",
     "compilerWasmPath": "./assets/pkg/ir_compiler_riscv.wasm",
     "arcilatorWasmPath": "./assets/pkg/riscv_arcilator.wasm",
     "verilatorWasmPath": "./assets/pkg/riscv_verilator.wasm",
@@ -543,12 +555,12 @@ export const GENERATED_RUNNER_PRESETS = Object.freeze({
       },
       "arcilator": {
         "path": "./assets/pkg/riscv_arcilator.wasm",
-        "sha256": "8807f53450e10e91e88cb330e382a65665a1f72a486703b8bac54cfe7dcc70b8",
+        "sha256": "f8e9df301a5a5c2f6d31fe65acdc8eb27c06f470338844428c79a16fdf2dde1c",
         "model_id": "5af20df11166133cb266cbcda2f40346f10dfa1b22ceb7e122a4a0d5f4d8169e"
       },
       "verilator": {
         "path": "./assets/pkg/riscv_verilator.wasm",
-        "sha256": "8879ff2bcde43461d87e8b417bef59d40cb85a6940fe2eb4297d4f59ac9a1fe9",
+        "sha256": "945a9fd1c41942a19dd8f2c94d973f8b8d5bf6010e8315f3d0eef73cec5f1c9e",
         "model_id": "5af20df11166133cb266cbcda2f40346f10dfa1b22ceb7e122a4a0d5f4d8169e"
       }
     }

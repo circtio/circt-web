@@ -2,12 +2,18 @@ import { GAME_BOY_DOTS_PER_SECOND } from '../../gameboy/lib/controls';
 
 export type RunSpeed = 'slow' | 'normal' | 'max';
 
+export const DEFAULT_RUN_SPEED: RunSpeed = 'max';
+
+export function isRunSpeed(value: string | null): value is RunSpeed {
+  return value === 'slow' || value === 'normal' || value === 'max';
+}
+
 // The choice belongs to this simulator window. Keep it when a runner is
 // reloaded, without changing its configured batch size or single-step size.
 const speeds = new WeakMap<object, RunSpeed>();
 
 export function getRunSpeed(runtime: object): RunSpeed {
-  return speeds.get(runtime) ?? 'normal';
+  return speeds.get(runtime) ?? DEFAULT_RUN_SPEED;
 }
 
 export function setRunSpeed(runtime: object, speed: RunSpeed): void {

@@ -14,6 +14,7 @@ import { captureState, restoreState, scenes } from '../app/components/gameboy/li
 import { createWasmImportObject } from '../app/components/sim/controllers/runtime_controller';
 import { LiveVcdParser } from '../app/components/sim/runtime/live_vcd_parser';
 import { parseIrMeta } from '../app/core/lib/ir_meta_utils';
+import { bootstrapMos6502Runner } from '../app/components/sim/services/initializer_runtime_service';
 import { WasmIrSimulator } from '../app/components/sim/runtime/wasm_ir_simulator';
 
 const interpreter = join(import.meta.dir, '..', 'assets', 'pkg', 'ir_interpreter.wasm');
@@ -337,7 +338,7 @@ function verifySignalSnapshot(sim: WasmIrSimulator, json: string, path: string) 
   }
 }
 
-function exerciseRunner(json: string, path: string, backend: string, runner: string, plan: Uint8Array) {
+async function exerciseRunner(json: string, path: string, backend: string, runner: string, plan: Uint8Array) {
   const instance = new WebAssembly.Instance(loadSimulator(path), createWasmImportObject());
   const sim = new WasmIrSimulator(instance, json, backend, 14, plan);
   try {
@@ -350,6 +351,15 @@ function exerciseRunner(json: string, path: string, backend: string, runner: str
       assert.equal(sim.peek('pc_out'), 0x20);
       assert.equal(sim.runner_run_cycles(12000)?.cycles_run, 12000);
       assert(sim.runner_read_memory(0x800, 80 * 24).includes(35), 'Expected a live glider cell');
+    } else if (runner === 'mos6502') {
+      // LDA #$41, STA $0400, JMP $0205
+      assert(sim.runner_load_memory(Uint8Array.of(0xa9, 0x41, 0x8d, 0, 4, 0x4c, 5, 2), 0x200));
+      assert(sim.runner_set_reset_vector(0x200));
+      sim.reset();
+      await bootstrapMos6502Runner({ sim });
+      assert.equal(sim.peek('reg_pc'), 0x200);
+      assert.equal(sim.runner_run_cycles(16)?.cycles_run, 16);
+      assert.equal(sim.runner_read_memory(0x400, 1)[0], 0x41);
     } else if (runner === 'gameboy') {
       exerciseGameBoy(sim, backend, json);
     } else if (runner === 'riscv') {
@@ -476,13 +486,13 @@ for (let i = 0; i < args.length; i += 2) {
   assert.deepEqual(trace(compiler, json, 'compiler', plan), reference, basename(compiler));
   const runner = basename(input, '.rhdp').replace(/^cpu_lib_hdl$/, 'cpu8bit');
   const backends = { interpreter, compiler } as Record<string, string>;
+  const id = runner === 'cpu8bit' ? 'cpu' : runner;
+  backends.verilator = join(dirname(compiler), id + '_verilator.wasm');
   if (runner === 'apple2' || runner === 'riscv' || runner === 'gameboy') {
-    for (const backend of ['arcilator', 'verilator']) {
-      backends[backend] = join(dirname(compiler), runner + '_' + backend + '.wasm');
-    }
+    backends.arcilator = join(dirname(compiler), runner + '_arcilator.wasm');
   }
   for (const [backend, binary] of Object.entries(backends)) {
-    exerciseRunner(json, binary, backend, runner, plan);
+    await exerciseRunner(json, binary, backend, runner, plan);
   }
   console.log('Verified', basename(input), 'with', Object.values(backends).map(p => basename(p)).join(', '));
 }

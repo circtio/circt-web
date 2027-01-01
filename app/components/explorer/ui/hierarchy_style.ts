@@ -168,6 +168,15 @@ export const hierarchyStyles = css`
   .label svg, .device .sub { color: var(--tint); }
   .sub { color: var(--muted); font: 440 12px/1.35 var(--ui); }
   .sub .plot { width: 47%; height: 15px; }
+  .plot.history {
+    display: block; width: 100%; height: 15px; min-height: 5px; margin-top: auto;
+    color: var(--tint, var(--accent));
+    border-bottom: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+  }
+  .hierpath .history { width: clamp(56px, 14%, 168px); margin: 0; }
+  .block[data-active] { border-color: var(--tint); }
+  .block[data-active] .label { color: var(--tint); }
+  .chip-body .history, :host([compact]) .history { height: 10px; }
   .chip-body { grid-template-columns: minmax(0,73fr) minmax(0,27fr); grid-template-rows: 1fr minmax(55px,.19fr); gap: 11px; }
   .cluster { display: flex; flex-flow: column; padding: 6px 10px 10px; gap: 5px; background: color-mix(in srgb, var(--tint) 4%, var(--bg-1)); }
   .group-title { align-self: start; font-size: 13px; font-weight: 600; color: var(--tint); }
@@ -264,6 +273,11 @@ export const hierarchyStyles = css`
   }
   @container hierarchy (max-height: 470px) {
     :host([compact]) :is(.chip-body,.stages) .sub { display: none; }
+    /* Keep the extra plot inside the stage when several rows share a short panel. */
+    :host([compact]) :is(.chip-body,.stages) .block:has(.history) { position: relative; padding-bottom: 6px; }
+    :host([compact]) :is(.chip-body,.stages) .history {
+      position: absolute; inset: auto 5px 1px; height: 6px; width: calc(100% - 10px);
+    }
   }
   @container hierarchy (max-height: 400px) {
     :host([compact]) .hier-box { --stage-gap: 3px; }

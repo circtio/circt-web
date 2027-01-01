@@ -376,13 +376,14 @@ test('runner steps commit the requested tick count exactly once', async () => {
   assert.equal(calls.filter(name => name === 'refreshStatus').length, 1);
 });
 
-test('Game Boy limits long calls, clocks the joypad and refreshes I/O without tracing', () => {
+test('Game Boy Normal limits long calls, clocks the joypad and refreshes I/O without tracing', () => {
   const { runtime, controller, runCalls, calls, state } = createHarness({
     runBatch: 20000,
     uiUpdateCycles: 128,
     traceEnabled: false,
-    nowSequence: [0, 24, 25]
+    nowSequence: [0, 0, 24, 25]
   });
+  setRunSpeed(runtime, 'normal'); // paced LCD worker
   const advanced: number[] = [];
   const gameboy = { slice: 128, pad: { advance: (dots: number) => advanced.push(dots) } };
   Object.assign(runtime, { gameboy });
@@ -470,6 +471,7 @@ test('Game Boy presents every completed LCD frame even between debugger refreshe
 
 test('a Game Boy worker packet samples each debugger boundary but presents only the final status', () => {
   const { controller, runtime, state, calls } = createHarness({ runBatch: 20000, uiUpdateCycles: 20000 });
+  setRunSpeed(runtime, 'normal'); // paced LCD worker
   const inputs: number[] = [];
   const pins: number[] = [];
   Object.assign(runtime, { overview: { sample: (_: number, result: { joystick: number }) => pins.push(result.joystick) } });
@@ -529,6 +531,7 @@ test('Game Boy Slow and Max use the exact worker and Normal resumes the LCD cloc
 
 test('a traced Game Boy packet updates the visible schematic once while keeping all clock samples', () => {
   const { controller, state, runtime, calls } = createHarness({ traceEnabled: true });
+  setRunSpeed(runtime, 'normal'); // paced LCD worker
   state.activeTab = 'componentGraphTab';
   Object.assign(runtime, { gameboy: {
     pad: { advance() {} },

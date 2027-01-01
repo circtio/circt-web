@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { chromium, type Page } from 'playwright';
 import { scenes } from '../app/components/gameboy/lib/checkpoints';
 import type { GameBoySession } from '../app/components/gameboy/lib/session';
-import { createStaticServer, serverBaseUrl } from '../test/integration/browser_test_harness';
+import { createStaticServer, openSettings, serverBaseUrl } from '../test/integration/browser_test_harness';
 
 const dotsPerFrame = 456 * 154;
 const samples = Number(process.argv[2] || 3);
@@ -87,7 +87,7 @@ async function measure(page: Page, backend: string) {
         await new Promise(requestAnimationFrame);
         if (performance.now() - time > 120000) throw new Error('Game Boy stopped advancing');
       } while (sim.runner_frame_count() - frame < 6);
-      if (!board.workerActive || board.usingFallback) throw new Error('Game Boy UI must clock in a worker');
+      if (board.workerMode !== 'exact' || board.usingFallback) throw new Error('Game Boy UI must clock in a worker');
       const now = performance.now();
       const current = sim.runner_frame_count();
       if (i > 0) rates.push(1000 * (current - frame) / (now - time));
@@ -114,6 +114,8 @@ try {
     await page.goto(serverBaseUrl(server) + '/index.html?runner=gameboy', { waitUntil: 'domcontentloaded' });
     await page.locator('rhdl-gameboy').getByRole('button', { name: 'Pause', exact: true }).waitFor();
     assert.equal(await page.inputValue('#backendSelect'), 'verilator');
+    assert.equal(await page.inputValue('#runSpeed'), 'max');
+    await openSettings(page);
     const reference = await measure(page, 'verilator');
     for (const backend of ['arcilator', 'compiler']) {
       assert.deepEqual(await measure(page, backend), reference, backend + ' PC, frame or LCD mismatch');

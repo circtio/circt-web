@@ -1,3 +1,4 @@
+import { isRunSpeed } from '../../sim/services/speed';
 import { isAo486Runner } from '../../ao486/preset';
 import { experiments, isProcessor, processorId } from '../../processors/experiments';
 import { systemComponents, type SystemComponentId } from '../../ao486/system_activity';
@@ -179,8 +180,8 @@ export const demos = [
   { id: 'cycles', runner: 'mos6502', block: 'cpu', title: 'Inside the 6502', note: 'Follow the program counter and bus as a short program writes to screen memory.' },
   { id: 'lcd', runner: 'gameboy', block: 'display', title: 'Scanning the LCD', note: 'The CPU scrolls the skyline by one pixel every frame. Hold Right to invert the LCD palette.' },
   { id: 'triangle', runner: 'sparc64', block: 'memory', title: 'Two cores, one triangle', note: 'Core 0 draws even rows and core 1 draws odd rows. A cell lights up when exactly one of its two diagonal neighbors above is lit.' },
-  { id: 'dos', runner: 'ao486', block: 'floppy', speed: 'max', title: 'Booting MS-DOS', note: 'Watch the full board read a floppy, move data through DMA and display the DOS prompt on VGA.' },
-  { id: 'dos-cpu', runner: 'ao486_cpu', block: 'floppy', speed: 'max', title: 'DOS on the CPU core', note: 'Boot MS-DOS 6.22 on the AO486 CPU with simulated PC devices. At the A:\\> prompt, type VER and press Enter.' },
+  { id: 'dos', runner: 'ao486', block: 'floppy', title: 'Booting MS-DOS', note: 'Watch the full board read a floppy, move data through DMA and display the DOS prompt on VGA.' },
+  { id: 'dos-cpu', runner: 'ao486_cpu', block: 'floppy', title: 'DOS on the CPU core', note: 'Boot MS-DOS 6.22 on the AO486 CPU with simulated PC devices. At the A:\\> prompt, type VER and press Enter.' },
   { id: 'pipeline', runner: 'riscv_pipeline', block: 'cpu', title: 'Inside a five-stage CPU', note: 'Watch instructions move between stages. When Echo > appears, send a line to see it travel through the UART.' },
   { id: 'xv6', runner: 'riscv', block: 'display', title: 'Booting xv6', note: 'Watch the kernel start, then type ls and press Enter at the shell prompt.' },
   { id: 'linux', runner: 'riscv_linux', block: 'display', title: 'Booting Linux', note: 'Linux starts in RAM and sends its boot log through the UART. Booting can take several minutes.' }
@@ -219,7 +220,7 @@ export function viewLink(href: string, runner: Runner, tab: string, speed: strin
   if (inset !== undefined && (view === 'schematic' || view === 'hierarchy')) {
     url.searchParams.set('inset', inset ? '1' : '0');
   }
-  if (speed === 'slow' || speed === 'max' || (speed === 'normal' && example && 'speed' in example)) {
+  if (isRunSpeed(speed)) {
     url.searchParams.set('speed', speed);
   }
   return url.href;

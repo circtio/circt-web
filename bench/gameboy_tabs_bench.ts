@@ -149,7 +149,7 @@ try {
         assert(tasks, 'Chromium did not report renderer task time');
         return 1000 * tasks.value;
       });
-      await page.goto(serverBaseUrl(server) + '/index.html?runner=gameboy', { waitUntil: 'domcontentloaded' });
+      await page.goto(serverBaseUrl(server) + '/index.html?runner=gameboy&speed=normal', { waitUntil: 'domcontentloaded' });
       await openSettings(page);
       const panel = page.locator('rhdl-gameboy');
       await panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();

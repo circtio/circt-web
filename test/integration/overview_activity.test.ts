@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { pipelinePreset } from '../../app/components/rv32_pipeline/preset';
+import { parseIrMeta } from '../../app/core/lib/ir_meta_utils';
 import { ActivitySampler } from '../../app/components/overview/lib/activity';
 import { GENERATED_RUNNER_PRESETS } from '../../app/components/runner/config/generated_presets';
 import { createWasmImportObject } from '../../app/components/sim/controllers/runtime_controller';
@@ -53,7 +55,7 @@ for (const id of Object.keys(pins) as (keyof typeof pins)[]) {
           const read = sampler.sample(1);
           assert.equal(read.operation, 'read');
           assert.equal(read.address, base + 256);
-          assert.equal(read.data, backend === 'arcilator' || backend === 'verilator' ? null : 0x127abcf0);
+          assert.equal(read.data, backend === 'arcilator' ? null : 0x127abcf0);
           sim.runner_run_cycles(1);
           const write = sampler.sample(2);
           assert.equal(write.operation, 'write');
@@ -77,4 +79,33 @@ for (const id of Object.keys(pins) as (keyof typeof pins)[]) {
       }
     });
   }
+}
+
+// These five adapters export the flattened CIRCT net and register names.
+// A missing index would otherwise look like a perpetually idle scope.
+for (const preset of [GENERATED_RUNNER_PRESETS.cpu, GENERATED_RUNNER_PRESETS.mos6502,
+  GENERATED_RUNNER_PRESETS.apple2, GENERATED_RUNNER_PRESETS.riscv, pipelinePreset]) {
+  test(`Verilator exposes every one-word activity probe in ${preset.id} at its declared width`, () => {
+    const ir = readFileSync(new URL(preset.simIrPath, root), 'utf8');
+    const { names, widths } = parseIrMeta(ir);
+    const plan = readFileSync(new URL(JSON.parse(ir).rhdl_model.path, root));
+    const wasm = readFileSync(new URL(preset.simulators.verilator.path, root));
+    const instance = new WebAssembly.Instance(new WebAssembly.Module(wasm), createWasmImportObject());
+    const sim = new WasmIrSimulator(instance, ir, 'verilator', 14, plan);
+    try {
+      const slots = new Set<number>();
+      for (const name of names) {
+        const bits = widths.get(name)!;
+        if (bits > 32) continue;
+        const index = sim.get_signal_idx(name);
+        assert.ok(index >= 0 && !slots.has(index), name + ' must have a unique slot');
+        assert.equal(sim.signal_width(name), bits, name);
+        slots.add(index);
+      }
+      assert.equal(slots.size, sim.signal_count());
+      assert.ok(slots.size > sim.input_names().length + sim.output_names().length);
+    } finally {
+      sim.destroy();
+    }
+  });
 }

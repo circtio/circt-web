@@ -8,7 +8,7 @@ const EXPECTED_RUNNERS = ['cpu', 'mos6502', 'apple2', 'gameboy', 'riscv', 'riscv
 const DEFAULT_MEMORY_LENGTH = 768;
 const DEFAULT_TRACE_ENABLED_ON_LOAD = false;
 
-test('runner presets select Verilator for Game Boy and compiler for the other systems', { timeout: 120000 }, async (t) => {
+test('bundled presets start on Verilator at Max with tracing off', { timeout: 120000 }, async (t) => {
   const session = await startBrowserTest(t);
   if (!session) return;
   const { browser, baseUrl } = session;
@@ -44,11 +44,15 @@ test('runner presets select Verilator for Game Boy and compiler for the other sy
     return expected.every((id) => available.has(id));
   }, [...EXPECTED_RUNNERS], { timeout: 120000 });
 
+  await page.waitForSelector('#runnerSelect:enabled');
+  assert.equal(await page.inputValue('#backendSelect'), 'verilator');
+  assert.equal(await page.inputValue('#runSpeed'), 'max');
+
   // The browser only receives the bundled app. Read the generated config in Bun.
   for (const runnerId of EXPECTED_RUNNERS) {
     const preset = GENERATED_RUNNER_PRESETS[runnerId];
     const traceEnabled = preset.traceEnabledOnLoad;
-    assert.equal(preset?.preferredBackend, runnerId === 'gameboy' ? 'verilator' : 'compiler', `${runnerId} preferred backend`);
+    assert.equal(preset?.preferredBackend, 'verilator', `${runnerId} preferred backend`);
     assert.equal(preset?.io?.memory?.dumpLength, DEFAULT_MEMORY_LENGTH, `${runnerId} memory dump length`);
     assert.equal(traceEnabled, DEFAULT_TRACE_ENABLED_ON_LOAD, `${runnerId} trace enabled on load`);
   }

@@ -1,5 +1,6 @@
 import { fitViewport, type GraphViewport, type RenderSymbol, type ThemePalette } from '@circt/visualizer';
 import type { SchematicBoard, SchematicGroup } from '../lib/schematic_board';
+import type { ExplorerComponentsState } from '../lib/types';
 
 export interface OutlineLayers {
   system: boolean;
@@ -21,7 +22,8 @@ const overlaps = (a: Label, b: Label) =>
   a.x < b.x + b.w + 3 && a.x + a.w + 3 > b.x && a.y < b.y + b.h + 1 && a.y + a.h + 1 > b.y;
 
 function drawGroups(ctx: CanvasRenderingContext2D, board: SchematicBoard, layers: OutlineLayers,
-  view: GraphViewport, theme: ThemePalette, selected: string, w: number, h: number, mini: HTMLCanvasElement) {
+  view: GraphViewport, theme: ThemePalette, selected: string, w: number, h: number, mini: HTMLCanvasElement,
+  changes?: ReadonlySet<string>) {
   const ancestors = new Set<string>();
   let group = board.groups.get(selected);
   while (group) {
@@ -35,7 +37,12 @@ function drawGroups(ctx: CanvasRenderingContext2D, board: SchematicBoard, layers
   ctx.font = '600 11px Geist, system-ui, sans-serif';
   ctx.textBaseline = 'middle';
   for (const g of board.groups.values()) {
-    if (!g.bounds || !layers[g.level] || (g === board.root && hasSystems)) continue;
+    if (!g.bounds || !layers[g.level]) continue;
+    // During a physical reset, pad activity may be the only observation.
+    // Mark the package boundary without assigning that work to any core.
+    const packageOnly = g === board.root && hasSystems;
+    const changed = changes?.has(g.path);
+    if (packageOnly && (!changed || changes!.size !== 1)) continue;
     const micro = g.level === 'micro';
     const active = g.id === selected;
     const highlight = ancestors.has(g.id) && g !== board.root;
@@ -45,6 +52,12 @@ function drawGroups(ctx: CanvasRenderingContext2D, board: SchematicBoard, layers
     const height = (g.bounds.bottom - g.bounds.top) * view.scale;
     if (x > w || y > h || x + width < 0 || y + height < 0 ||
         width < (highlight ? 8 : 22) || height < (highlight ? 7 : 11)) continue;
+    if (packageOnly) {
+      ctx.fillStyle = theme.wireToggle;
+      ctx.globalAlpha = 1;
+      ctx.fillRect(x + width - 26, y + 2, 20, 3);
+      continue;
+    }
     ctx.strokeStyle = color;
     ctx.lineWidth = active ? 1.9 : micro ? 1.1 : 1.5;
     ctx.globalAlpha = active ? 1 : micro && !highlight ? .64 : .88;
@@ -52,6 +65,13 @@ function drawGroups(ctx: CanvasRenderingContext2D, board: SchematicBoard, layers
     ctx.beginPath();
     ctx.roundRect(x, y, width, height, Math.min(8, height / 5));
     ctx.stroke();
+    // Keep the grouping colors, selection and label hit boxes stable. A
+    // short amber segment marks a recently sampled change in this scope.
+    if (changed) {
+      ctx.fillStyle = theme.wireToggle;
+      ctx.globalAlpha = 1;
+      ctx.fillRect(x + width - Math.min(26, width - 2), y + 2, Math.min(20, width - 6), 3);
+    }
     if ((!active && y < -7) || y > h - 18 || width < 34 || height < 15) continue;
     const text = g.label;
     const lw = Math.ceil(ctx.measureText(text).width) + 14;
@@ -99,6 +119,8 @@ export function attachSchematicOverview(
   const background = doc.createElement('canvas');
   surface.append(overlay, mini);
   let lastKey = '', lastMap = '';
+  let current: ExplorerComponentsState['activity'];
+  const paths = new Map(Array.from(board.groups.values(), group => [group.path, group]));
   let view: GraphViewport | undefined;
   let labels: Label[] = [];
 
@@ -141,6 +163,16 @@ export function attachSchematicOverview(
     map.setTransform(2, 0, 0, 2, 0, 0);
     map.clearRect(0, 0, w, h);
     map.drawImage(background, 0, 0, w, h);
+    if (current) {
+      map.fillStyle = theme.wireToggle;
+      for (const path of current.active) {
+        const group = paths.get(path);
+        const b = group?.bounds;
+        if (!group || !b || !layers[group.level]) continue;
+        if (group === board.root && current.active.size !== 1) continue;
+        map.fillRect(view.x + b.right * view.scale - 3, view.y + b.top * view.scale, 3, 3);
+      }
+    }
     const focus = board.groups.get(selected);
     if (focus && focus !== board.root && focus.bounds && layers[focus.level]) {
       const b = focus.bounds;
@@ -178,19 +210,20 @@ export function attachSchematicOverview(
   }, { signal });
 
   return {
-    render(theme: ThemePalette, selected: string) {
+    render(theme: ThemePalette, selected: string, activity?: ExplorerComponentsState['activity']) {
       if (!ctx || !board.root.bounds) return;
       const width = surface.clientWidth, height = surface.clientHeight;
       const ratio = Math.min(2, globalThis.devicePixelRatio || 1);
       const key = [width, height, ratio, viewport.x, viewport.y, viewport.scale, selected,
-        theme.surface, layers.system, layers.micro].join('/');
-      if (key === lastKey) return;
+        theme.surface, layers.system, layers.micro, activity?.revision].join('/');
+      if (key === lastKey && current === activity) return;
+      current = activity;
       lastKey = key;
       if (overlay.width !== Math.round(width * ratio)) overlay.width = Math.round(width * ratio);
       if (overlay.height !== Math.round(height * ratio)) overlay.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      labels = drawGroups(ctx, board, layers, viewport, theme, selected, width, height, mini);
+      labels = drawGroups(ctx, board, layers, viewport, theme, selected, width, height, mini, activity?.active);
       drawMap(theme, selected, width, height);
     },
     hitGroup(x: number, y: number): RenderSymbol | undefined {

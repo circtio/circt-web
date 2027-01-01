@@ -118,6 +118,9 @@ test('sample preview skips unavailable, released and over-wide pins and bounds r
   const history = new SampleHistory();
   history.capture(sim, watches, 8);
   assert.deepEqual(sim.reads, ['ok']);
+  sim.reads.length = 0;
+  history.capture({ ...sim, features: { sampledPins: true, settledBus: true } }, watches, 9);
+  assert.deepEqual(sim.reads, ['inst_data', 'data_rdata', 'ok']);
   for (let n = 0; n < 100; n++) {
     sim.values['q' + n] = 1;
     watches.set('q' + n, { width: 1 });

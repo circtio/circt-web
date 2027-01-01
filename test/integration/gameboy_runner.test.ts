@@ -252,6 +252,7 @@ for (const lcd of [false, true]) test(lcd
     const errors: string[] = [];
     page.on('pageerror', err => errors.push(err.message));
     const panel = await loadGameBoy(page, session.baseUrl, lcd ? 'lcd' : true);
+    await page.selectOption('#runSpeed', 'normal'); // exercise the paced LCD worker
     await openSettings(page);
     for (const backend of ['arcilator', 'compiler', 'interpreter', 'verilator']) {
       await page.selectOption('#backendSelect', backend);
@@ -289,6 +290,7 @@ test('the Game Boy worker keeps clocking with the LCD and debugger hidden on Com
     const errors: string[] = [];
     page.on('pageerror', err => errors.push(err.message));
     const panel = await loadGameBoy(page, session.baseUrl, true);
+    await page.selectOption('#runSpeed', 'normal'); // exercise the paced LCD worker
     const result = await panel.evaluate(async el => {
       const { board, shadowRoot } = el as Panel;
       const { sim } = board;
@@ -371,6 +373,7 @@ test('a hidden tab, debugger edit and worker failure preserve the published Game
       };
     });
     const panel = await loadGameBoy(page, session.baseUrl, true);
+    await page.selectOption('#runSpeed', 'normal'); // exercise the paced LCD worker
     const result = await panel.evaluate(async element => {
       const { board, shadowRoot } = element as Panel;
       const sim = board.sim;
@@ -430,6 +433,7 @@ test('a Start tap between worker frames reaches the guest and releases on the si
     if (!session) return;
     const page = await session.browser.newPage();
     const panel = await loadGameBoy(page, session.baseUrl, true);
+    await page.selectOption('#runSpeed', 'normal'); // exercise the paced LCD worker
     await panel.locator('select').selectOption('title');
     await page.click('#resetBtn');
     await panel.getByRole('button', { name: 'Resume', exact: true }).waitFor();
@@ -492,6 +496,7 @@ test('the Game Boy pin trace includes only published worker batches and download
     if (!session) return;
     const page = await session.browser.newPage();
     const panel = await loadGameBoy(page, session.baseUrl, true);
+    await page.selectOption('#runSpeed', 'normal'); // exercise the paced LCD worker
     await page.click('#pauseBtn');
     await openSettings(page);
     await page.click('#traceStartBtn');

@@ -14,6 +14,8 @@ export function isAo486Board(node: ComponentNode): boolean {
 // Layout preferences only order existing instances. Unknown units, including
 // optional build-specific instrumentation, are always kept on the sheet.
 const order = new Map<string, readonly string[]>([
+  ['OpenSPARCT1', ['sparc', 'ccx', 'dram', 'ctu', 'sctag', 'scdata']],
+  ['t2', ['spc', 'ccx', 'spc2wbm']],
   ['ao486', ['pipeline', 'memory', 'global_regs', 'exception']],
   ['pipeline', ['fetch', 'decode', 'microcode', 'read', 'execute', 'write']],
   ['execute', ['execute_shift', 'execute_multiply', 'execute_divide', 'execute_offset', 'execute_commands']],
@@ -27,6 +29,9 @@ const titles = new Map([
   ['icache_inst', 'I-cache'], ['avalon_mem_inst', 'Avalon'], ['prefetch_fifo_inst', 'Prefetch FIFO'],
   ['cpu_cpu', '8-bit CPU'], ['mos6502_cpu', 'MOS 6502'], ['apple2_apple2', 'Apple II'],
   ['game_boy_gameboy', 'Game Boy'], ['riscv_cpu', 'RISC-V'], ['riscv_pipelined_cpu', 'RISC-V pipeline'],
+  ['OpenSPARCT1', 'OpenSPARC T1'], ['BoomTile', 'BOOM tile'], ['tlMasterXbar', 'TileLink crossbar'],
+  ['NV_nvdla', 'NVDLA'], ['u_partition_o', 'I/O partition'], ['u_NV_NVDLA_csb_master', 'CSB master'],
+  ['u_NV_NVDLA_mcif', 'Memory interface'], ['u_NV_NVDLA_glb', 'Global interrupts'],
   ['s1_top', 'SPARC64'], ['sparc_0', 'SPARC 0'], ['sparc_1', 'SPARC 1'], ['os2wb_inst', 'Wishbone bridge']
 ]);
 const acronyms = new Set('cpu alu tlb pc sp ir io ram rom fifo dma fpu csr if id ex mem wb exu ifu ffu tlu lsu spu ecc irf pcx cpx'.split(' '));
@@ -34,7 +39,13 @@ const acronyms = new Set('cpu alu tlb pc sp ir io ram rom fifo dma fpu csr if id
 export function hierarchyLabel(node: ComponentNode): string {
   if (isAo486Board(node)) return 'AO486 board';
   if (titles.has(node.name)) return titles.get(node.name)!;
+  if (!node.parentId && node.name === 'a2owb') return 'IBM A2O';
+  if (!node.parentId && node.name === 't2') return 'OpenSPARC T2';
   if (node.pathTokens.length === 1 && node.rawRef?.module_name) {
+    if (node.name === 'c0' && hierarchyModule(node) === 'c') return 'POWER core';
+    if (hierarchyModule(node) === 'a2l2wb') return 'Wishbone bridge';
+    if (hierarchyModule(node) === 'spc') return 'SPARC core';
+    if (hierarchyModule(node) === 'sparc' && /^sparc\d+$/.test(node.name)) return 'SPARC ' + node.name.slice(5);
     const device = systemComponents.find(d => d.path === node.path);
     const module = node.path === 'cache' ? 'l2_cache' : node.path.replace(/^(uart|ide)\d$/, '$1');
     if (device && hierarchyModule(node) === module) return device.label;

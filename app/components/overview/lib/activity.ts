@@ -6,6 +6,9 @@ import { canSamplePin, type SnapshotSource } from '../../sim/runtime/backend_def
 export interface Reading {
   /** Strength of recent changes, independent of whether a pin is high. */
   level: number;
+  /** A one-sample event, such as a strobe or a dirty frame, independent of the held value. */
+  event?: boolean;
+  baseline?: boolean;
   value: number | null;
   label: string;
   bits: number;
@@ -37,7 +40,7 @@ export interface ActivityBatch {
   inputSent?: boolean;
 }
 
-interface Pins extends SnapshotSource {
+export interface Pins extends SnapshotSource {
   has_signal(name: string): boolean;
   peek(name: string): number;
   get_signal_idx?(name: string): number;
@@ -60,7 +63,7 @@ const unavailable = () => null;
 
 // Resolve aliases and slots once. WorkerSimulator reads only its local snapshot,
 // and native Game Boy pins can be read by index without encoding names each time.
-function pin(sim: Pins, name: string): Sample {
+export function pin(sim: Pins, name: string): Sample {
   if (!sim.has_signal(name) || !canSamplePin(sim, name)) return unavailable;
   const slot = sim.get_signal_idx?.(name) ?? -1;
   return slot >= 0 && sim.peek_by_idx
@@ -78,6 +81,8 @@ function hostCounter(sim: Pins, name: string): Sample {
 
 class Meter implements Reading {
   level = 0;
+  event = false;
+  baseline = true;
   value: number | null = null;
   label: string;
 
@@ -87,6 +92,8 @@ class Meter implements Reading {
 
   observe(first: boolean, fade: number, event = false, value = this.read()) {
     const changed = !first && value !== this.value;
+    this.baseline = first;
+    this.event = event;
     this.value = value;
     this.level = first ? 0 : Math.max(0, this.level - fade);
     if (event || changed) this.level = Math.min(1, this.level + 0.65);
@@ -161,6 +168,8 @@ export class ActivitySampler {
   private cpu = new Meter('PC');
   private memory = new Meter('Address');
   private cpu1 = new Meter('Core 1 PC');
+  private pads?: Meter;
+  private ready: Sample = unavailable;
   private bus = new Meter('Data');
   private input = new Meter('Input');
   private display = new Meter('Display');
@@ -278,6 +287,10 @@ export class ActivitySampler {
         break;
       case 'sparc_t1':
         this.input = meter('At barrier', 32, 'arrived');
+        // The physical board settles thousands of pad events before
+        // the first post-reset clock. Keep these separate from retirement.
+        this.pads = meter('Pad events', 32, 'pad_events');
+        this.ready = read('ready');
         this.cpu = meter('W-stage samples', 32, 'retired');
         this.memory = meter('Translated stores', 8, 'stores');
         this.bus = meter('DRAM reads', 32, 'dram_reads');
@@ -352,7 +365,9 @@ export class ActivitySampler {
     const ao486 = isAo486Runner(this.runner);
     const data = operation === 'write' ? this.dataOut()
       : operation === 'read' || this.runner === 'apple2' || ao486 ? this.dataIn() : null;
-    this.cpu.observe(first, fade);
+    const cpu = this.pads && this.ready() === 0 ? this.pads : this.cpu;
+    cpu.observe(first || cpu !== view.cpu, fade);
+    view.cpu = cpu;
     this.memory.observe(first, fade);
     if (isProcessor(this.runner)) {
       this.input.observe(first, fade);
@@ -369,7 +384,7 @@ export class ActivitySampler {
       view.data = data;
       return view;
     }
-    this.bus.observe(first, fade, !first && operation !== view.operation, data);
+    this.bus.observe(first, fade, advanced && operation !== view.operation, data);
     this.bus.label = operation === 'write' ? 'Write' : ao486 && data != null ? 'Read data' : operation === 'read' ? 'Read'
       : this.runner === 'apple2' ? 'RAM out' : 'Data';
     if (ao486) {

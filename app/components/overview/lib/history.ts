@@ -61,7 +61,9 @@ export class History extends EventHistory {
 
   observe(reading: Reading, now: number) {
     const changed = reading.value !== null && this.previous !== null && reading.value !== this.previous;
-    this.add(Number(changed), now);
+    // A speaker toggle or a strobe can begin and end in one batch.
+    // Count the batch once, even if both the event and its value changed.
+    this.add(Number(reading.event || (!reading.baseline && changed)), now);
     if (reading.value !== null) this.previous = reading.value;
   }
 
@@ -174,7 +176,8 @@ export class MemoryActivity {
 export function formatValue(reading: Reading) {
   if (reading.value === null) return '—';
   if (reading.label === 'Frame' || reading.label === 'TX bytes' || reading.label === 'Sectors' || reading.label === 'Transfers' ||
-      reading.label === 'Keys' || reading.bits === 1) {
+      reading.label === 'Keys' || reading.label === 'Pad events' || reading.label === 'W-stage samples' ||
+      reading.label === 'Translated stores' || reading.label === 'DRAM reads' || reading.bits === 1) {
     return String(reading.value);
   }
   return hex(reading.value, Math.ceil(reading.bits / 4));

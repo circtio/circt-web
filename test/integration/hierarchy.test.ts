@@ -242,3 +242,34 @@ test('a large signal list keeps the selected pin visible through filtering and e
     await page.locator('#diagramHeading').getByLabel('Open full Hierarchy').click();
     await page.locator('#componentTree [data-signal=data_wdata][aria-pressed=true]').waitFor();
   });
+
+test('block histories survive pause and tab changes, and reset with the hardware', { timeout: 120000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage();
+  await page.goto(session.baseUrl + '/?runner=cpu&demo=glider');
+  await page.waitForSelector('#systemMap .block-history path[d*="M"]', { state: 'attached' });
+  await page.click('#pauseBtn');
+  await page.waitForSelector('#executionState[data-state=Paused]');
+  await page.click('#tab-componentTab');
+  const viewer = page.locator('#componentTree');
+  const history = viewer.locator('[data-block=pc_reg] .plot path');
+  await history.waitFor({ state: 'attached' });
+  const retained = await history.getAttribute('d');
+  assert.match(retained || '', /M/);
+  await page.click('#tab-ioTab');
+  await page.click('#tab-componentTab');
+  assert.equal(await history.getAttribute('d'), retained);
+  await page.click('#resetBtn');
+  await page.waitForFunction(() => document.getElementById('cycleCount')!.textContent === '0');
+  assert.equal(await history.getAttribute('d'), '');
+  await page.click('#runBtn');
+  await viewer.locator('[data-block=pc_reg] .plot path[d*="M"]').waitFor({ state: 'attached' });
+  await viewer.getByRole('switch', { name: 'Activity', exact: true }).click();
+  assert.equal(await history.count(), 0);
+  await page.click('#tab-ioTab');
+  assert.equal(await page.isChecked('#sampleActivity'), false);
+  await page.check('#sampleActivity');
+  await page.waitForSelector('#systemMap .block-history path[d*="M"]', { state: 'attached' });
+  assert.match((await page.textContent('#traceStatus'))!, /^Trace disabled/);
+});

@@ -10,7 +10,7 @@ import { initializeTraceCapture } from '../services/trace_control';
 import { programClock } from '../services/program_clock';
 import { loadProgram, validateProgram } from '../services/program_loader';
 import { resetBoard } from '../services/reset_sequence';
-import { initializeApple2Mode } from '../services/initializer_runtime_service';
+import { bootstrapMos6502Runner, initializeApple2Mode } from '../services/initializer_runtime_service';
 import { resolveRunnerIoConfig } from '../../runner/lib/io_config';
 import type { WasmIrSimulator } from '../runtime/wasm_ir_simulator';
 import type {
@@ -104,7 +104,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
     };
   }
 
-  const retainsRiscvUart = (init.preset.id === 'riscv' || init.preset.id === 'riscv_linux') &&
+  const retainsRiscvUart = sim.runner_kind() === 'riscv' &&
     (sim.backend.id === 'arcilator' || sim.backend.id === 'verilator');
   let uartLength = -1;
 
@@ -349,6 +349,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
         else if (pc instanceof Ao486System) pc.reset();
         else if (command.releaseCycles == null) sim.reset();
         else resetBoard(sim, command.releaseCycles);
+        if (init.preset.id === 'mos6502') await bootstrapMos6502Runner({ sim });
         if (pc instanceof Ao486Pc) pc = new Ao486Pc(sim, pc.media, pc.autoStartupKey);
         if (keyboard) keyboard = new Apple2Keyboard(sim);
         syncInstruction?.();

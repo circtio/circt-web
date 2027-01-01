@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { missingWorkspaceAsset } from '../../../fixtures/workspace_assets';
 import { buildComponentModel } from '../../../../app/components/explorer/lib/model_utils';
+import { systemDestination } from '../../../../app/components/explorer/lib/system_focus';
 import {
   hierarchyBlocks, hierarchyLabel, hierarchyLevel, hierarchyPath, hierarchySearch, hierarchyTotals
 } from '../../../../app/components/explorer/lib/hierarchy';
@@ -74,5 +75,27 @@ test('CPU-only designs start at microarchitecture, without a fictitious device t
     const root = model.nodes.get(model.rootId!)!;
     assert.equal(hierarchyLevel(model, root), 'system');
     for (const child of hierarchyBlocks(model, root)) assert.equal(hierarchyLevel(model, child), 'micro', path);
+  }
+});
+
+test('all eight T1 cores fit on the first diagram page, ahead of buffers and repeaters', () => {
+  const model = hardware('processors/sparc_t1/hierarchy.json');
+  const blocks = hierarchyBlocks(model, model.nodes.get(model.rootId!)!);
+  assert.deepEqual(blocks.slice(0, 8).map(n => n.path), Array.from({ length: 8 }, (_, n) => 'sparc' + n));
+  assert.equal(blocks.length, model.nodes.get(model.rootId!)!.children.length);
+});
+
+test('processor overview meters open the elaborated blocks that own those observations', () => {
+  for (const [runner, meters] of Object.entries({
+    sparc_t2: { cpu: 'spc', bus: 'spc.pku' },
+    a2o: { cpu: 'c0', bus: 'n0', memory: 'n0' },
+    boom: { cpu: 'core', bus: 'tlMasterXbar' },
+    nvdla: { cpu: 'u_partition_o.u_NV_NVDLA_csb_master', bus: 'u_partition_o.u_NV_NVDLA_mcif',
+      memory: 'u_partition_o.u_NV_NVDLA_mcif', display: 'u_partition_o' }
+  })) {
+    const model = hardware('processors/' + runner + '/hierarchy.json');
+    for (const [meter, expected] of Object.entries(meters)) {
+      assert.equal(systemDestination(model, runner, meter)?.node.path, expected, runner + ' ' + meter);
+    }
   }
 });

@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildComponentModel } from '../../../../app/components/explorer/lib/model_utils';
+import { HierarchyActivity } from '../../../../app/components/explorer/lib/hierarchy_activity';
+
+function board(values: Record<string, number>) {
+  return {
+    has_signal: (name: string) => Object.hasOwn(values, name),
+    peek(name: string) {
+      assert.ok(this.has_signal(name), name);
+      return values[name];
+    }
+  };
+}
+
+test('only observed instance signals contribute to a block, even when names repeat', () => {
+  const values = { left__q: 1, right__q: 0, top__q: 2, left__clk: 0, left__wide: 0, ghost: 2 };
+  const model = buildComponentModel({
+    ir: { children: ['left', 'right', 'other'].map(name => ({
+      name, ports: [{ name: 'clk' }, { name: 'q', width: 8 }, { name: 'wide', width: 33 }, { name: 'ghost' }]
+    })) }, liveSignalNames: Object.keys(values)
+  });
+  const activity = new HierarchyActivity('generic', board(values));
+  activity.sample(model, 0);
+  values.left__clk++;
+  values.left__wide++;
+  values.ghost++;
+  activity.sample(model, 10);
+  assert.equal(activity.get('left')?.path(), '');
+  assert.equal(activity.get('other'), undefined);
+  values.right__q++;
+  activity.sample(model, 11);
+  values.right__q--;
+  activity.sample(model, 12);
+  activity.sample(model, 12);
+  assert.equal(activity.get('right')?.path(), 'M190 28v-14');
+  assert.equal(activity.get('left')?.path(), '');
+  activity.sample(model, 6200);
+  assert.equal(activity.get('right')?.path(), '');
+});
+
+test('boards without internal ports retain measured events even before the hierarchy loads', () => {
+  const values = { core0_pc_lo: 12, core1_pc_lo: 12, wb_count: 0 };
+  const activity = new HierarchyActivity('sparc64', board(values));
+  activity.sample(null, 0);
+  values.core0_pc_lo = 16;
+  values.wb_count = 1;
+  activity.sample(null, 12);
+  assert.ok(activity.get('sparc_0')?.path());
+  assert.ok(activity.get('sparc_0.ifu')?.path());
+  assert.equal(activity.get('sparc_1')?.path(), '');
+  assert.ok(activity.get('os2wb_inst')?.path());
+  assert.equal(activity.get('fpu_inst'), undefined);
+  const next = new HierarchyActivity('sparc64', board(values));
+  next.sample(null, 0);
+  assert.equal(next.get('sparc_0')?.path(), '');
+});
+
+test('replacing a component model drops previous paths and sampled changes', () => {
+  const values = { first__q: 0, second__q: 0 };
+  const attach = (name: string) => buildComponentModel({
+    ir: { children: [{ name, ports: [{ name: 'q', width: 8 }] }] }, liveSignalNames: Object.keys(values)
+  });
+  const sampler = new HierarchyActivity('generic', board(values));
+  const first = attach('first');
+  sampler.sample(first, 0);
+  values.first__q++;
+  sampler.sample(first, 100);
+  assert.ok(sampler.active.has('first'));
+  const revision = sampler.revision;
+  sampler.sample(attach('second'), 110);
+  assert.ok(!sampler.active.size && sampler.revision > revision);
+  assert.equal(sampler.get('first'), undefined);
+  assert.equal(sampler.get('second')?.path(), '');
+});
+
+test('T1 attributes a new writeback to the reporting core and each strand bit to its own core', () => {
+  const values = { ready: 0, pad_events: 0, last_strand: 0, retired: 0, arrived: 0 };
+  const activity = new HierarchyActivity('sparc_t1', board(values));
+  activity.sample(null, 0);
+  values.pad_events++;
+  activity.sample(null, 10);
+  assert.deepEqual([...activity.active], ['top']);
+  values.ready = 1;
+  values.last_strand = 29;
+  values.retired += 3;
+  activity.sample(null, 500);
+  assert.deepEqual([...activity.active].sort(), ['sparc7', 'top']);
+  values.last_strand = 6;
+  activity.sample(null, 1000);
+  assert.equal(activity.active.size, 0, 'a held writeback count is not a new instruction');
+  values.retired++;
+  values.arrived = 0x80000300;
+  activity.sample(null, 1010);
+  assert.deepEqual([...activity.active].sort(), ['sparc1', 'sparc2', 'sparc7', 'top']);
+});

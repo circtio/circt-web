@@ -268,7 +268,7 @@ test('T1 drains all stores and validates the final L2 lines in a live worker', {
   if (!session) return;
   const page = await session.browser.newPage({ viewport: { width: 1440, height: 940 } });
   const errors = failures(page);
-  await page.goto(session.baseUrl + '/?runner=sparc_t1&demo=barrier&speed=max');
+  await page.goto(session.baseUrl + '/?runner=sparc_t1&demo=barrier');
   await page.waitForSelector('#processorDisplay [data-status=ready]', { timeout: 90000 });
   assert.equal(await page.inputValue('#runSpeed'), 'max');
   // A full chip8 boot takes minutes. Report both the reset phase (no
@@ -289,5 +289,11 @@ test('T1 drains all stores and validates the final L2 lines in a live worker', {
   assert.match(display, /passed all 129 byte checks/);
   assert.equal((await page.innerText('#cycleCount')).replace(/,/g, ''), '27168');
   assert.equal(await page.getAttribute('#executionState', 'data-state'), 'Complete');
+  await page.click('#tab-componentTab');
+  await page.waitForSelector('#componentTree [data-block=sparc0]');
+  const cores = page.locator('#componentTree [data-block^=sparc] .plot path');
+  assert.equal(await cores.count(), 8);
+  assert.ok(await cores.evaluateAll(paths => paths.some(path => path.getAttribute('d')?.includes('M'))),
+    'the last six seconds of the barrier contain observed strand activity');
   assert.deepEqual(errors, []);
 });

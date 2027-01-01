@@ -231,7 +231,7 @@ test('the W1 bundle requires the matching GPL source and the RV32 pipeline requi
   const w1 = () => hasBundledSparc64(webRoot, dist);
   const pipeline = () => hasBundledPipeline(webRoot, dist);
   for (const file of ['assets/sparc64', 'assets/rv32_pipeline', sparcPreset.simulators.verilator.path,
-    pipelinePreset.simulators.interpreter.path]) copy(file);
+    pipelinePreset.simulators.interpreter.path, pipelinePreset.simulators.verilator.path]) copy(file);
   assert.equal(w1(), true);
   assert.equal(pipeline(), true);
   copy('tools/sparc64');
@@ -255,7 +255,7 @@ test('the W1 bundle requires the matching GPL source and the RV32 pipeline requi
     copy(file);
   }
   for (const file of ['assets/rv32_pipeline/model.rhdp', pipelinePreset.schematicPath,
-    pipelinePreset.sourceBundlePath, pipelinePreset.defaultBin.path]) {
+    pipelinePreset.sourceBundlePath, pipelinePreset.defaultBin.path, pipelinePreset.simulators.verilator.path]) {
     writeFileSync(join(dist, file), 'stale');
     assert.equal(pipeline(), false, file);
     copy(file);
@@ -272,7 +272,7 @@ test('all Verilator machines must use the release pinned by the SDK and the web 
   writeFileSync(join(web, 'tools/verilator.version'), '5.048\n');
   const stamp = '5.048 2026-04-26\0';
   const inputs = { verilator: '5.048' };
-  const files = ['apple2_verilator', 'gameboy_verilator', 'riscv_verilator',
+  const files = ['cpu_verilator', 'mos6502_verilator', 'riscv_pipeline_verilator', 'apple2_verilator', 'gameboy_verilator', 'riscv_verilator',
     'ao486_verilator', 'ao486_system', 'sparc64_verilator', 'boom_verilator',
     'a2o_verilator', 'sparc_t1_verilator', 'sparc_t2_verilator', 'nvdla_verilator'];
   for (const file of files) writeFileSync(join(pkg, file + '.wasm'), stamp);

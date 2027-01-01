@@ -56,7 +56,7 @@ test('8bit cpu runner auto-loads default bin and logs it', { timeout: 180000 }, 
   await loadCpuRunner(page);
 
   const selectedBackend = await page.$eval('#backendSelect', (el) => (el as HTMLSelectElement).value);
-  assert.equal(selectedBackend, 'compiler');
+  assert.equal(selectedBackend, 'verilator');
 
   await page.waitForFunction(() => {
     const stepTicks = (document.querySelector('#stepTicks') as HTMLInputElement | null)?.value || '';

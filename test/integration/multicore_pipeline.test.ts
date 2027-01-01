@@ -89,7 +89,7 @@ test('the five RV32 stages follow clocked fetches, stalls and flushes, and the U
     const errors = watchErrors(page);
     await page.goto(session.baseUrl + '/?runner=riscv_pipeline&demo=pipeline');
     await page.waitForFunction(() => document.querySelector('#apple2TextScreen')!.textContent!.includes('Echo >'));
-    assert.equal(await page.inputValue('#backendSelect'), 'interpreter');
+    assert.equal(await page.inputValue('#backendSelect'), 'verilator');
     assert.equal(await page.locator('#pipelineDisplay .pipe-row > [data-stage]').count(), 5);
     await page.fill('#apple2KeyInput', 'Hello, RV32!');
     await page.click('#apple2SendKeyBtn');

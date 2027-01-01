@@ -7,6 +7,14 @@ import { demoImage, demoPreset } from '../../../../app/components/overview/lib/p
 import { lcdProgram } from '../../../../app/components/overview/lib/lcd';
 import { RUNNER_ORDER, RUNNER_PRESETS, startupRunnerId } from '../../../../app/components/runner/config/presets';
 
+test('every bundled machine and demo has a matching Verilator build by default', () => {
+  const hardware = RUNNER_ORDER.filter(id => !RUNNER_PRESETS[id].usesManualIr);
+  assert.deepEqual(hardware.filter(id => !RUNNER_PRESETS[id].simulators?.verilator), [], 'missing Verilator');
+  assert.deepEqual(hardware.filter(id => RUNNER_PRESETS[id].preferredBackend !== 'verilator'), [], 'incorrect default');
+  for (const demo of demos) assert.ok(hardware.includes(demo.runner), demo.id);
+  assert.equal(RUNNER_PRESETS.generic.preferredBackend, 'interpreter');
+});
+
 test('every bundled runner has a map and shares only safe view choices', () => {
   assert.deepEqual(Object.keys(boards).sort(), [...RUNNER_ORDER].sort());
   for (const id of RUNNER_ORDER) {
@@ -21,10 +29,10 @@ test('every bundled runner has a map and shares only safe view choices', () => {
   const stripped = viewLink('https://example.org/', 'generic', 'bad', 'bad', { focus: '__proto__', demo: 'video' });
   assert.equal(stripped, 'https://example.org/?runner=generic&view=system');
   assert.equal(viewLink('https://example.org/', 'apple2', 'componentTab', 'normal', { inset: true }),
-    'https://example.org/?runner=apple2&view=hierarchy&inset=1');
+    'https://example.org/?runner=apple2&view=hierarchy&inset=1&speed=normal');
   const top = viewLink('https://example.org/', 'apple2', 'componentGraphTab', 'normal',
     { demo: 'video', focus: null, inset: false });
-  assert.equal(top, 'https://example.org/?runner=apple2&view=schematic&demo=video&focus=none&inset=0');
+  assert.equal(top, 'https://example.org/?runner=apple2&view=schematic&demo=video&focus=none&inset=0&speed=normal');
   assert.equal(knownRunner('constructor'), 'generic');
   for (const d of demos) {
     assert.ok(Object.hasOwn(blocksFor(d.runner), d.block));
@@ -45,15 +53,15 @@ test('AO486 offers a bootable DOS link and a distinct, shareable floppy target',
   assert.equal(linkedDemo('?demo=dos-cpu', cpu)?.runner, 'ao486_cpu');
   assert.equal(linkedDemo('?demo=dos-cpu', runner), undefined);
   assert.equal(viewLink('https://example.org/', runner, 'componentGraphTab', 'normal', { focus: 'dma' }),
-    'https://example.org/?runner=ao486&view=schematic&focus=dma');
+    'https://example.org/?runner=ao486&view=schematic&focus=dma&speed=normal');
   assert.equal(viewLink('https://example.org/', cpu, 'ioTab', 'normal', { focus: 'dma' }),
-    'https://example.org/?runner=ao486_cpu&view=system');
+    'https://example.org/?runner=ao486_cpu&view=system&speed=normal');
   const demo = linkedDemo('?demo=dos', runner);
   assert.ok(demo?.id === 'dos');
-  assert.equal(viewLink('https://example.org/', runner, 'ioTab', demo.speed, { focus: demo.block, demo: demo.id }),
+  assert.equal(viewLink('https://example.org/', runner, 'ioTab', 'max', { focus: demo.block, demo: demo.id }),
     'https://example.org/?runner=ao486&view=system&demo=dos&focus=floppy&speed=max');
   assert.equal(viewLink('https://example.org/', runner, 'componentGraphTab', 'normal', { focus: 'floppy', inset: true }),
-    'https://example.org/?runner=ao486&view=schematic&focus=floppy&inset=1');
+    'https://example.org/?runner=ao486&view=schematic&focus=floppy&inset=1&speed=normal');
   assert.equal(viewLink('https://example.org/', runner, 'ioTab', 'normal', { demo: demo.id }),
     'https://example.org/?runner=ao486&view=system&demo=dos&speed=normal');
   const legacy = 'https://example.org/?board=cpu&file=secret';
