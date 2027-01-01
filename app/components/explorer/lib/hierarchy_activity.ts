@@ -50,10 +50,17 @@ function boardProbes(runner: string, sim: Pins, connect: Connect) {
       connect('tlMasterXbar', 'requests tl_address tl_opcode');
       break;
     case 'nvdla':
-      connect('u_partition_o', 'csb_writes last_csb reads writes last_read last_write irq');
+      connect('u_partition_o', 'csb_writes last_csb reads writes last_read last_write layers_done irq');
       connect('u_partition_o.u_NV_NVDLA_csb_master', 'csb_writes last_csb');
       connect('u_partition_o.u_NV_NVDLA_mcif', 'reads writes last_read last_write');
-      connect('u_partition_o.u_NV_NVDLA_glb', 'irq');
+      // The host acknowledges intermediate interrupts between batches.
+      connect('u_partition_o.u_NV_NVDLA_glb', 'layers_done irq');
+      // Both workloads validate AXI client IDs before counting transfers.
+      // Reads are CDMA data/weights (8/9), writes are SDP outputs (1).
+      connect('u_partition_c', 'reads');
+      connect('u_partition_c.u_NV_NVDLA_cdma', 'reads');
+      connect('u_partition_p', 'writes');
+      connect('u_partition_p.u_NV_NVDLA_sdp', 'writes');
       break;
     case 'ao486':
       for (const component of systemComponents) connect(component.path, component.counters.join(' '));

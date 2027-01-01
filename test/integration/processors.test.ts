@@ -27,6 +27,10 @@ test('NVDLA classifies samples and a drawing with the same worker at phone width
     assert.equal((await page.innerText('#cycleCount')).replace(/,/g, ''), '39455');
     assert.equal(await panel.locator('[data-score]').count(), 10);
     assert.match(await panel.innerText(), /8,240/);
+    assert.equal(await page.inputValue('#runSpeed'), 'max');
+    assert.equal(await page.inputValue('#backendSelect'), 'verilator');
+    await page.waitForSelector('#systemMap [data-block=display] .block-history path[d*="M"]', { state: 'attached' });
+    assert.equal(await page.innerText('#systemMap [data-block=display] span'), '8,240 / 8,240');
   };
   await result('7');
   assert.match(await page.innerText('.map-info'), /highest score wins/i);

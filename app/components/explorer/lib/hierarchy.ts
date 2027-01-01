@@ -30,7 +30,10 @@ const titles = new Map([
   ['cpu_cpu', '8-bit CPU'], ['mos6502_cpu', 'MOS 6502'], ['apple2_apple2', 'Apple II'],
   ['game_boy_gameboy', 'Game Boy'], ['riscv_cpu', 'RISC-V'], ['riscv_pipelined_cpu', 'RISC-V pipeline'],
   ['OpenSPARCT1', 'OpenSPARC T1'], ['BoomTile', 'BOOM tile'], ['tlMasterXbar', 'TileLink crossbar'],
-  ['NV_nvdla', 'NVDLA'], ['u_partition_o', 'I/O partition'], ['u_NV_NVDLA_csb_master', 'CSB master'],
+  ['u_partition_c', 'Convolution input'], ['u_NV_NVDLA_cdma', 'Convolution DMA'],
+  ['u_partition_p', 'Output processing'], ['u_NV_NVDLA_sdp', 'Single data processor'],
+  ['u_partition_ma', 'Multiply array A'], ['u_partition_mb', 'Multiply array B'],
+  ['u_partition_a', 'Accumulator'], ['NV_nvdla', 'NVDLA'], ['u_partition_o', 'I/O partition'], ['u_NV_NVDLA_csb_master', 'CSB master'],
   ['u_NV_NVDLA_mcif', 'Memory interface'], ['u_NV_NVDLA_glb', 'Global interrupts'],
   ['s1_top', 'SPARC64'], ['sparc_0', 'SPARC 0'], ['sparc_1', 'SPARC 1'], ['os2wb_inst', 'Wishbone bridge']
 ]);

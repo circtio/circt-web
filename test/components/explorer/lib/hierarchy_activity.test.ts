@@ -94,3 +94,24 @@ test('T1 attributes a new writeback to the reporting core and each strand bit to
   activity.sample(null, 1010);
   assert.deepEqual([...activity.active].sort(), ['sparc1', 'sparc2', 'sparc7', 'top']);
 });
+
+test('NVDLA reports the owning DMA, output and interrupt blocks for each layer', () => {
+  const values = { reads: 0, writes: 0, layers_done: 0, irq: 0 };
+  const activity = new HierarchyActivity('nvdla', board(values));
+  activity.sample(null, 0);
+  values.reads = 11;
+  activity.sample(null, 100);
+  assert.ok(activity.active.has('u_partition_c.u_NV_NVDLA_cdma'));
+  assert.ok(activity.active.has('u_partition_c'));
+  assert.ok(!activity.active.has('u_partition_p'));
+  values.writes = 2;
+  activity.sample(null, 600);
+  assert.ok(activity.active.has('u_partition_p.u_NV_NVDLA_sdp'));
+  assert.ok(activity.active.has('u_partition_p'));
+  assert.ok(!activity.active.has('u_partition_c'));
+  values.layers_done = 1; // irq is asserted at the end of all five layers
+  activity.sample(null, 1100);
+  assert.ok(activity.active.has('u_partition_o.u_NV_NVDLA_glb'));
+  assert.ok(!activity.active.has('u_partition_p'));
+  assert.equal(activity.get('u_partition_ma'), undefined, 'an AXI transfer does not measure a MAC');
+});
