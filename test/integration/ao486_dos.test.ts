@@ -304,12 +304,6 @@ test('the AO486 boots the workspace floppy and runs VER and ECHO through the VGA
     }
     const keys = page.locator('.device[data-block=ps2]');
     const previous = Number(await keys.getAttribute('data-count'));
-    const sectors = /^([1-9]\d+) sectors read · Read-only$/.exec(await page.innerText('.drive-stats'));
-    assert.ok(sectors);
-    const dma = Number(await page.textContent('#dmaBytes'));
-    assert.equal(dma, Number(sectors[1]) * 512, 'one DMA transfer per byte of each floppy sector');
-    assert.ok(Number(await page.getAttribute('.device[data-block=dma]', 'data-count')) > dma,
-      'DMA activity includes both transferred bytes and controller port accesses');
     await checkVgaLine(page, videoBios, 'A:\\>');
     await display.click();
     await page.keyboard.type('VER');
@@ -326,6 +320,15 @@ test('the AO486 boots the workspace floppy and runs VER and ECHO through the VGA
     await checkVgaLine(page, videoBios, 'CIRCT');
     await page.click('#pauseBtn');
     await page.waitForSelector('#executionState[data-state=Paused]');
+    // The FDC counts a sector as soon as its FIFO fills. The prompt can
+    // appear while DMA is still copying the last sector. Check both totals
+    // on the paused board after DOS has completed both commands.
+    const sectors = /^([1-9]\d+) sectors read · Read-only$/.exec(await page.innerText('.drive-stats'));
+    assert.ok(sectors);
+    const dma = Number(await page.textContent('#dmaBytes'));
+    assert.equal(dma, Number(sectors[1]) * 512, 'one DMA transfer per byte of each floppy sector');
+    assert.ok(Number(await page.getAttribute('.device[data-block=dma]', 'data-count')) > dma,
+      'DMA activity includes both transferred bytes and controller port accesses');
     const cycle = Number(await page.textContent('#cycleCount'));
     await page.click('#stepBtn');
     await page.waitForFunction(n => Number(document.getElementById('cycleCount')!.textContent) === n + 1, cycle);
