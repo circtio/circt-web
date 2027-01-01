@@ -1,3 +1,5 @@
+import { historicalExperiments } from './historical_models';
+
 // The first three NVDLA indices are the original filters. Ten samples
 // follow them. A drawing is local to a worker and has no public variant.
 export const firstDigit = 3;
@@ -53,7 +55,8 @@ export const experiments = {
     ],
     batch: 256, watch: ['csb_writes', 'reads', 'writes', 'last_write', 'layers_done', 'checked', 'digit', 'irq'],
     memory: { addressSpace: 0xd800, dumpStart: scoreAddress, dumpLength: 16 }
-  }
+  },
+  ...historicalExperiments
 } as const;
 export type Processor = keyof typeof experiments;
 export const processorIds = Object.keys(experiments) as Processor[];

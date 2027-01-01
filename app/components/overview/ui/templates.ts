@@ -1,6 +1,9 @@
 import { html, nothing, svg } from 'lit';
 import { isAo486Runner } from '../../ao486/preset';
 import { isProcessor } from '../../processors/experiments';
+import { isHistorical } from '../../processors/history';
+import { historicalPanels } from '../../processors/historical_models';
+import { instruments } from '../../processors/instruments';
 import { eventTotal, systemComponents } from '../../ao486/system_activity';
 import type { ActivitySnapshot } from '../lib/activity';
 import { blocksFor, boards, demos, describeBlock, isSerial, viewLink, type Block, type Demo, type MapTarget, type Runner } from '../lib/catalog';
@@ -220,17 +223,41 @@ export function activityPanel(snapshot: ActivitySnapshot, histories: History[], 
   </div>`;
 }
 
-export function gallery(runner: Runner, active?: Demo) {
+const galleryGroups = {
+  all: { name: 'All', entries: demos },
+  history: { name: 'Historic', entries: demos.filter(d => isHistorical(d.runner)) },
+  rom: {
+    name: 'Game ROMs',
+    entries: demos.filter(d => isHistorical(d.runner) && historicalPanels[d.runner].media)
+  }
+};
+export type GalleryGroup = keyof typeof galleryGroups;
+
+function demoCard(demo: Demo) {
+  const id = demo.runner;
+  const date = isHistorical(id) ? instruments[id].year : undefined;
+  const preview = isHistorical(id) && historicalPanels[id].video;
+  return html`<a href=${viewLink(location.href, id, 'ioTab', 'speed' in demo ? demo.speed : 'normal',
+      { focus: demo.block, demo: demo.id })} data-demo=${demo.id}>
+    <span>${boards[id].name} ${date ? html`<time>${date}</time>` : nothing} ${icon('arrow')}</span>
+    ${preview ? html`<img src=${'./assets/processors/' + id + '/preview.png'} width="84" height="63"
+      class=${id === 'pdp1' ? 'square' : ''} loading="lazy" alt="">` : nothing}
+    <strong>${demo.title}</strong><p>${demo.note}</p>
+  </a>`;
+}
+
+export function gallery(runner: Runner, active: Demo | undefined, filter: GalleryGroup,
+    select: (next: GalleryGroup) => void) {
   return html`<div class="gallery-header"><h2>Hardware demos</h2>
     <form method="dialog"><button aria-label="Close demos">${icon('close')}</button></form></div>
     <p>Each demo starts a fresh simulation in this tab. Your current run will end.
       ${active ? html`<a href=${viewLink(location.href, runner, 'ioTab', 'normal')}>Load the default ${boards[runner].name} program</a>` : nothing}
     </p>
-    <div class="gallery-grid">${demos.map(demo => html`
-      <a href=${viewLink(location.href, demo.runner, 'ioTab', 'speed' in demo ? demo.speed : 'normal',
-        { focus: demo.block, demo: demo.id })} data-demo=${demo.id}>
-        <span>${boards[demo.runner].name} ${icon('arrow')}</span>
-        <strong>${demo.title}</strong><p>${demo.note}</p>
-      </a>`)}
-    </div>`;
+    <div class="gallery-filter" role="group" aria-label="Filter demos">
+      ${(Object.keys(galleryGroups) as GalleryGroup[]).map(key => html`<button
+        aria-pressed=${String(filter === key)} @click=${() => select(key)}>
+        ${galleryGroups[key].name} <small>${galleryGroups[key].entries.length}</small>
+      </button>`)}
+    </div>
+    <div class="gallery-grid">${galleryGroups[filter].entries.map(demoCard)}</div>`;
 }

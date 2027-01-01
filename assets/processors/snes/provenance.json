@@ -1,0 +1,88 @@
+{
+  "id": "snes",
+  "label": "Super Nintendo",
+  "repository": "https://github.com/MiSTer-devel/SNES_MiSTer.git",
+  "revision": "03fd65267b8fade7436e4680778dc0ed846985cc",
+  "entry": "rtl/SNES.vhd",
+  "top": "SNES",
+  "frontend": "vhdl",
+  "title": "Firefly Grove",
+  "demo": "grove",
+  "description": "Guide a firefly between giant mushrooms, collect glimmers and watch the 65C816 update the sprite table.",
+  "credit": "MiSTer SNES, GPL-3.0. Original cartridge, tiles and sprites.",
+  "scope": "MiSTer\u2019s system includes SCPU, 65C816, PPU, SMP, SPC700, DSP and work RAM controller. The host provides memory banks and a LoROM cartridge without expansion chips or save RAM. Displayed at 256\u00d7224 NTSC. Audio output is disconnected.",
+  "run": 1070000,
+  "batch": 4096,
+  "panel": 229376,
+  "watch": [
+    "address",
+    "cart_reads",
+    "ppu_writes",
+    "vram_writes",
+    "joypad",
+    "frames",
+    "firefly_x",
+    "pollen"
+  ],
+  "memory": {
+    "addressSpace": 131072,
+    "dumpStart": 0,
+    "dumpLength": 128
+  },
+  "video": [
+    256,
+    224
+  ],
+  "controls": [
+    "Left",
+    "Right",
+    "Up",
+    "Down",
+    "B",
+    "Start"
+  ],
+  "media": "32 KiB\u20134 MiB .sfc LoROM",
+  "sizeLimit": 4194304,
+  "checks": {
+    "frames": 3,
+    "ppu_writes": 44850,
+    "vram_writes": 175616,
+    "firefly_x": 60,
+    "firefly_y": 104,
+    "pollen": 0,
+    "panel_fnv": 2181980815
+  },
+  "web": {
+    "adapter.cpp": "1aa01d5f33915d6a443ba44bc0eb20a83d7c649df29b43038e71a161d50cb5ef",
+    "compat.cpp": "9dfcdb707c0b184583ab82f2cecf0570d35a460b3a6585ffa7084293bb357007",
+    "rebuild.py": "db1c373741d8613278749f434e15a08a99e3a1590c52741d6a3761e9fb524e19",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109"
+  },
+  "guest": {
+    "garden.s": "d982ded2b04af982e540d84b08857235923d8a254ed0aaddc7b29108869f5e9d",
+    "cart.cfg": "ea4bb9ba4d5a52a18cfd4f8544a41d1f12d7eff26dc72e70f20ba0ef4eca5e8d",
+    "graphics.py": "ef29e4ae31ba30b7364c40329c50be879dc7f1f7685c788c2beb29a0d061498e"
+  },
+  "lowering": "verilator",
+  "has_rom": true,
+  "notices": {
+    "NOTICE": "18406d088b6e42be95f195f0a22dc3484570604b13318cb4529de4f47b68dbea",
+    "LICENSE.hardware": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "LICENSE.web": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76",
+    "LICENSE.workspace": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76"
+  },
+  "rom": "9885baf00089d7409985dd5e4a0794980c6a9510837e522802b6e052a0291409",
+  "preview": "a2446c2e8b6a9734ea908327bbdd2ecf44c4498f136cecd41c7c3f502a028388",
+  "packaging": {
+    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
+  },
+  "assets": {
+    "path": "./assets/pkg/snes_verilator.wasm",
+    "sha256": "6e80621017eab79c7fecb170c82007c19a2bd06a6009adeb26303126f2e68aca",
+    "pins": "4844a4d0516c6eb8559fac46f1d614aeaad50186100bd820ea2ad0ab0a9e895a",
+    "hierarchy": "ee26c8ed055f7562495182cbe44535526580523dc0ee34e811d32432f16bf61d",
+    "source": "62ebe3af8667403cf6e595ef288cc486ef065c6f7d26382d219f14bbf4d70534"
+  }
+}

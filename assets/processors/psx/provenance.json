@@ -1,0 +1,86 @@
+{
+  "id": "psx",
+  "label": "Sony PlayStation",
+  "repository": "https://github.com/MiSTer-devel/PSX_MiSTer.git",
+  "revision": "63e2dd67b9524312af0c26c0ea8280f1ec010e96",
+  "entry": "rtl/psx_top.vhd",
+  "top": "psx_top",
+  "frontend": "vhdl",
+  "title": "Prism",
+  "demo": "prism",
+  "description": "Spin a faceted crystal with the PlayStation geometry engine. Steer with the D-pad, zoom with Up or Down and pause with Cross.",
+  "credit": "MiSTer PSX, GPL-2.0.",
+  "scope": "MiSTer\u2019s PSX top runs the R3000, COP2, GPU and controller interface. Host memory supplies uncached boot ROM, main RAM and VRAM. The panel follows the 320\u00d7240, 15-bit view at each display start. CD, memory cards, BIOS services and audio playback are outside this demo.",
+  "run": 100000,
+  "batch": 512,
+  "panel": 307200,
+  "watch": [
+    "pc",
+    "bios_reads",
+    "gte_ops",
+    "gp0_words",
+    "vram_writes",
+    "pixel_count",
+    "frames"
+  ],
+  "memory": {
+    "addressSpace": 1048576,
+    "dumpStart": 0,
+    "dumpLength": 128
+  },
+  "video": [
+    320,
+    240
+  ],
+  "controls": [
+    "Left",
+    "Right",
+    "Up",
+    "Down",
+    "Cross",
+    "Start"
+  ],
+  "media": "512 KiB .rom boot image",
+  "sizeLimit": 524288,
+  "checks": {
+    "frames": 2,
+    "active": 1,
+    "gte_ops": 96,
+    "gte_opcode": 6,
+    "gp0_words": 380,
+    "pixel_count": 244223,
+    "panel_fnv": 2236706046
+  },
+  "web": {
+    "adapter.cpp": "1aa01d5f33915d6a443ba44bc0eb20a83d7c649df29b43038e71a161d50cb5ef",
+    "compat.cpp": "9dfcdb707c0b184583ab82f2cecf0570d35a460b3a6585ffa7084293bb357007",
+    "rebuild.py": "db1c373741d8613278749f434e15a08a99e3a1590c52741d6a3761e9fb524e19",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109"
+  },
+  "guest": {
+    "prism.s": "e6e1611b270f2def8579af59aa2d7b6241e62caac8d3d209fffbf7dc41e59560",
+    "boot.ld": "862b9b1ca4fbc6863f09573d6646c4445b7427aa0e3a6ee37995bc65a935c12e"
+  },
+  "lowering": "verilator",
+  "has_rom": true,
+  "notices": {
+    "NOTICE": "8c26cb6eb267b27684ab89d5f4569c0e1a6148ea0c70bf2537bbfb56d82dbca8",
+    "LICENSE.hardware": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "LICENSE.web": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76",
+    "LICENSE.workspace": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76"
+  },
+  "rom": "a39623740ce50d1b30d1ffd3710562d8a01e22e30d3518c6b1e9ce4cef096d78",
+  "preview": "e4b35b17a9b0bb98a9f4fd97a69a7bdd7ae879cdf5e87a2a40d512ac5ae6a8dd",
+  "packaging": {
+    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
+  },
+  "assets": {
+    "path": "./assets/pkg/psx_verilator.wasm",
+    "sha256": "570fd1ab0cd533a3631a9730d280c066c2284b587da3de054fa9c2a0f6d453f5",
+    "pins": "dab8b53ab142185941439b710c5f559ac4a078a115646a2d953ffb6a76f61214",
+    "hierarchy": "070c687ec7286581bbb4925346a2b629d3e6215266b7306d29707178325d3e93",
+    "source": "f93d0c2eec7703f35c1f0ff72da8d1e23378cafb849f8f6019f2b42d66b603ea"
+  }
+}

@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { hasLocalSourcePath, hasBundledVerilator, hasBundledPipeline, hasBundledSparc64, hasBundledTerminal, hasBundledEntry, hasBundledSimulators, hasBundledCheckpoints, hasBundledDefaults, hasBundledPlan, mediaFallbacks } from '../../../tools/bundled_simulators';
+import { hasLocalSourcePath, hasBundledProcessor, hasBundledVerilator, hasBundledPipeline, hasBundledSparc64, hasBundledTerminal, hasBundledEntry, hasBundledSimulators, hasBundledCheckpoints, hasBundledDefaults, hasBundledPlan, mediaFallbacks } from '../../../tools/bundled_simulators';
+import { processorModels } from '../../../app/components/processors/bindings';
 import { webRoot } from '../../../tools/paths';
 import { pipelinePreset } from '../../../app/components/rv32_pipeline/preset';
 import { sparcPreset } from '../../../app/components/sparc64/preset';
@@ -263,6 +264,23 @@ test('the W1 bundle requires the matching GPL source and the RV32 pipeline requi
 });
 
 
+for (const [id, asset] of [
+  ['snes', 'demo.bin'], ['psx', 'preview.png'], ['i4004', 'fibonacci.py.txt'], ['apollo', 'NOTICE']
+] as const) {
+  test(id + ' requires the matching ' + asset, t => {
+    const dist = mkdtempSync(join(tmpdir(), 'circt-processors-'));
+    t.after(() => rmSync(dist, { recursive: true, force: true }));
+    mkdirSync(join(dist, 'assets/pkg'), { recursive: true });
+    const folder = join('assets/processors', id);
+    cpSync(join(webRoot, folder), join(dist, folder), { recursive: true });
+    const { path } = processorModels[id];
+    cpSync(join(webRoot, path), join(dist, path));
+    assert.ok(hasBundledProcessor(webRoot, dist, id));
+    writeFileSync(join(dist, folder, asset), 'stale');
+    assert.equal(hasBundledProcessor(webRoot, dist, id), false);
+  });
+}
+
 test('all Verilator machines must use the release pinned by the SDK and the web build', t => {
   const web = mkdtempSync(join(tmpdir(), 'circt-verilator-'));
   const pkg = join(web, 'dist/assets/pkg');
@@ -273,8 +291,8 @@ test('all Verilator machines must use the release pinned by the SDK and the web 
   const stamp = '5.048 2026-04-26\0';
   const inputs = { verilator: '5.048' };
   const files = ['apple2_verilator', 'gameboy_verilator', 'riscv_verilator',
-    'ao486_verilator', 'ao486_system', 'sparc64_verilator', 'boom_verilator',
-    'a2o_verilator', 'sparc_t1_verilator', 'sparc_t2_verilator', 'nvdla_verilator'];
+    'ao486_verilator', 'ao486_system', 'sparc64_verilator',
+    ...Object.values(processorModels).map(model => basename(model.path, '.wasm'))];
   for (const file of files) writeFileSync(join(pkg, file + '.wasm'), stamp);
   assert.ok(hasBundledVerilator(web, pkg, inputs));
   assert.equal(hasBundledVerilator(web, pkg, {}), false);

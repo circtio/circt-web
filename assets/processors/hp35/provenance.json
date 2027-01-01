@@ -1,0 +1,71 @@
+{
+  "id": "hp35",
+  "label": "HP-35",
+  "repository": "https://github.com/vhdlnerd/classicHp.git",
+  "revision": "12f422ac858f875b07d32827cee57fcd23ff857e",
+  "entry": "src/classic.vhd",
+  "top": "classic",
+  "frontend": "vhdl",
+  "title": "The 3\u20134\u20135 triangle",
+  "demo": "hypotenuse",
+  "description": "Use the HP-35\u2019s stack to square 3 and 4, add them, then take the square root. Try your own calculation on the keypad.",
+  "credit": "classicHp by Brian K. Nemetz, MIT. The calculator executes the HP-35 microcode supplied with that design.",
+  "scope": "The classic arithmetic core drives the display through its A and B registers. The adapter supplies timed keyboard closures. It omits the FPGA clock manager and PS/2 keyboard.",
+  "run": 115610,
+  "batch": 2500,
+  "panel": 14,
+  "watch": [
+    "pc",
+    "opcode",
+    "flags",
+    "key",
+    "keys",
+    "pressed",
+    "display",
+    "mantissa",
+    "low",
+    "error"
+  ],
+  "memory": {
+    "addressSpace": 1536,
+    "dumpStart": 0,
+    "dumpLength": 96
+  },
+  "checks": {
+    "keys": 8,
+    "display": 1,
+    "error": 0,
+    "mantissa": 327680,
+    "low": 0,
+    "panel_fnv": 903663854
+  },
+  "web": {
+    "adapter.cpp": "1aa01d5f33915d6a443ba44bc0eb20a83d7c649df29b43038e71a161d50cb5ef",
+    "compat.cpp": "9dfcdb707c0b184583ab82f2cecf0570d35a460b3a6585ffa7084293bb357007",
+    "rebuild.py": "db1c373741d8613278749f434e15a08a99e3a1590c52741d6a3761e9fb524e19",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109"
+  },
+  "guest": {
+    "triangle.keys": "f35bf45a2ac38f816c8b95787843437ab94096d3e60ad070ad6a17a5d9897288"
+  },
+  "lowering": "verilator",
+  "has_rom": false,
+  "notices": {
+    "NOTICE": "6c02be8b304371e1cf307f5cae76c9b247c4bfd96552156db005e40fd41c14c7",
+    "LICENSE.hardware": "553b99bd4c28d51675b63493fb38667c70a4fc089274a6502cc2a2b9d000e360",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "LICENSE.web": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76",
+    "LICENSE.workspace": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76"
+  },
+  "packaging": {
+    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
+  },
+  "assets": {
+    "path": "./assets/pkg/hp35_verilator.wasm",
+    "sha256": "3d09feaa7ee208358d558374df6a9355311f3c24a6e5e917509a563c130edf0c",
+    "pins": "98e57f53057cf314ed034b4827aac6d9b50f028a39aeca54bf38d87dc333e86d",
+    "hierarchy": "0bf56f8f1fb56a7855ad256f41ddf32674e75774e8ab9dad796e8ab34f8d10ac",
+    "source": "9e69f3ca645bbbabad6c8869a6f57e940d6b762e6953caed5cd9c899b83de728"
+  }
+}

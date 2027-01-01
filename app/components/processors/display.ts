@@ -1,4 +1,7 @@
 import { html, nothing, render } from 'lit';
+import { HistoricalDisplay } from './historical_display';
+import { historicalPanels } from './historical_models';
+import { isHistorical } from './history';
 import { chip8 } from './chip8';
 import { convolution, firstPixel } from './convolution';
 import { experiments, firstDigit, isProcessor, variantIndex, type Processor } from './experiments';
@@ -129,6 +132,7 @@ function barrier(p: Pins, at?: number) {
 
 export class ProcessorDisplay {
   private id?: Processor;
+  private history?: HistoricalDisplay;
   private at?: number;
   private variant = 0;
   private selection = firstPixel;
@@ -138,7 +142,13 @@ export class ProcessorDisplay {
 
   constructor(private root: HTMLElement, private source: HTMLAnchorElement, private assembly: HTMLAnchorElement) {}
 
+  dispose() {
+    this.history?.dispose();
+    this.history = undefined;
+  }
+
   load(runner: string) {
+    this.dispose();
     this.id = isProcessor(runner) ? runner : undefined;
     this.at = undefined;
     this.lastCycles = 0;
@@ -150,6 +160,15 @@ export class ProcessorDisplay {
       render(nothing, this.root);
       return;
     }
+    if (isHistorical(this.id)) {
+      this.history = new HistoricalDisplay(this.root, this.id);
+      const first = historicalPanels[this.id].guest[0];
+      this.assembly.hidden = !first;
+      if (first) {
+        this.assembly.textContent = this.id === 'hp35' ? 'Key sequence' : 'Demo code';
+        this.assembly.href = './assets/processors/' + this.id + '/' + first + '.txt';
+      }
+    }
     this.variant = variantIndex(this.id, new URLSearchParams(location.search));
     this.source.href = './assets/processors/' + this.id + '/source.tar.gz';
     this.source.download = this.id + '-source.tar.gz';
@@ -159,6 +178,7 @@ export class ProcessorDisplay {
   paint(p: Pins, running: boolean) {
     const id = this.id;
     if (!id) return;
+    if (this.history) return this.history.paint(p, running);
     const exp = experiments[id];
     this.variant = p.processorVariant ?? this.variant;
     const name = id === 'sparc_t1' ? 'tso_false_sharing_8c_veryshort' : id === 'sparc_t2' ? 't2'

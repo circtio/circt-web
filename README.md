@@ -194,6 +194,21 @@ downloads the editable hardware, exported RTL, board code, notices and
 build inputs. The [rebuild guide](tools/processors/README.md) describes
 source verification, browser tests and the archived input formats.
 
+### Historical systems
+
+Choose **Demos → Historic** for twelve Verilator models, including an
+interactive HP-35 and Altair front panel. **Game ROMs** shows the four open
+images for Atari 2600, Amiga, PlayStation and Super Nintendo.
+Use `?runner=snes&demo=grove` to start Firefly Grove directly. Select the
+display for arrow keys, Z or Space for B and Enter for Start.
+
+**Open ROM** accepts flat Atari cartridges, ROM-only SNES LoROMs and
+Amiga or PlayStation boot images. The active file lives in the worker.
+Reset retains it, Eject restores the bundled image, and links omit local
+data. See [controls and supported formats](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/historical-systems.md).
+For native parity tests, source archives and regeneration see the
+[workspace build guide](https://github.com/circtio/circt-workspace/tree/main/examples/common/retro).
+
 ### SPARC64 and five-stage RISC-V
 
 **Two cores, one triangle** runs a bare-metal SPARCV9 program. Each bit at

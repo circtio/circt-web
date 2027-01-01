@@ -1,0 +1,12 @@
+HP-35 — The 3–4–5 triangle
+https://github.com/vhdlnerd/classicHp.git at 12f422ac858f875b07d32827cee57fcd23ff857e
+classicHp by Brian K. Nemetz, MIT. The calculator executes the HP-35 microcode supplied with that design.
+
+The classic arithmetic core drives the display through its A and B registers. The adapter supplies timed keyboard closures. It omits the FPGA clock manager and PS/2 keyboard.
+
+See LICENSE.hardware and retained source headers for upstream terms.
+Original circt.io board, build helpers and demo code use LICENSE.workspace (MIT).
+The simulator adapter and runtime use LICENSE.web and LICENSE.runtime.
+Corresponding sources and modifications are in source.tar.gz, including recipe.py.
+From the extracted processor directory, run python3 rebuild.py ../out --wasm
+or omit --wasm for native. See README.md for tools and guest instructions.

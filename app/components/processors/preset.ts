@@ -1,5 +1,6 @@
 import { experiments, firstDigit, processorIds, variantIndex, type Processor } from './experiments';
-import { processorModels } from './models';
+import { processorModels } from './bindings';
+import { isHistorical } from './history';
 
 export function processorPreset(id: Processor, search: string) {
   const { label, memory, watch, batch } = experiments[id];
@@ -13,7 +14,7 @@ export function processorPreset(id: Processor, search: string) {
     preferredBackend: 'verilator',
     simulators: { verilator: processorModels[id] },
     traceEnabledOnLoad: false,
-    timing: { cyclesPerHertz: 1, hertzLabel: id === 'nvdla' ? 'DLA' : 'CPU' },
+    timing: { cyclesPerHertz: 1, hertzLabel: id === 'nvdla' ? 'DLA' : isHistorical(id) ? 'Board' : 'CPU' },
     defaults: { stepTicks: 1, runBatch: batch, uiUpdateCycles: id === 'sparc_t1' ? 1 : batch },
     io: {
       enabled: true, api: 'processor',

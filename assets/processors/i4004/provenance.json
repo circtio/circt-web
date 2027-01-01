@@ -1,0 +1,70 @@
+{
+  "id": "i4004",
+  "label": "Intel 4004",
+  "repository": "https://github.com/argueta-xyz/mcs-4-pynq.git",
+  "revision": "c9af390d1c1ff37327ebef935976c4a5558399be",
+  "entry": "rtl/i4004.sv",
+  "top": "MCS4",
+  "frontend": "systemverilog",
+  "title": "Fibonacci on four wires",
+  "demo": "fibonacci",
+  "description": "Follow sixteen sums through the four-bit accumulator, 4002 memory and output port. Watch the carry flag as the sequence wraps.",
+  "credit": "MCS-4 PYNQ by Argueta et al., Mozilla Public License 2.0. See LICENSE.hardware and source headers.",
+  "scope": "One 4004, one 256-byte 4001 and a 4002 share the multiplexed four-bit bus. The host programs the 4001 through its debug port during reset. No PYNQ AXI peripherals.",
+  "run": 2500,
+  "batch": 32,
+  "panel": 32,
+  "watch": [
+    "pc",
+    "instruction",
+    "bus",
+    "acc",
+    "carry",
+    "stored",
+    "terms",
+    "ram_port"
+  ],
+  "memory": {
+    "addressSpace": 256,
+    "dumpStart": 0,
+    "dumpLength": 112
+  },
+  "checks": {
+    "cycles": 1672,
+    "status": 1,
+    "stored": 16,
+    "terms": 16,
+    "sum": 99,
+    "panel_fnv": 1017672832
+  },
+  "web": {
+    "adapter.cpp": "1aa01d5f33915d6a443ba44bc0eb20a83d7c649df29b43038e71a161d50cb5ef",
+    "compat.cpp": "9dfcdb707c0b184583ab82f2cecf0570d35a460b3a6585ffa7084293bb357007",
+    "rebuild.py": "db1c373741d8613278749f434e15a08a99e3a1590c52741d6a3761e9fb524e19",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109"
+  },
+  "guest": {
+    "fibonacci.py": "dafb826aa1ebafeafbeeb69ca3c24e210693e987f945fb487395a04edce53da2"
+  },
+  "lowering": "verilator",
+  "has_rom": true,
+  "notices": {
+    "NOTICE": "6d6b11f4bf8b8d0329b8ae647c613283856333353ff0b108e603d64edfd30e01",
+    "LICENSE.hardware": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "LICENSE.web": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76",
+    "LICENSE.workspace": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76"
+  },
+  "rom": "82f43f98f6e566c1d7683a2ada388bb4122060672cf0e85b56efdaf8d1e40cf0",
+  "packaging": {
+    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
+  },
+  "assets": {
+    "path": "./assets/pkg/i4004_verilator.wasm",
+    "sha256": "73cd7aeda90c60996956b1c8fa58862db1ce82c1aaab4a8aea588488c908ebdf",
+    "pins": "1c62b8eb13fdeb573f16254fde6d84ca3d726f7e288832f62806ac03cc27257a",
+    "hierarchy": "85593a88fea06d0c27e51841706db1ec442a25ee05f6d198bd93498e6a1b389b",
+    "source": "99d8e59030f889bccdb233b0b2af43d6cd98f8be1c0972665b9a30d362c099c8"
+  }
+}

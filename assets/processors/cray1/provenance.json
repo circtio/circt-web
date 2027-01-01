@@ -1,0 +1,70 @@
+{
+  "id": "cray1",
+  "label": "Cray-1",
+  "repository": "https://github.com/Zorislav-Shoyat/Cray-on-FPGA.git",
+  "revision": "9f5fc1317731e4bb7caacac3c30a6a0108bff1ac",
+  "entry": "Cray_VI-v2.002/Virtue.Infrastructure.Elements/Cray-XMP_CPU/CPU.v",
+  "top": "CPU",
+  "frontend": "verilog",
+  "title": "Vector wake",
+  "demo": "wake",
+  "description": "Load 64 samples, double each one in the integer vector pipeline and stream the results back to memory.",
+  "credit": "Cray-on-FPGA by Zorislav Shoyat, based on the Cray replica by Chris Fenton. GPLv3. See the original headers.",
+  "scope": "Cray VI's single CPU with the full functional unit configuration and register files executes Cray-1 parcels. A host memory board supplies an exchange package, instruction parcels and data bursts. No I/O processors or multiprocessor network.",
+  "run": 1000,
+  "batch": 16,
+  "panel": 256,
+  "watch": [
+    "pc",
+    "parcel",
+    "vl",
+    "issued",
+    "reads",
+    "writes",
+    "result",
+    "sum"
+  ],
+  "memory": {
+    "addressSpace": 8192,
+    "dumpStart": 1024,
+    "dumpLength": 128
+  },
+  "checks": {
+    "cycles": 178,
+    "status": 1,
+    "vl": 64,
+    "result": 64,
+    "writes": 64,
+    "sum": 21952,
+    "panel_fnv": 2523216357
+  },
+  "web": {
+    "adapter.cpp": "1aa01d5f33915d6a443ba44bc0eb20a83d7c649df29b43038e71a161d50cb5ef",
+    "compat.cpp": "9dfcdb707c0b184583ab82f2cecf0570d35a460b3a6585ffa7084293bb357007",
+    "rebuild.py": "db1c373741d8613278749f434e15a08a99e3a1590c52741d6a3761e9fb524e19",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109"
+  },
+  "guest": {
+    "wake.py": "ed0af03cc29e73cd1d937ee82d834c92fdc97f5c835a697331b7963ff787149c"
+  },
+  "lowering": "verilator",
+  "has_rom": false,
+  "notices": {
+    "NOTICE": "4e082f3a744d77f4e661d0767ef91c1d3874ef87725634288c0608e71fae6d30",
+    "LICENSE.hardware": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "LICENSE.web": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76",
+    "LICENSE.workspace": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76"
+  },
+  "packaging": {
+    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
+  },
+  "assets": {
+    "path": "./assets/pkg/cray1_verilator.wasm",
+    "sha256": "7cd732f54b4bcf2fa58ba1024ac37a0c98ada3ed83cdf5759be4a191df589109",
+    "pins": "55ef5b64480215aa5c718f5f34fe21bf8b639889555a43e37aea9a0819f711d2",
+    "hierarchy": "c988823a61e30cfacacab98635441fb28e16e5874441158c380d468e52578b0c",
+    "source": "8381d277e2f6e504a801e84edba12b80c9cd51d90fba6f2384452b53949e1e4f"
+  }
+}

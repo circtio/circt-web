@@ -1,3 +1,5 @@
+import { isHistorical } from '../../processors/history';
+import { historicBoards, historicDemos, instruments } from '../../processors/instruments';
 import { isAo486Runner } from '../../ao486/preset';
 import { experiments, isProcessor, processorId } from '../../processors/experiments';
 import { systemComponents, type SystemComponentId } from '../../ao486/system_activity';
@@ -10,6 +12,7 @@ export const views = {
 } as const;
 
 export const boards = {
+  ...historicBoards,
   apple2: { name: 'Apple II', cpu: '6502', input: 'Keyboard', memory: 'RAM', display: 'Video', sound: 'Speaker',
     screen: 'Apple II', note: 'The 6502 and the video circuit take turns using RAM. Select a block to follow its connections.' },
   cpu: { name: '8-bit CPU', cpu: 'CPU8', input: 'Keyboard', memory: 'RAM', display: 'Text display',
@@ -78,6 +81,10 @@ export function mapTarget(runner: Runner, name: string): MapTarget | undefined {
 }
 
 export function describeBlock(runner: Runner, block: MapTarget) {
+  if (isHistorical(runner)) {
+    const parts = instruments[runner].instruments;
+    return parts[block as keyof typeof parts]?.note ?? boards[runner].note;
+  }
   if (isProcessor(runner)) {
     const index = { input: 0, cpu: 1, memory: 2, bus: 3, display: 4 }[block as 'input' | 'cpu' | 'memory' | 'bus' | 'display'];
     const notes = {
@@ -172,6 +179,7 @@ export const demos = [
   { id: 'mnist', runner: 'nvdla', block: 'display', title: 'Recognize handwritten digits', note: boards.nvdla.note },
   { id: 'filters', runner: 'nvdla', block: 'display', title: 'Find edges with NVDLA',
     note: 'Inspect the arithmetic of a single convolution. Select an output pixel to see its 3 × 3 neighborhood.' },
+  ...historicDemos,
   { id: 'video', runner: 'apple2', block: 'display', title: 'Drawing with memory', note: 'The 6502 draws grid lines in $2000–$3FFF. Focus the display and press a letter to change their color.' },
   { id: 'keyboard', runner: 'apple2', block: 'input', title: 'Keyboard echo', note: 'Focus the display and type. The 6502 reads the keyboard latch at $C000 and copies each character to screen RAM.' },
   { id: 'glider', runner: 'cpu', block: 'memory', title: 'A glider in RAM', note: 'The CPU8 writes each # into screen RAM. Zoom joins the four corners so you can follow the glider across the edges.' },

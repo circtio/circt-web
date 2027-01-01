@@ -3,8 +3,10 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { pipelinePreset } from "../app/components/rv32_pipeline/preset";
 import { sparcPreset } from "../app/components/sparc64/preset";
-import { processorIds } from "../app/components/processors/experiments";
-import { processorModels } from "../app/components/processors/models";
+import { processorIds, type Processor } from "../app/components/processors/experiments";
+import { processorModels } from "../app/components/processors/bindings";
+import { isHistorical } from "../app/components/processors/history";
+import { historicalPanels } from "../app/components/processors/historical_models";
 import { ao486CpuPreset, ao486Preset } from "../app/components/ao486/preset";
 import { mediaPath } from "../app/components/ao486/media";
 import { loadMedia } from "./ao486/media";
@@ -200,37 +202,54 @@ export function hasBundledAo486(web: string, dist: string): boolean {
 }
 
 export function hasBundledProcessors(web: string, dist: string): boolean {
+  return processorIds.every(id => hasBundledProcessor(web, dist, id));
+}
+
+export function hasBundledProcessor(web: string, dist: string, id: Processor): boolean {
   try {
-    return processorIds.every(id => {
-      const binding = processorModels[id];
-      const base = "assets/processors/" + id + "/";
-      const load = (name: string) => readFileSync(resolve(dist, base + name));
-      const metadata = load("provenance.json");
-      verifyDigest(metadata, binding.provenance, id + " provenance");
-      const record = JSON.parse(metadata.toString());
-      if (record.id !== id || record.frontend !== "ruby" || record.lowering !== "firrtl") return false;
-      const wasm = readFileSync(resolve(dist, binding.path));
-      if (hasLocalSourcePath(wasm)) return false;
-      verifyDigest(wasm, binding.sha256, id);
-      verifyDigest(load("source.tar.gz"), binding.source, id + " corresponding source");
-      verifyDigest(load("hierarchy.json"), binding.hierarchy, id + " hierarchy");
-      const pins = JSON.parse(load("ports.json").toString());
-      if (pins.name !== record.top) return false;
-      verifyDigest(Buffer.from(JSON.stringify(pins)), binding.pins, id + " pins");
-      for (const [name, hash] of Object.entries<string>({ ...record.web, ...record.packaging })) {
-        verifyDigest(readFileSync(resolve(web, "tools/processors", name)), hash, id + " " + name);
+    const binding = processorModels[id];
+    const base = "assets/processors/" + id + "/";
+    const load = (name: string) => readFileSync(resolve(dist, base + name));
+    const metadata = load("provenance.json");
+    verifyDigest(metadata, binding.provenance, id + " provenance");
+    const record = JSON.parse(metadata.toString());
+    if (record.id !== id) return false;
+    if (isHistorical(id)) {
+      const info = historicalPanels[id];
+      if (record.frontend !== info.frontend || record.lowering !== "verilator" ||
+          record.panel !== info.panel || !/^[0-9a-f]{40}$/.test(record.revision) ||
+          !record.checks || !Object.hasOwn(record.checks, "panel_fnv") ||
+          !info.guest.every(name => record.guest[name])) return false;
+      if (record.has_rom !== info.rom) return false;
+      if (info.rom) verifyDigest(load("demo.bin"), record.rom, id + " demo program");
+      if (info.video) verifyDigest(load("preview.png"), record.preview, id + " gallery frame");
+    } else if (record.frontend !== "ruby" || record.lowering !== "firrtl") return false;
+    const wasm = readFileSync(resolve(dist, binding.path));
+    if (hasLocalSourcePath(wasm)) return false;
+    verifyDigest(wasm, binding.sha256, id);
+    verifyDigest(load("source.tar.gz"), binding.source, id + " corresponding source");
+    verifyDigest(load("hierarchy.json"), binding.hierarchy, id + " hierarchy");
+    const pins = JSON.parse(load("ports.json").toString());
+    if (pins.name !== record.top) return false;
+    verifyDigest(Buffer.from(JSON.stringify(pins)), binding.pins, id + " pins");
+    for (const [name, hash] of Object.entries<string>({ ...record.web, ...record.packaging })) {
+      verifyDigest(readFileSync(resolve(web, "tools/processors", name)), hash, id + " " + name);
+    }
+    for (const [name, hash] of Object.entries<string>(record.notices)) {
+      verifyDigest(load(name), hash, id + " " + name);
+    }
+    for (const [name, hash] of Object.entries<string>(record.guest)) {
+      if (isHistorical(id) || (name.endsWith(".s") && name !== "diag.s") || name === "layer.hpp" || name === "mnist.hpp") {
+        verifyDigest(load(name + ".txt"), hash, id + " " + name);
       }
-      for (const [name, hash] of Object.entries<string>(record.notices)) {
-        verifyDigest(load(name), hash, id + " " + name);
-      }
-      for (const [name, hash] of Object.entries<string>(record.guest)) {
-        if ((name.endsWith(".s") && name !== "diag.s") || name === "layer.hpp" || name === "mnist.hpp") {
-          verifyDigest(load(name + ".txt"), hash, id + " " + name);
-        }
-      }
-      return sameFiles(web, dist, [binding.path, base + "provenance.json", base + "ports.json", base + "hierarchy.json",
-        base + "source.tar.gz", ...Object.keys(record.notices).map(name => base + name)]);
-    });
+    }
+    return sameFiles(web, dist, [binding.path, base + "provenance.json", base + "ports.json", base + "hierarchy.json",
+      base + "source.tar.gz", ...Object.keys(record.notices).map(name => base + name),
+      ...(isHistorical(id) ? [
+        ...historicalPanels[id].guest.map(name => base + name + ".txt"),
+        ...(record.has_rom ? [base + "demo.bin"] : []),
+        ...(record.video ? [base + "preview.png"] : [])
+      ] : [])]);
   } catch {
     return false;
   }

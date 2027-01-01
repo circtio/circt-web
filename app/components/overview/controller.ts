@@ -21,7 +21,7 @@ import { getRunSpeed, setRunSpeed, type RunSpeed } from '../sim/services/speed';
 import { ActivitySampler, type ActivityBatch, type ActivitySnapshot } from './lib/activity';
 import { boards, demos, isSerial, knownRunner, linkedDemo, mapTarget, viewLink, views, type Block, type Demo, type MapTarget, type Runner } from './lib/catalog';
 import { ActivityTime, BoardHistory, History, MemoryActivity, hex } from './lib/history';
-import { activityPanel, gallery, systemMap } from './ui/templates';
+import { activityPanel, gallery, systemMap, type GalleryGroup } from './ui/templates';
 import { GliderDetail } from './ui/glider';
 
 type Pins = ConstructorParameters<typeof ActivitySampler>[1];
@@ -113,7 +113,11 @@ export class SystemOverview {
     this.speed.value = getRunSpeed(this.runtime);
     this.speed.addEventListener('change', () => setRunSpeed(this.runtime, this.speed.value as RunSpeed), { signal });
     button('showDemos', () => {
-      render(gallery(this.runner, this.demo), this.dialog);
+      const select = (filter: GalleryGroup) => {
+        render(gallery(this.runner, this.demo, filter, select), this.dialog);
+        this.dialog.scrollTop = 0;
+      };
+      select('all');
       this.dialog.showModal();
     });
     button('shareView', () => this.share());
@@ -195,6 +199,7 @@ export class SystemOverview {
 
   dispose() {
     this.events.abort();
+    this.processor.dispose();
     this.views.dispose();
     clearTimeout(this.paintTimer);
     clearTimeout(this.toastTimer);

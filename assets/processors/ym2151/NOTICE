@@ -1,0 +1,12 @@
+Yamaha YM2151 — Four operators
+https://github.com/jotego/jt51.git at 2ca6601e6e69e1a3a529920506ee0657ccd30513
+JT51 by José Tejada Gómez, GPLv3. This diagnostic uses original register settings.
+
+The eight-channel JT51 receives a clock, half-rate operator enable and memory-mapped writes on channel zero. A single isolated hardware test tone exercises the four operators. No recording or song data.
+
+See LICENSE.hardware and retained source headers for upstream terms.
+Original circt.io board, build helpers and demo code use LICENSE.workspace (MIT).
+The simulator adapter and runtime use LICENSE.web and LICENSE.runtime.
+Corresponding sources and modifications are in source.tar.gz, including recipe.py.
+From the extracted processor directory, run python3 rebuild.py ../out --wasm
+or omit --wasm for native. See README.md for tools and guest instructions.

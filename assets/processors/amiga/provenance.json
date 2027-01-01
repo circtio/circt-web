@@ -1,0 +1,87 @@
+{
+  "id": "amiga",
+  "label": "Commodore Amiga",
+  "repository": "https://github.com/MiSTer-devel/Minimig-AGA_MiSTer.git",
+  "revision": "484b1b9042684a97decaa1f4caea3f916484e580",
+  "entry": "rtl/minimig.v",
+  "top": "Harbour",
+  "frontend": "verilog",
+  "title": "Copper Cove",
+  "demo": "cove",
+  "description": "Steer the sailboat across a moonlit harbour. A 68000 loads the bitplanes and a Copper list changes the palette as the beam descends.",
+  "credit": "MiSTer Minimig-AGA, based on Minimig by Dennis van Weeren and the FX68K by Jorge Cwik, GPLv3 or later. Hardware microcode retained.",
+  "scope": "PAL Minimig OCS with the FX68K 68000, Agnus, Denise, Paula, both CIAs and the SRAM bridge. Host RAM and a portable colour table replace FPGA memory. The power-on delay counts four scanlines. Copper strobes are clocked together. Boots a bare-metal ROM with no disks or MiSTer host services.",
+  "run": 1730000,
+  "batch": 16384,
+  "panel": 327680,
+  "watch": [
+    "frames",
+    "released",
+    "address",
+    "custom",
+    "copper",
+    "sprite_x",
+    "beam_y",
+    "rgb"
+  ],
+  "memory": {
+    "addressSpace": 1048576,
+    "dumpStart": 16384,
+    "dumpLength": 128
+  },
+  "video": [
+    320,
+    256
+  ],
+  "aspect": 1.3333333333333333,
+  "controls": [
+    "Left",
+    "Right",
+    "Up",
+    "Down",
+    "Fire"
+  ],
+  "media": "256 or 512 KiB .rom boot firmware",
+  "sizeLimit": 524288,
+  "checks": {
+    "frames": 3,
+    "custom": 19,
+    "released": 1,
+    "sprite_x": 256,
+    "copper": 827,
+    "panel_fnv": 1819248993
+  },
+  "web": {
+    "adapter.cpp": "1aa01d5f33915d6a443ba44bc0eb20a83d7c649df29b43038e71a161d50cb5ef",
+    "compat.cpp": "9dfcdb707c0b184583ab82f2cecf0570d35a460b3a6585ffa7084293bb357007",
+    "rebuild.py": "db1c373741d8613278749f434e15a08a99e3a1590c52741d6a3761e9fb524e19",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109"
+  },
+  "guest": {
+    "cove.s": "b2b89dbf0bd0f6cca61e7ff9d61e875601bddf806fa2e4765c690b28b054de7e",
+    "scene.py": "dcb2c005c8291324b7fcc5994609c853f046733b464c55de0023c26bb42cb609",
+    "boot.ld": "9b8c0f3b6a8316db8e16392b39adcc26eb65528dc332ddb86f26a5bfa99b3c99"
+  },
+  "lowering": "verilator",
+  "has_rom": true,
+  "notices": {
+    "NOTICE": "430684f6687459ef74231a9c36f57ce8bc30c9d3f06fc3e23cb885aa61c98c52",
+    "LICENSE.hardware": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "LICENSE.web": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76",
+    "LICENSE.workspace": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76"
+  },
+  "rom": "80242520fefba70dfe82dfb8efe735bc8ff4f01b9d9be54c2d5f45df6bc5fc7b",
+  "preview": "c8f81daefbf97489c9ce1ff6fd99ce497372f461aed370c7cec59edbba61270e",
+  "packaging": {
+    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
+  },
+  "assets": {
+    "path": "./assets/pkg/amiga_verilator.wasm",
+    "sha256": "6452a4523a58cf90a93305ec7f0db83c6a6b000de412d6bc08917734e6189220",
+    "pins": "04dba8580394ecc473b5be9cf62ca388089b21ee58de7eda1530c182074c7649",
+    "hierarchy": "b97d1d6b18e352b3764a327c7ad83d79336ca4b3942b7e133dd41921f6d29809",
+    "source": "00c9b01111c036fcb4b2069a4e26bf60caa4c8f39e6b225aba53df538d9b8c0d"
+  }
+}

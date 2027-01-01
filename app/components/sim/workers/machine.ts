@@ -180,7 +180,14 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
       }
     };
     captureIo(frame);
-    if (processor) frame.processorVariant = processor.variant;
+    if (processor) {
+      frame.processorVariant = processor.variant;
+      const panel = processor.panel();
+      if (panel) {
+        frame.retroPanel = panel;
+        frame.localMedia = processor.localMedia;
+      }
+    }
     if (init.preset.id === 'nvdla') {
       // Sample the same AXI memory the board just clocked. This keeps
       // pixels, write coverage and the clock counter on one worker frame.
@@ -273,6 +280,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
     switch (command.type) {
       case 'boot': return { metadata: await boot(), snapshot: snapshot() };
       case 'program': return install(command.program);
+      case 'panelInput': return { ok: processor?.input(command.word) ?? false };
       case 'input': {
         if (processor) return { ok: false };
         if (pc) {
@@ -344,7 +352,7 @@ export function createMachine(sim: WasmIrSimulator, init: MachineInit, create?: 
         if (retainsRiscvUart) sim.runner_riscv_clear_uart_tx();
         uartLength = -1;
         const enabled = sim.trace_enabled();
-        if (processor) processor.reset(command.variant, command.digitImage);
+        if (processor) processor.reset(command.variant, command.digitImage, command.media);
         else if (sparc) sparc.reset();
         else if (pc instanceof Ao486System) pc.reset();
         else if (command.releaseCycles == null) sim.reset();

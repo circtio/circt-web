@@ -3,6 +3,9 @@ import type { ProgramImage } from '../../editor/assembler';
 import { canSamplePin, type SnapshotSource } from '../../sim/runtime/backend_defs';
 import type { Runner } from './catalog';
 import { firstDigit, scoreAddress } from '../../processors/experiments';
+import { isHistorical } from '../../processors/history';
+import { historicalExperiments } from '../../processors/historical_models';
+import { instruments } from '../../processors/instruments';
 import { HISTORY_SIZE } from './history';
 
 export interface PreviewPins extends SnapshotSource {
@@ -12,6 +15,11 @@ export interface PreviewPins extends SnapshotSource {
 
 export function memoryRegion(runner: Runner, hires = false, image?: ProgramImage, variant?: number) {
   if (image) return { name: 'Program', short: 'Program', address: image.address, length: image.bytes.length };
+  if (isHistorical(runner)) {
+    const { region: name } = instruments[runner];
+    const { addressSpace: length } = historicalExperiments[runner].memory;
+    return { name, short: name, address: 0, length };
+  }
   switch (runner) {
     case 'boom': return { name: 'Result mailbox', short: 'Result', address: 0x10020000, length: 8 };
     case 'a2o': return { name: 'Product and reload', short: 'Result', address: 0x1000, length: 68 };

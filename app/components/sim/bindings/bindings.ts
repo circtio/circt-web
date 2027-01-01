@@ -73,7 +73,7 @@ export function bindSimBindings({
     }
   });
 
-  async function resetSimulation(variant?: number, digitImage?: Uint8Array) {
+  async function resetSimulation(variant?: number, digitImage?: Uint8Array, media?: Uint8Array | null) {
     if (!runtime.sim) {
       return;
     }
@@ -91,7 +91,8 @@ export function bindSimBindings({
         if (target.advance) await reset;
       } else {
         store.setRunningState(false);
-        const reset = variant == null ? target.reset() : target.reset(undefined, variant, digitImage);
+        const reset = media !== undefined ? target.reset(undefined, 0, undefined, media)
+          : variant == null ? target.reset() : target.reset(undefined, variant, digitImage);
         if (target.advance) await reset;
         if (runtime.sim !== target) return;
         store.setCycleState(0);
@@ -107,6 +108,24 @@ export function bindSimBindings({
   }
 
   listeners.on(dom.resetBtn, 'click', () => resetSimulation());
+
+  listeners.on(dom.processorDisplay, 'panel-toggle', () => {
+    if (runtime.sim?.panelInput) (state.running ? dom.pauseBtn : dom.runBtn).click();
+  });
+  listeners.on(dom.processorDisplay, 'panel-input', (event: Event) => {
+    if (!(event instanceof CustomEvent) || !runtime.sim?.panelInput) return;
+    const { word, start } = event.detail;
+    void runtime.sim.panelInput(word);
+    if (start && !state.running) dom.runBtn.click();
+  });
+  listeners.on(dom.processorDisplay, 'panel-media', async (event: Event) => {
+    if (!(event instanceof CustomEvent)) return;
+    const { bytes, done } = event.detail;
+    const target = runtime.sim;
+    const ok = !!target?.panelInput && !!await resetSimulation(0, undefined, bytes) && runtime.sim === target;
+    done(ok);
+    if (ok && !state.running) dom.runBtn.click();
+  });
 
   // Keep drawings local. A shared URL always starts with a bundled image.
   let selection = 0;
