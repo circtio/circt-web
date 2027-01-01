@@ -162,6 +162,7 @@ test('hardware demos boot the selected board without external game media and acc
         await page.waitForFunction(() => document.querySelector('#apple2KeyStatus')!.textContent!.endsWith('0'));
       } else if (demo.id === 'glider') {
         await page.waitForSelector('#gliderDetail span:not(:empty)');
+        assert.equal(await page.getByRole('group', { name: 'Text display', exact: true }).count(), 1);
         await page.uncheck('#sampleActivity');
         // Both views must represent the same RAM read, even if the guest is
         // between erasing one pattern and drawing the next.

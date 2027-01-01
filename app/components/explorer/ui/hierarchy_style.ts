@@ -245,9 +245,11 @@ export const hierarchyStyles = css`
     .phase { grid-template-columns: minmax(0,27fr) minmax(0,31fr) minmax(0,42fr); }
     .chip-body .block, .phase .block { padding-inline: 4px; }
     .trail { gap: 3px; font-size: 11.5px; }
-    .device .sub .plot, .device .label svg { display: none; }
-    .device { padding: 7px 5px; }
+    .device { padding: 4px 5px; gap: 2px; }
     .device .label { font-size: 11.5px; }
+    .device .label svg { display: none; }
+    .device .sub { flex-direction: column; align-items: stretch; gap: 2px; }
+    .device .sub .plot { width: 100%; height: 10px; }
   }
   @container blocks (max-width: 400px) {
     .chip-body { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(220px,1fr) auto auto; }

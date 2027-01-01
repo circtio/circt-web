@@ -273,3 +273,26 @@ test('block histories survive pause and tab changes, and reset with the hardware
   await page.waitForSelector('#systemMap .block-history path[d*="M"]', { state: 'attached' });
   assert.match((await page.textContent('#traceStatus'))!, /^Trace disabled/);
 });
+
+test('the full AO486 keeps all device histories visible at phone widths', { timeout: 90000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.goto(session.baseUrl + '/?runner=ao486&demo=dos');
+  await page.waitForSelector('#systemMap .device-history path[d*="M"]', { state: 'attached' });
+  await page.click('#pauseBtn');
+  await page.waitForSelector('#executionState[data-state=Paused]');
+  await page.click('#tab-componentTab');
+  const viewer = page.locator('#componentTree');
+  await viewer.locator('.device .plot path[d*="M"]').first().waitFor({ state: 'attached' });
+  for (const width of [390, 320, 540, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    const nodes = viewer.locator('.device');
+    assert.equal(await nodes.count(), 18);
+    const hidden = await nodes.evaluateAll(elements => elements.filter(el => {
+      const { width, height } = el.querySelector('.plot')!.getBoundingClientRect();
+      return width < 24 || height < 6 || el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+    }).map(el => el.getAttribute('data-block')));
+    assert.deepEqual(hidden, [], 'each device needs a readable plot and count at ' + width + 'px');
+  }
+});
