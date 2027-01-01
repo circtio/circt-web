@@ -2,11 +2,11 @@
 export const processorModels = {
   "boom": {
     "path": "./assets/pkg/boom_verilator.wasm",
-    "sha256": "0ce2496107eaf823e018eeda971505e3e284dc2969e980b4d3b713e6742c8cf9",
+    "sha256": "7c1a0ad421650d08e97943e35fc8442e75fd342afb619cc3e0f13591ed294a0f",
     "pins": "1101fbca2f0ad3fe0a652c9e2c93e305455c78077b4ea8b07686629286f520b5",
     "hierarchy": "f43487d40fdc310eea3d47e23c63e98f197fc71e29dc38b614c4ae1aca64375a",
-    "source": "e3e2a5b5995b5f0fc0f35df99375407764bcb73b508d234847bce30fa218c746",
-    "provenance": "c66eecfb4b21858a5fc9b0a1ab1bd2517476cb5f78cdbad39c273aff1ae1af94"
+    "source": "2c4c0c1f257f5a01feef0238f6c0d0b37b24deb86e7a2d284aaa9f7b6b8fcb15",
+    "provenance": "ba5d3f716524ada0c83d1e1ef6453e8a257f49cab8c4bed0f1f9a9bb6643e4a9"
   },
   "a2o": {
     "path": "./assets/pkg/a2o_verilator.wasm",
@@ -34,10 +34,10 @@ export const processorModels = {
   },
   "nvdla": {
     "path": "./assets/pkg/nvdla_verilator.wasm",
-    "sha256": "44c0e68de1e12a7e567df90b00a93aefdeee7add8003fabaffc93a3b8bc774b5",
+    "sha256": "1130ff61a6a23b6de855da1038b7d6914a50338ccc6fbff3ce41a6e38ba05495",
     "pins": "fdc2003004a35c2f43ab7ca394235e925935b37c0486a6ebf526afbdc48692d0",
     "hierarchy": "fec4f5ecc2d7e85b63eb00526df21561da5b0d8be1dea05b6cf1d294535e0781",
-    "source": "c9624ca2dcd94cb32fe8c1508a086aa362ca1c35cd52ef32f3361bff49c008eb",
-    "provenance": "be5f593905c5aca439f00a2ec2099b83a8513070d2c157b3d7596a8b8cafe342"
+    "source": "8f75b85018ed61906ac5ce407672b798705f697085dc4b5d465eb05c799aaf6e",
+    "provenance": "0232ed3ddd844d5de7baabdc6a37a077b5ac1d2a5264db67b59a3411d9c44251"
   }
 } as const;
