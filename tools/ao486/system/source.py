@@ -91,7 +91,7 @@ git -C circt-host checkout --detach aaea254f4fb6749b97d403c187884e26dc61b257
 git clone https://github.com/circtio/circt-runtime.git
 git -C circt-runtime checkout --detach 173071bb2db074ad3d11370dc509049cd7c57894
 git clone https://github.com/circtio/circt-rb.git
-git -C circt-rb checkout --detach e6b1db1f0470088ae7546628db32876f157063da
+git -C circt-rb checkout --detach 2995e7f6bd6fbc2835cda60bc5f7f94e2ce2d852
 
 Follow circt-rb/README.md for native prerequisites and CIRCT_ROOT.
 (cd circt-rb && bundle install)
