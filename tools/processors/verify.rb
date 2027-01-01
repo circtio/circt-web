@@ -20,8 +20,8 @@ module ProcessorSources
     root = File.join(base, design)
     names = Dir.glob('**/*', base: root).reject { |p| File.directory?(File.join(root, p)) }.sort
     digest = Digest::SHA256.hexdigest(JSON.generate(RaisedBoard.hashes(root, names)))
-    unless record.values_at('id', 'frontend', 'lowering') == [id, 'ruby', 'firrtl'] &&
-           inputs.values_at('design', 'sha256') == [design, digest]
+    RaisedBoard.typed_ruby!(record, id)
+    unless record.fetch('id') == id && inputs.values_at('design', 'sha256') == [design, digest]
       raise "#{id} web model does not match the editable design in #{root}"
     end
     drivers = inputs.fetch('drivers')
@@ -37,9 +37,13 @@ module ProcessorSources
       out = File.join(tmp, 'export')
       flags = id == 'sparc_t1' ? [] : ['--system']
       system(RbConfig.ruby, command, 'export', *flags, '--out', out, chdir: workspace, exception: true)
+      receipt = JSON.parse(File.read(File.join(out, 'provenance.json')))
+      RaisedBoard.typed_ruby!(receipt, id)
+      raise "#{id} export names a different design" unless receipt.fetch('design') == record.fetch('design')
       %w[fir sv].each do |extension|
         name = "#{record.fetch('design')}.#{extension}"
-        unless Digest::SHA256.file(File.join(out, name)).hexdigest == record.fetch('rtl').fetch(name)
+        digest = Digest::SHA256.file(File.join(out, name)).hexdigest
+        unless digest == record.fetch('rtl').fetch(name) && digest == receipt.fetch('rtl').fetch(name)
           raise "#{id} differs from a fresh Ruby export of #{name}"
         end
       end

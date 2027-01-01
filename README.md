@@ -398,10 +398,17 @@ bundle exec rake web:mruby web:check
 (cd packages/circt-web && bun run verify:bundle --desktop)
 ```
 
-Repeat the build after changing the Ruby runtime or the Ruby sources
-embedded in Terminal.
+Terminal embeds a curated set of Ruby sources from `circt-support`,
+`circt-dsl`, `circt-sim-ruby` and the `circt` entry points. The interpreter
+loads through `require 'circt/sim/ruby'` and supports the existing
+`require 'rhdl'` entry point. It runs without the native compiler. Repeat
+the build after changing the interpreter or an embedded Ruby source.
 
 ### Refresh models after changing the compiler
+
+Runner descriptors and the build stamp identify the Ruby frontend's
+`circt.construction.v2` build through FIRRTL. Refresh the descriptors and
+binaries together. Both are checked when verifying the desktop bundle.
 
 The Rust runtime includes the hashes of its lowering sources in each model
 ID. A source change can therefore invalidate a binary, widget or saved Game

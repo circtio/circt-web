@@ -23,6 +23,14 @@ def web_inputs(board):
     return {str(p.relative_to(HERE)): digest(p) for p in files if p.is_file()}
 
 
+def typed_pipeline(record, name):
+    pipeline = {key: record.get(key) for key in ("frontend", "construction", "lowering")}
+    if (record.get("design") != name or
+            pipeline != dict(frontend="ruby", construction="circt.construction.v2", lowering="firrtl")):
+        raise ValueError(f"{name} requires a typed Ruby export through FIRRTL")
+    return pipeline
+
+
 def stage(board, ws, export, chip8, root):
     example = ws / "examples" / board
     local = HERE / board
@@ -34,14 +42,19 @@ def stage(board, ws, export, chip8, root):
     name = Path(rtl).stem
     if info["top"] != name:
         raise ValueError("Processor export does not match the configured top")
+    receipt = json.loads((export / "provenance.json").read_bytes())
+    pipeline = typed_pipeline(receipt, name)
     if t1 and not chip8:
         raise ValueError("T1 needs the output of chip8.rb via --chip8")
     root.mkdir(parents=True, exist_ok=False)
     guest = root / "guest"
     guest.mkdir()
     (root / "rtl").mkdir()
-    for src in (export / rtl, export / (name + ".fir")):
-        shutil.copyfile(src, root / "rtl" / src.name)
+    for file in (rtl, name + ".fir"):
+        staged = root / "rtl" / file
+        shutil.copyfile(export / file, staged)
+        if digest(staged) != receipt["rtl"].get(file):
+            raise ValueError(f"Exported {file} does not match the Ruby build")
     if board == "boom":
         shutil.copyfile(example / "simulation/board.sv", root / "rtl/board.sv")
         shutil.copyfile(example / "reference/PROVENANCE.txt", root / "PROVENANCE.txt")
@@ -80,6 +93,8 @@ def stage(board, ws, export, chip8, root):
         shutil.copytree(example / "simulation", root / "simulation")
         shutil.copytree(example / "tools/diagnostics", root / "example/tools/diagnostics")
         shutil.copyfile(HERE / "chip8.rb", root / "chip8.rb")
+        (root / "common/processor").mkdir(parents=True)
+        shutil.copyfile(ws / "examples/common/processor/ruby_export.rb", root / "common/processor/ruby_export.rb")
     elif board == "nvdla":
         (guest / "mnist").mkdir()
         for driver in ("accelerator.hpp", "layer.hpp", "mnist.hpp", "mnist/images.inc",
@@ -92,7 +107,7 @@ def stage(board, ws, export, chip8, root):
     guest_files = guest.rglob("*") if board == "nvdla" else guest.iterdir()
     record = dict(id=board, top=MODELS[board][0], design=name,
                   revision=info["reference" if t1 else "revision"],
-                  frontend="ruby", lowering="firrtl", verilator=(root / "verilator.version").read_text().strip(),
+                  **pipeline, verilator=(root / "verilator.version").read_text().strip(),
                   rtl={p.name: digest(p) for p in sorted((root / "rtl").iterdir())},
                   guest={p.relative_to(guest).as_posix(): digest(p) for p in sorted(guest_files) if p.is_file()},
                   web=web_inputs(board))

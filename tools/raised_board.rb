@@ -85,22 +85,29 @@ module RaisedBoard
     Digest::SHA256.hexdigest(JSON.generate(hashes(root, source_paths(root))))
   end
 
+  def typed_ruby!(record, top)
+    pipeline = record.slice('frontend', 'construction', 'lowering')
+    unless pipeline.values_at('frontend', 'construction', 'lowering') == %w[ruby circt.construction.v2 firrtl]
+      raise "#{top} must be compiled from typed Ruby through FIRRTL"
+    end
+    pipeline
+  end
+
   def record(root:, top:, design:, verilog_path:)
     raise "Expected top #{top}" unless design.top_name == top
-    unless design.provenance.values_at('frontend', 'lowering') == %w[ruby firrtl]
-      raise "#{top} must be compiled from Ruby through FIRRTL"
-    end
+    pipeline = typed_ruby!(design.provenance, top)
     unless design.source_map.key?(top) && design.source_map.values.all? { |kind| kind == :generated }
       raise "#{top} must use generated hardware for every raised module"
     end
     report = JSON.parse(File.read(File.join(root, 'import_report.json')))
     expected = report.fetch('source_import', report).fetch('modules').keys
-    unless report.fetch('top') == top && expected.sort == design.source_map.keys.sort
+    unless report.fetch('top') == top && expected.sort == design.source_map.keys.sort &&
+           expected.sort == design.hierarchy_names.sort
       raise "#{top} hierarchy does not match the import report"
     end
 
     {
-      'top' => top, 'frontend' => 'ruby', 'lowering' => 'firrtl', 'modules' => design.source_map.size,
+      'top' => top, **pipeline, 'modules' => design.source_map.size,
       'ruby' => source_digest(root), 'firrtl' => Digest::SHA256.hexdigest(design.firrtl),
       'mlir' => Digest::SHA256.hexdigest(design.mlir), 'verilog' => Digest::SHA256.file(verilog_path).hexdigest
     }
@@ -108,7 +115,7 @@ module RaisedBoard
 
   def verify!(record, root:, top:)
     raise "Expected top #{top}" unless record.fetch('top') == top
-    raise "#{top} is not a Ruby → FIRRTL build" unless record.values_at('frontend', 'lowering') == %w[ruby firrtl]
+    typed_ruby!(record, top)
     raise "#{top} has stale web assets. Rebuild from #{root}" unless record.fetch('ruby') == source_digest(root)
 
     true

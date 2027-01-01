@@ -34,11 +34,21 @@ export function mediaFallbacks(web: string): string[] {
 // The web-only build can omit the optional Ruby terminal entirely. Desktop
 // ships it, and both targets must reject stale or partial terminal bundles.
 export function hasBundledTerminal(web: string, dist: string, required: boolean): boolean {
-  const files = ["mruby.js", "mruby.wasm", "mirb.js", "mirb.wasm"]
+  const files = ["mruby.js", "mruby.wasm", "mirb.js", "mirb.wasm", "mruby.version.json"]
     .map(name => [resolve(web, "assets/pkg", name), resolve(dist, "assets/pkg", name)]);
   if (!required && files.every(pair => pair.every(path => !existsSync(path)))) return true;
-  return files.every(([source, bundled]) => nonEmptyFile(source) && nonEmptyFile(bundled) &&
-    readFileSync(source).equals(readFileSync(bundled)));
+  try {
+    if (!files.every(([source, bundled]) => nonEmptyFile(source) && nonEmptyFile(bundled) &&
+      readFileSync(source).equals(readFileSync(bundled)))) return false;
+    const { embedded } = JSON.parse(readFileSync(resolve(dist, "assets/pkg/mruby.version.json"), "utf8"));
+    const gems = ["circt", "circt-dsl", "circt-sim-ruby", "circt-support"];
+    const paths = ["/circt.rb", "/rhdl.rb", "/circt/dsl.rb", "/circt/sim/ruby.rb", "/rhdl/sim.rb", "/circt/support.rb"];
+    return Array.isArray(embedded.gems) && embedded.gems.length === gems.length &&
+      gems.every(name => embedded.gems.includes(name)) && Array.isArray(embedded.files) &&
+      paths.every(name => embedded.files.includes(name));
+  } catch {
+    return false;
+  }
 }
 
 export function hasBundledEntry(dist: string): boolean {
@@ -119,6 +129,10 @@ interface Preset {
   simulators: Record<string, SimulatorBinding>;
 }
 
+function typedRuby(record: Record<string, unknown>): boolean {
+  return record.frontend === "ruby" && record.construction === "circt.construction.v2" && record.lowering === "firrtl";
+}
+
 // Follow the generated presets. Two runners (RISC-V and RISC-V Linux) can
 // share a model while shipping separate descriptors at different paths.
 export function hasBundledPlan(
@@ -127,8 +141,11 @@ export function hasBundledPlan(
   try {
     const path = preset.simIrPath.replace(/\.json$/, ".rhdp");
     const { rhdl_model: model } = JSON.parse(readFileSync(resolve(dist, preset.simIrPath), "utf8"));
-    if (model?.path !== path) return false;
-    const stamped = Object.entries(inputs).some(([key, hash]) => key.startsWith("design/") && hash === model.sha256);
+    if (model?.path !== path || !typedRuby(model)) return false;
+    const stamped = Object.entries(inputs).some(([key, hash]) =>
+      key.startsWith("design/") && hash === model.sha256 &&
+      inputs[`construction/${key.slice("design/".length)}`] === model.construction
+    );
     if (!stamped) return false;
 
     const id = validatePlan(readFileSync(resolve(dist, path)), model);
@@ -175,13 +192,13 @@ function checkFixedBoard(web: string, dist: string, preset: typeof ao486Preset |
     verifyDigest(readFileSync(resolve(web, "tools", board, file)), record.abi.web[file], id + " " + file);
   }
   if (record.top !== pins.name || !sameFiles(web, dist, [path, explorerIrPath, simIrPath])) return false;
-  if (!system) return record.frontend === "ruby" && record.lowering === "firrtl";
+  if (!system) return typedRuby(record);
 
   // Only the peripherals come from the Quartus file list. Both boards
   // must name the same freshly lowered CPU and use the identical SV file.
   const cpu = JSON.parse(readFileSync(resolve(dist, "assets/ao486/provenance.json"), "utf8"));
   return record.abi.generated["ao486.sv"] === cpu.verilog &&
-    ["top", "modules", "frontend", "lowering", "ruby", "firrtl", "mlir", "verilog"]
+    ["top", "modules", "frontend", "construction", "lowering", "ruby", "firrtl", "mlir", "verilog"]
       .every(key => record.cpu[key] === cpu[key]);
 }
 
@@ -209,7 +226,7 @@ export function hasBundledProcessors(web: string, dist: string): boolean {
       const metadata = load("provenance.json");
       verifyDigest(metadata, binding.provenance, id + " provenance");
       const record = JSON.parse(metadata.toString());
-      if (record.id !== id || record.frontend !== "ruby" || record.lowering !== "firrtl") return false;
+      if (record.id !== id || !typedRuby(record)) return false;
       const wasm = readFileSync(resolve(dist, binding.path));
       if (hasLocalSourcePath(wasm)) return false;
       verifyDigest(wasm, binding.sha256, id);
@@ -252,7 +269,7 @@ export function hasBundledPipeline(web: string, dist: string): boolean {
   try {
     const { simIrPath, explorerIrPath, schematicPath, sourceBundlePath, defaultBin, simulators } = pipelinePreset;
     const { rhdl_model: model } = JSON.parse(readFileSync(resolve(dist, simIrPath), "utf8"));
-    if (model?.path !== simIrPath.replace(/\.json$/, ".rhdp")) return false;
+    if (model?.path !== simIrPath.replace(/\.json$/, ".rhdp") || !typedRuby(model)) return false;
     const id = validatePlan(readFileSync(resolve(dist, model.path)), model);
     for (const [name, binding] of Object.entries(simulators)) {
       if (binding.model_id !== id) return false;

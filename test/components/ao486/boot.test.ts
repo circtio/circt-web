@@ -44,6 +44,7 @@ test('the AO486 build identifies its raised CPU, diagram and public trace pins',
   verifyDigest(provenance, verilator.provenance, 'AO486 provenance');
   const source = JSON.parse(provenance.toString());
   assert.deepEqual([source.top, source.frontend, source.lowering], ['ao486', 'ruby', 'firrtl']);
+  assert.equal(source.construction, 'circt.construction.v2');
   assert.ok(source.modules > 1);
   for (const key of ['ruby', 'firrtl', 'mlir', 'verilog']) assert.match(source[key], /^[0-9a-f]{64}$/);
   verifyDigest(readFileSync(join(webRoot, ao486CpuPreset.explorerIrPath)), verilator.hierarchy, 'AO486 hierarchy');

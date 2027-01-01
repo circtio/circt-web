@@ -170,6 +170,10 @@ class SparcHierarchyTest(unittest.TestCase):
             record.update(frontend='ruby', lowering='firrtl', verilog=empty,
                           abi=dict(ports=empty, generated={}), hierarchy=empty)
             (source / 'provenance.json').write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, 'typed Ruby'):
+                package(build, build)
+            record.update(construction='circt.construction.v2')
+            (source / 'provenance.json').write_text(json.dumps(record))
             with self.assertRaisesRegex(ValueError, 'hierarchy'):
                 package(build, build)
 

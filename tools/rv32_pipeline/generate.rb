@@ -7,6 +7,7 @@ require 'digest/sha2'
 require 'fileutils'
 require 'json'
 require 'tmpdir'
+require_relative '../raised_board'
 
 check = ARGV.delete('--check')
 abort 'Usage: generate.rb [WORKSPACE] [--check]' if ARGV.length > 1 || ARGV.first&.start_with?('-')
@@ -26,6 +27,7 @@ design = board.to_circt_design(fresh: true)
 # The portable plan remains available for the interpreter and the explorer.
 model = RHDL::Sim::Native::IR.compiled_model(design, backend: :compiler, target: 'wasm32-unknown-unknown')
 descriptor = model.manifest.slice('model_id', 'abi', 'sha256', 'target', 'profile', 'mlir_sha256')
+descriptor.merge!(RaisedBoard.typed_ruby!(design.provenance, design.top_name))
 descriptor['path'] = './assets/rv32_pipeline/model.rhdp'
 view = RHDL::Codegen::CIRCT::TypedView.lower(design)
 signal = ->(item) { { name: item.name.to_s, width: item.width } }

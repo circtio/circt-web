@@ -67,6 +67,17 @@ test('a web build can omit the terminal, but desktop requires a complete matchin
   assert.equal(check(), false, 'stale terminal only in dist');
   mkdirSync(join(web, 'assets/pkg'), { recursive: true });
   for (const file of terminal) writeFileSync(join(web, 'assets/pkg', file), 'current');
+  assert.equal(check(), false, 'old pre-split binaries lack an interpreter manifest');
+  const embedded = {
+    gems: ['circt', 'circt-dsl', 'circt-sim-ruby', 'circt-support'],
+    files: ['/circt.rb', '/rhdl.rb', '/circt/dsl.rb', '/circt/sim/ruby.rb', '/rhdl/sim.rb', '/circt/support.rb']
+  };
+  for (const dir of [web, dist]) {
+    const path = join(dir, 'assets/pkg/mruby.version.json');
+    writeFileSync(path, JSON.stringify({ embedded: { ...embedded, gems: [...embedded.gems, 'circt-core'] } }));
+  }
+  assert.equal(check(), false, 'terminal accidentally embeds the compiler');
+  for (const dir of [web, dist]) writeFileSync(join(dir, 'assets/pkg/mruby.version.json'), JSON.stringify({ embedded }));
   assert.ok(check());
   assert.ok(check(true));
 
@@ -159,10 +170,11 @@ test('desktop checks the exact plan and bindings for each preset sharing a model
   header.writeUInt32LE(1, 4);
   const plan = Buffer.concat([header, createHash('sha256').update(header).digest()]);
   const digest = createHash('sha256').update(plan).digest('hex');
-  const inputs = { 'design/riscv': digest };
+  const inputs = { 'design/riscv': digest, 'construction/riscv': 'circt.construction.v2' };
   const outputs = { 'cpu.wasm': 'binary-hash' };
   const binding = { path: './assets/pkg/cpu.wasm', model_id: header.subarray(12).toString('hex'), sha256: 'binary-hash' };
   const model = {
+    frontend: 'ruby', construction: 'circt.construction.v2', lowering: 'firrtl',
     model_id: binding.model_id, abi: 1, target: 'wasm32-unknown-unknown', profile: 'hw-comb-seq-1', sha256: digest
   };
   const check = (id: string) => hasBundledPlan(dist, {
@@ -174,6 +186,13 @@ test('desktop checks the exact plan and bindings for each preset sharing a model
     writeFileSync(join(dist, `${id}.json`), JSON.stringify({ rhdl_model: { ...model, path: `./${id}.rhdp` } }));
     assert.ok(check(id));
   }
+  inputs['construction/riscv'] = 'circt.construction.v1';
+  assert.equal(check('riscv_linux'), false);
+  inputs['construction/riscv'] = 'circt.construction.v2';
+  writeFileSync(join(dist, 'riscv_linux.json'), JSON.stringify({
+    rhdl_model: { ...model, path: './riscv_linux.rhdp', construction: 'circt.construction.v1' }
+  }));
+  assert.equal(check('riscv_linux'), false);
   writeFileSync(join(dist, 'riscv_linux.json'), JSON.stringify({
     rhdl_model: { ...model, path: './riscv_linux.rhdp', model_id: 'old' }
   }));

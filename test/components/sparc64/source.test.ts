@@ -20,6 +20,7 @@ test('the GPL archive contains the editable SPARC64 tree and its exact compilati
   }
   const source = JSON.parse(load('provenance.json').toString());
   assert.deepEqual([source.top, source.frontend, source.lowering], ['s1_top', 'ruby', 'firrtl']);
+  assert.equal(source.construction, 'circt.construction.v2');
   assert.ok(source.modules > 1);
   verifyDigest(await read('rtl/s1_top.sv'), source.verilog, 'SPARC64 generated SystemVerilog');
   for (const [name, sha] of Object.entries<string>(source.abi.generated)) {
