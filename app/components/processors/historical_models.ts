@@ -90,11 +90,11 @@ export const historicalModels = {
   },
   "snes": {
     "path": "./assets/pkg/snes_verilator.wasm",
-    "sha256": "6e80621017eab79c7fecb170c82007c19a2bd06a6009adeb26303126f2e68aca",
+    "sha256": "2219a3cb0981f22f5c0c141d595f36421f387c55b24cec7a9f4a2e9d0cb0f7bc",
     "pins": "4844a4d0516c6eb8559fac46f1d614aeaad50186100bd820ea2ad0ab0a9e895a",
     "hierarchy": "ee26c8ed055f7562495182cbe44535526580523dc0ee34e811d32432f16bf61d",
-    "source": "62ebe3af8667403cf6e595ef288cc486ef065c6f7d26382d219f14bbf4d70534",
-    "provenance": "600e65f23a0e81e88c490abdb499c3389b3893cc7712b904a586d6114cc40def"
+    "source": "3f7090607cb8ec5a8a467b21f93b22133d8e5db7fddd3ba10fb281bccf102503",
+    "provenance": "85c8724c19641aefb1487ac579453d38885894cc42bc1c3cd908b03bef146179"
   }
 } as const;
 export const historicalExperiments = {
