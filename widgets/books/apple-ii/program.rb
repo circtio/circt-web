@@ -86,7 +86,7 @@ def text_address(row, column, page = 1)
 end
 
 def initialize_board
-  board = Apple::Apple2.new('board').cache_combinational_behavior!(static_expressions: true)
+  board = Apple::Apple2.new('board')
   { clk_14m: 0, flash_clk: 0, ram_do: 0, pd: 0, ps2_clk: 1, ps2_data: 1,
     gameport: 0, pause: 0, reset: 1 }.each { |pin, value| board.set_input(pin, value) }
   board

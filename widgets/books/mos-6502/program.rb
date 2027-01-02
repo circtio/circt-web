@@ -44,7 +44,7 @@ require 'circt/examples/mos6502'
 MOS = CIRCT::Examples::MOS6502
 
 def load_board(code = CHECKSUM, bytes: BUFFER, base: 0x0300)
-  cpu = MOS::CPU.new('cpu').cache_combinational_behavior!(static_expressions: true)
+  cpu = MOS::CPU.new('cpu')
   board = MOS::Harness.new(nil, cpu: cpu)
   board.load_program(code, ENTRY)
   bytes.each_with_index { |value, i| board.write_mem(base + i, value) }

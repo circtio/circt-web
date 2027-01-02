@@ -70,7 +70,6 @@ DMG = CIRCT::Examples::GameBoy
 
 def device(klass, **inputs)
   chip = klass.new
-  chip.cache_combinational_behavior!(static_expressions: true)
   inputs.each { |name, value| chip.set_input(name, value) }
   chip
 end
