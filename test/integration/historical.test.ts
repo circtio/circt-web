@@ -250,6 +250,9 @@ test('cartridge input stays on the machine through reset and eject restores the 
   const panel = await open(page, session.baseUrl, 'atari2600');
   await metric(page, 'frames', 3);
   await panel.locator('[data-toggle]').click();
+  // Pause can finish one in-flight video frame. Compare the cartridge
+  // rejection with the committed clock, never a pending worker batch.
+  await page.locator('#executionState[data-state=Paused]').waitFor();
   const upload = panel.locator('input[type=file]');
   const file = { name: 'loop.a26', mimeType: 'application/octet-stream', buffer: Buffer.alloc(4096, 0xea) };
   const before = await page.innerText('#cycleCount');

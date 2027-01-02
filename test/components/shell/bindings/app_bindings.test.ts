@@ -10,6 +10,9 @@ function makeTarget(extra: Record<string, unknown> = {}) {
 function makeDom() {
   return {
     viewer: makeTarget({ inert: false }),
+    openHardwareArchiveBtn: makeTarget({ disabled: true }),
+    projectSearch: makeTarget({ disabled: true }),
+    projectList: makeTarget({ inert: false }),
     loadRunnerBtn: makeTarget({ disabled: false }),
     runnerStatus: { textContent: 'Runner not initialized' },
     sidebarToggleBtn: makeTarget(),
@@ -126,6 +129,9 @@ test('loading a preset locks both selectors until its worker has started', async
   dom.loadRunnerBtn.dispatchEvent(new Event('click'));
   await Promise.resolve();
 
+  assert.equal(dom.openHardwareArchiveBtn.disabled, true);
+  assert.equal(dom.projectSearch.disabled, true);
+  assert.equal(dom.projectList.inert, true);
   assert.equal(dom.loadRunnerBtn.disabled, true);
   assert.equal(dom.runnerSelect.disabled, true);
   assert.equal(dom.backendSelect.disabled, true);
@@ -137,6 +143,9 @@ test('loading a preset locks both selectors until its worker has started', async
   await new Promise((resolve) => setTimeout(resolve, 0));
   await Promise.resolve();
 
+  assert.equal(dom.openHardwareArchiveBtn.disabled, false);
+  assert.equal(dom.projectSearch.disabled, false);
+  assert.equal(dom.projectList.inert, false);
   assert.equal(dom.loadRunnerBtn.disabled, false);
   assert.equal(dom.viewer.inert, false);
   assert.equal(dom.runnerSelect.disabled, false);

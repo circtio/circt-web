@@ -11,7 +11,7 @@ test('CPU8 changes speed while running and keeps exact Step and Reset sizes', { 
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(session.baseUrl + '/index.html?runner=cpu', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#runSpeed:enabled');
-  assert.equal(await page.inputValue('#runnerSelect'), 'cpu');
+  assert.equal(await page.getAttribute('#currentProjectName', 'data-runner'), 'cpu');
   assert.equal(await page.inputValue('#runSpeed'), 'normal');
   assert.equal(await page.textContent('#executionState'), 'Paused');
 

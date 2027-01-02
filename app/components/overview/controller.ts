@@ -1,3 +1,4 @@
+import { COMPACT_WORKSPACE } from '../shell/config/constants';
 import { ViewControls } from './ui/view_controls';
 import { renderPipeline } from '../rv32_pipeline/display';
 import { firstDigit, isProcessor, variantIndex } from '../processors/experiments';
@@ -35,6 +36,7 @@ export function measuredSpeed(hz: number) {
 }
 
 export class SystemOverview {
+  archiveSample?: () => void;
   private readonly events = new AbortController();
   private readonly root = byId('ioTab');
   private readonly rate = byId('achievedSpeed');
@@ -211,6 +213,7 @@ export class SystemOverview {
     this.focus = this.demo?.block;
     this.pins = this.runtime.sim as Pins;
     this.root.dataset.runner = this.runner;
+    this.shell.dispatchEvent(new CustomEvent('project-loaded', { detail: this.runner }));
     this.gliderZoom.hidden = this.demo?.id !== 'glider';
     this.gliderView.replaceChildren();
     this.glider = this.gliderZoom.hidden ? undefined : new GliderDetail(this.gliderView);
@@ -288,12 +291,14 @@ export class SystemOverview {
   }
 
   get detailsOpen() { return this.details.open; }
+  releaseInputs() { this.processor.release(); }
 
   private get visible() {
     return this.state.activeTab === 'ioTab' && !document.hidden;
   }
 
   sample(cycle: number, batch?: ActivityBatch) {
+    if (this.archiveSample) return this.archiveSample();
     if (!this.pins || this.pins !== this.runtime.sim) return;
     // The activity graph is intentionally limited to 10 Hz. Deliver every
     // Atari VSYNC from the worker to the visible canvas before another
@@ -392,6 +397,7 @@ export class SystemOverview {
 
   sync() {
     if (!this.ready) return;
+    if (this.archiveSample) return this.archiveSample();
     if (!this.state.running) this.activityTime.pause();
     const rate = measuredSpeed(this.state.running ? this.runtime.throughput.cyclesPerSecond : 0);
     setReadoutText(this.rate, rate);
@@ -544,7 +550,7 @@ export class SystemOverview {
   }
 
   private async presentation(active: boolean) {
-    if (active && !this.state.sidebarCollapsed && matchMedia('(max-width: 900px)').matches) this.app.shell.setSidebarCollapsed(true);
+    if (active && !this.state.sidebarCollapsed && matchMedia(COMPACT_WORKSPACE).matches) this.app.shell.setSidebarCollapsed(true);
     this.shell.classList.toggle('presenting', active);
     const button = byId('presentView');
     button.setAttribute('aria-pressed', String(active));

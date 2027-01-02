@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { selectProject, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
 test('Program editor follows real instructions, pauses across tabs and resumes on the next visit',
   { timeout: 120000 }, async t => {
@@ -265,9 +265,8 @@ test('Changing stops preserves live memory, and a runner switch preserves the dr
     await spin.click();
     await page.uncheck('#programFollow');
     for (const runner of ['mos6502', 'apple2']) {
-      await page.selectOption('#runnerSelect', runner);
-      await page.click('#loadRunnerBtn');
-      await page.locator('#loadRunnerBtn:enabled[data-pending=false]').waitFor();
+      await selectProject(page, runner);
+      await page.locator('#loadRunnerBtn:enabled[data-pending=false]').waitFor({ state: 'attached' });
       await page.click('#tab-editorTab');
       await page.locator('#editorProgram[data-runner=' + runner + '][data-loaded=false]').waitFor();
       assert.equal(await page.isVisible('#sourceStop'), false);

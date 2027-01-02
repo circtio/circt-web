@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ConsoleMessage, Page } from 'playwright';
 
-import { openSettings, startBrowserTest } from './browser_test_harness';
+import { openSettings, selectProject, startBrowserTest } from './browser_test_harness';
 
 type StepOptions = {
   stepTicks?: number;
@@ -32,24 +32,10 @@ function setupTestPage(page: Page) {
   return { pageErrors, consoleErrors };
 }
 
-async function waitForRunnerOption(page: Page, runnerId: string) {
-  await page.waitForFunction((id: string) => {
-    const select = document.querySelector('#runnerSelect');
-    if (!(select instanceof HTMLSelectElement)) {
-      return false;
-    }
-    return Array.from(select.options).some((opt) => opt.value === id);
-  }, runnerId, { timeout: 120000 });
-}
-
 async function loadRiscvRunnerOnCompiler(page: Page) {
-  await waitForRunnerOption(page, 'riscv');
-
   await page.selectOption('#backendSelect', 'compiler');
-  await page.dispatchEvent('#backendSelect', 'change');
 
-  await page.selectOption('#runnerSelect', 'riscv');
-  await page.click('#loadRunnerBtn');
+  await selectProject(page, 'riscv');
 
   await page.waitForFunction(() => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';
@@ -132,6 +118,7 @@ test('riscv wasm compiler boots xv6 to init and shell prompt', { timeout: 1_200_
   await openSettings(page);
 
   await loadRiscvRunnerOnCompiler(page);
+  await openSettings(page);
   const uartText = await stepUntilShellPrompt(page, { stepTicks: 3_000_000, maxSteps: 20 });
 
   assert.match(uartText, /init: starting sh/);

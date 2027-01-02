@@ -32,6 +32,7 @@ import { LiveVcdParser } from '../components/sim/runtime/live_vcd_parser';
 import { createControllerRegistry } from './controllers/registry';
 import { createEventLogger } from '../components/watch/lib/event_logger';
 import { SystemOverview } from '../components/overview/controller';
+import { HardwareArchive } from '../components/archive/controller';
 import type { AppState } from '../types/state';
 
 export async function startMainApp() {
@@ -163,6 +164,9 @@ export async function startMainApp() {
     registerUiBinding(() => program.dispose());
     overview.initialize();
     registerUiBinding(() => overview.dispose());
+    const archive = new HardwareArchive(runtime, state, controllers);
+    archive.initialize();
+    registerUiBinding(() => archive.dispose());
   }
   return started;
 }

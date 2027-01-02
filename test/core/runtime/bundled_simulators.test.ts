@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { hasLocalSourcePath, hasBundledProcessor, hasBundledVerilator, hasBundledPipeline, hasBundledSparc64, hasBundledTerminal, hasBundledEntry, hasBundledSimulators, hasBundledCheckpoints, hasBundledDefaults, hasBundledPlan, mediaFallbacks } from '../../../tools/bundled_simulators';
+import { hasLocalSourcePath, hasBundledProcessor, hasBundledVerilator, hasBundledPipeline, hasBundledSparc64, hasBundledTerminal, hasBundledEntry, hasBundledSimulators, hasBundledCheckpoints, hasBundledDefaults, hasBundledPlan, mediaFallbacks, missingProjects } from '../../../tools/bundled_simulators';
 import { processorModels } from '../../../app/components/processors/bindings';
 import { webRoot } from '../../../tools/paths';
 import { pipelinePreset } from '../../../app/components/rv32_pipeline/preset';
@@ -28,6 +28,24 @@ test('checked-in runner presets match the published WebAssembly binaries', () =>
       assert.equal(binding.sha256, outputs[name], preset.id + ' uses a stale hash for ' + name);
     }
   }
+});
+
+test('the project catalog requires both IR files and ignores stale builds', t => {
+  const web = mkdtempSync(join(tmpdir(), 'circt-projects-'));
+  t.after(() => rmSync(web, { recursive: true, force: true }));
+  const { apple2 } = GENERATED_RUNNER_PRESETS;
+  const add = (name: string, text = '{}') => {
+    mkdirSync(dirname(join(web, name)), { recursive: true });
+    writeFileSync(join(web, name), text);
+  };
+  add(join('dist', apple2.simIrPath));
+  add(join('dist', apple2.explorerIrPath));
+  assert.deepEqual(missingProjects(web), Object.keys(GENERATED_RUNNER_PRESETS));
+  add(apple2.simIrPath);
+  add(apple2.explorerIrPath, '');
+  assert.ok(missingProjects(web).includes('apple2'));
+  add(apple2.explorerIrPath);
+  assert.deepEqual(missingProjects(web), Object.keys(GENERATED_RUNNER_PRESETS).filter(id => id !== 'apple2'));
 });
 
 test('only boards missing their own startup files select a media-free example', t => {

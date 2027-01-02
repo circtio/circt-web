@@ -133,15 +133,15 @@ export function createStartupInitializationService({
   requireFn('terminal.writeLine', resolvedTerminal.writeLine);
 
   function readSavedShellState() {
-    let collapsed = true;
+    let collapsed = false;
     let terminalOpen = false;
     let savedTheme: ThemeId = 'shenzhen';
     try {
-      collapsed = localStorageRef.getItem(SIDEBAR_COLLAPSED_KEY) !== '0';
+      collapsed = localStorageRef.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
       terminalOpen = localStorageRef.getItem(TERMINAL_OPEN_KEY) === '1';
       savedTheme = normalizeTheme(localStorageRef.getItem(THEME_KEY) || 'shenzhen');
     } catch (_err: unknown) {
-      collapsed = true;
+      collapsed = false;
       terminalOpen = false;
       savedTheme = 'shenzhen';
     }
@@ -191,23 +191,20 @@ export function createStartupInitializationService({
     // Backend discovery and preset autoload both replace the active simulator.
     // Do not let a manual selection race the final startup reset.
     setRunnerBusy(resolvedDom, true);
-    const controls = [resolvedDom.backendSelect, resolvedDom.runnerSelect, resolvedDom.loadRunnerBtn];
-    for (const control of controls) {
-      control?.setAttribute?.('disabled', '');
-    }
     try {
       await initializePreset();
     } finally {
       setRunnerBusy(resolvedDom, false);
-      for (const control of controls) {
-        control?.removeAttribute?.('disabled');
-      }
     }
   }
 
   async function initializePreset() {
     const fallback = resolvedDom.runnerSelect?.value || resolvedState.runnerPreset || DEFAULT_RUNNER_PRESET_ID;
-    const requested = startupRunnerId(globalThis.location?.search || '', '');
+    // A standalone component checkout may lack the workspace's startup
+    // project. Start the packaged fallback through the same direct-link path.
+    const installed = RUNNER_SELECT_OPTIONS.some(option => option.value === fallback);
+    const requested = startupRunnerId(globalThis.location?.search || '', installed ? '' : DEFAULT_RUNNER_PRESET_ID,
+      globalThis.location?.hash || '');
     const initialRunnerId = requested || fallback;
     setRunnerPresetState(setSelectOptions(resolvedDom.runnerSelect, RUNNER_SELECT_OPTIONS, initialRunnerId));
 

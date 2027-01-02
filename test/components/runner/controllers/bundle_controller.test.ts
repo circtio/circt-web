@@ -78,3 +78,17 @@ test('loadRunnerIrBundle loads sim/explorer/source/schematic bundles', async () 
   assert.equal(bundle.schematicBundle!.byPath.get('top').path, 'top');
   assert.ok(logs.includes('Loaded CPU IR bundle'));
 });
+
+test('previewing a bundle leaves the current source and explorer intact', async () => {
+  const dom = { irJson: { value: 'custom editor content' } };
+  let resets = 0;
+  const loader = createRunnerBundleLoader({
+    dom, parseIrMeta: JSON.parse,
+    resetComponentExplorerState: () => ++resets,
+    log: () => {}, fetchImpl: async () => makeResponse('{"ports":[]}')
+  });
+  const bundle = await loader.loadRunnerIrBundle({ simIrPath: 'ports' }, { preview: true });
+  assert.equal(bundle.simJson, '{"ports":[]}');
+  assert.equal(dom.irJson.value, 'custom editor content');
+  assert.equal(resets, 0);
+});

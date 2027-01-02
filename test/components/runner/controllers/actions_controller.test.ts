@@ -235,3 +235,36 @@ test('loadRunnerPreset with loading UI yields to browser and restores loading pl
   assert.equal(dom.apple2HiresCanvas.hidden, false);
   assert.equal(dom.runnerStatus.textContent, 'Runner not initialized');
 });
+
+test('opening a live archive preview passes its worker and IR through normal project initialization', async () => {
+  let requests = 0;
+  const { controller, calls } = createHarness({ loadRunnerIrBundle: () => { requests++; } });
+  const bundle = { simJson: '{"ports":[]}', explorerJson: '{"name":"pdp1"}', explorerMeta: {} };
+  const prepared = { worker: {}, cycles: 0x1_0000_0020, bundle };
+  await controller.loadRunnerPreset({ presetOverride: { id: 'pdp1', preferredBackend: 'verilator' }, prepared });
+  assert.equal(requests, 0);
+  const init = calls.find(([k]) => k === 'initializeSimulator')?.[1] as Record<string, unknown>;
+  assert.equal(init.prepared, prepared);
+  assert.equal(init.explorerSource, bundle.explorerJson);
+  assert.equal(calls.some(([k]) => k === 'resetComponentExplorerState'), true);
+  assert.equal(calls.some(([k, id]) => k === 'applyRunnerDefaults' && id === 'pdp1'), true);
+});
+
+test('a custom IR draft survives opening an archive preview and switching back', async () => {
+  const currentProjectName = { dataset: { runner: 'generic' } };
+  const { controller, dom } = createHarness({ initializeSimulator: async (options: { simJson: string }) => {
+    dom.irJson.value = options.simJson;
+  } });
+  Object.assign(dom, { currentProjectName });
+  const draft = '{"ports":[{"name":"draft","width":1}]}';
+  dom.irJson.value = draft;
+  dom.sampleSelect.value = 'custom-sample.json';
+  const prepared = { worker: {}, cycles: 10, bundle: { simJson: '{"ports":[]}', explorerJson: '{}' } };
+  await controller.loadRunnerPreset({ presetOverride: { id: 'pdp1', preferredBackend: 'verilator' }, prepared });
+  assert.equal(dom.irJson.value, prepared.bundle.simJson);
+  currentProjectName.dataset.runner = 'pdp1';
+  dom.sampleSelect.value = 'board.json';
+  await controller.loadRunnerPreset({ presetOverride: { id: 'generic', usesManualIr: true } });
+  assert.equal(dom.irJson.value, draft);
+  assert.equal(dom.sampleSelect.value, 'custom-sample.json');
+});

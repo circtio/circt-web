@@ -1,5 +1,6 @@
 import { fetchTextAsset } from '../../../core/lib/fetch_asset';
 import { demoPreset } from '../../overview/lib/programs';
+import { setRunnerBusy } from '../../shell/services/runner_availability';
 import { DEFAULT_SAMPLE_PATH } from '../config/presets';
 
 function requireFn(name: Unsafe, fn: Unsafe) {
@@ -58,6 +59,7 @@ export function createRunnerActionsController({
   requireFn('fetchImpl', fetchImpl);
   let runnerLoadInFlight = false;
   let explorerWarmupScheduled = false;
+  let manualDraft: { ir: string; sample: string } | undefined;
 
   async function applyPreferredBackend(preset: Unsafe) {
     const preferredBackend = String(preset?.preferredBackend || '').trim();
@@ -157,6 +159,18 @@ export function createRunnerActionsController({
   }
 
   async function loadRunnerPreset(options: Unsafe = {}) {
+    // The sidebar and startup keep their own lock across preparation and
+    // loading. Demos, the terminal and archive can also request a switch.
+    const ownsLock = dom.projectSearch && !dom.projectSearch.disabled;
+    if (ownsLock) setRunnerBusy(dom, true);
+    try {
+      return await loadPreset(options);
+    } finally {
+      if (ownsLock) setRunnerBusy(dom, false);
+    }
+  }
+
+  async function loadPreset(options: Unsafe) {
     const {
       presetOverride = null,
       logLoad = true,
@@ -191,6 +205,16 @@ export function createRunnerActionsController({
       await waitForUiPaint();
     }
 
+    // The custom editor and the debugger share a text area. Only a
+    // committed custom project owns the draft, whichever UI initiated
+    // the switch (including Open in simulator and terminal commands).
+    const current = dom.currentProjectName?.dataset?.runner;
+    if (current === 'generic' && !preset.usesManualIr) {
+      manualDraft = { ir: dom.irJson.value, sample: dom.sampleSelect.value };
+    } else if (current && current !== 'generic' && preset.usesManualIr) {
+      dom.irJson.value = manualDraft?.ir ?? '';
+      dom.sampleSelect.value = manualDraft?.sample ?? preset.samplePath;
+    }
     if (dom.runnerSelect) {
       dom.runnerSelect.value = preset.id;
     }
@@ -211,7 +235,12 @@ export function createRunnerActionsController({
       }
 
       let bundle = null;
-      if (preset.usesManualIr) {
+      if (options.prepared) {
+        // This is the same verified bundle the live preview booted with.
+        // The initializer writes it into the editor as part of adoption.
+        bundle = options.prepared.bundle;
+        resetComponentExplorerState();
+      } else if (preset.usesManualIr) {
         if (!String(dom.irJson?.value || '').trim()) {
           await loadSample(preset.samplePath || null);
         }
@@ -229,6 +258,7 @@ export function createRunnerActionsController({
 
       const initialized = await initializeSimulator({
         preset,
+        ...(options.prepared ? { prepared: options.prepared } : {}),
         simJson: bundle.simJson,
         explorerSource: bundle.explorerJson,
         explorerMeta: bundle.explorerMeta,

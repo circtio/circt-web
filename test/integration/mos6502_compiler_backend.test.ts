@@ -2,7 +2,7 @@ import test from 'node:test';
 import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
-import { openSettings, startBrowserTest, waitForDefaultBin } from './browser_test_harness';
+import { openSettings, selectProject, startBrowserTest, waitForDefaultBin } from './browser_test_harness';
 
 test('mos6502 runner loads with compiler backend using runner-specific AOT wasm', { timeout: 180000 }, async (t) => {
   const session = await startBrowserTest(t);
@@ -31,18 +31,8 @@ test('mos6502 runner loads with compiler backend using runner-specific AOT wasm'
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
   await openSettings(page);
 
-  await page.waitForFunction(() => {
-    const select = document.querySelector('#runnerSelect');
-    if (!(select instanceof HTMLSelectElement)) {
-      return false;
-    }
-    return Array.from(select.options).some((opt) => opt.value === 'mos6502');
-  }, null, { timeout: 120000 });
-
   await page.selectOption('#backendSelect', 'compiler');
-  await page.dispatchEvent('#backendSelect', 'change');
-  await page.selectOption('#runnerSelect', 'mos6502');
-  await page.click('#loadRunnerBtn');
+  await selectProject(page, 'mos6502');
 
   await page.waitForFunction(() => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';

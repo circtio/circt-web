@@ -9,7 +9,7 @@ import { systemComponents } from '../../app/components/ao486/system_activity';
 import { hasBundledAo486 } from '../../tools/bundled_simulators';
 import { webRoot } from '../../tools/paths';
 import { firmware, mediaPath } from '../../app/components/ao486/media';
-import { startBrowserTest } from './browser_test_harness';
+import { reloadProject, selectProject, startBrowserTest } from './browser_test_harness';
 
 const route = '/?runner=ao486&demo=dos';
 const stage = '#dosBoot [aria-current=step]';
@@ -185,7 +185,7 @@ test('System selects both AO486 machines and follows a live controller into the 
   page.on('pageerror', err => errors.push(err.message));
   await page.goto(session.baseUrl + '/?runner=ao486_system&view=system&focus=dma');
   await page.waitForSelector('.device[data-block=dma][aria-pressed=true]');
-  assert.equal(await page.inputValue('#runnerSelect'), 'ao486');
+  assert.equal(await page.getAttribute('#currentProjectName', 'data-runner'), 'ao486');
   assert.match(await page.innerText('.map-info'), /DMA controller/);
   await page.click('.device[data-block=pit]');
   await page.locator('#systemDiagram').getByLabel('Focus in schematic').click();
@@ -197,14 +197,12 @@ test('System selects both AO486 machines and follows a live controller into the 
   await page.click('.device[data-block=ps2]');
   await page.locator('#systemDiagram').getByLabel('Up one level').click();
   assert.match(await page.innerText('.map-info'), /keyboard interrupts/);
-  await page.selectOption('#runnerSelect', 'ao486_cpu');
-  await page.click('#loadRunnerBtn');
+  await selectProject(page, 'ao486_cpu');
   await page.waitForSelector('#ioTab[data-runner=ao486_cpu] .map-node[data-block=input]');
   assert.equal(await page.locator(devices).count(), 0);
   assert.equal(await page.locator('#systemMap .map-node').count(), 5);
   assert.equal(await page.locator('#dosHardware').isVisible(), false);
-  await page.selectOption('#runnerSelect', 'ao486');
-  await page.click('#loadRunnerBtn');
+  await selectProject(page, 'ao486');
   await page.waitForSelector('#ioTab[data-runner=ao486] .device[data-block=ddr]');
   assert.equal(await page.locator(devices).count(), 18);
   assert.equal(await page.locator('#dosHardware').isVisible(), true);
@@ -251,7 +249,7 @@ test('the CPU-only DOS demo honors the startup key setting and runs VER and ECHO
     await page.close();
   });
 
-test('a corrupt BIOS is rejected and Load retries the packaged files without prompting', { timeout: 90000 }, async t => {
+test('a corrupt BIOS is rejected and reloading the project retries the packaged files without prompting', { timeout: 90000 }, async t => {
   const session = await startBrowserTest(t);
   if (!session) return;
   const page = await session.browser.newPage();
@@ -259,7 +257,7 @@ test('a corrupt BIOS is rejected and Load retries the packaged files without pro
   await page.goto(session.baseUrl + route);
   await page.locator('#systemMap').filter({ hasText: 'boot0.rom digest mismatch' }).waitFor();
   assert.equal(await page.locator('#dosMedia').count(), 0);
-  await page.click('#loadRunnerBtn');
+  await reloadProject(page);
   await page.waitForSelector('#ioTab.active[data-runner=ao486] .map-node[data-block=floppy]');
   assert.doesNotMatch(await page.innerText('#systemMap'), /digest mismatch/);
   await page.close();

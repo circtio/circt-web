@@ -1,4 +1,5 @@
 import { pipelinePreset } from '../../rv32_pipeline/preset';
+import { archiveRoute } from '../../archive/routes';
 import { processorId, processorIds, isProcessor } from '../../processors/experiments';
 import { processorPresets } from '../../processors/preset';
 import { sparcPreset } from '../../sparc64/preset';
@@ -43,12 +44,15 @@ function samplePathForPreset(preset: Unsafe = null) {
   return asString(preset.simIrPath, '');
 }
 
+declare const __CIRCT_MISSING_PROJECTS__: readonly string[];
+const missing = new Set<string>(typeof __CIRCT_MISSING_PROJECTS__ === 'undefined' ? [] : __CIRCT_MISSING_PROJECTS__);
+
 const GENERIC_PRESET = Object.freeze({
   id: 'generic',
   preferredBackend: 'interpreter',
   label: 'Custom design',
-  sampleLabel: 'CPU8',
-  samplePath: './assets/fixtures/cpu/ir/cpu_lib_hdl.json',
+  sampleLabel: missing.has('cpu') ? pipelinePreset.label : 'CPU8',
+  samplePath: missing.has('cpu') ? pipelinePreset.simIrPath : './assets/fixtures/cpu/ir/cpu_lib_hdl.json',
   preferredTab: 'ioTab',
   enableApple2Ui: false,
   usesManualIr: true
@@ -70,7 +74,8 @@ const generatedOrder = Array.isArray(GENERATED_RUNNER_ORDER)
   : Object.keys(mergedPresets);
 
 export const RUNNER_ORDER = Object.freeze(
-  uniqueTokens(['generic', ...generatedOrder, 'ao486', 'ao486_cpu', 'sparc64', ...processorIds, 'riscv_pipeline']).filter((id) => mergedPresets[id])
+  uniqueTokens(['generic', ...generatedOrder, 'ao486', 'ao486_cpu', 'sparc64', ...processorIds, 'riscv_pipeline'])
+    .filter(id => mergedPresets[id] && !missing.has(id))
 );
 
 const normalizedPresets: Record<string, Unsafe> = {};
@@ -86,12 +91,18 @@ export const RUNNER_PRESETS = Object.freeze(normalizedPresets);
 
 export const DEFAULT_RUNNER_PRESET_ID = RUNNER_ORDER.includes(GENERATED_DEFAULT_RUNNER_ID)
   ? GENERATED_DEFAULT_RUNNER_ID
-  : (RUNNER_ORDER.includes('apple2') ? 'apple2' : (RUNNER_ORDER[0] || 'generic'));
+  : (RUNNER_ORDER.includes('apple2') ? 'apple2' : 'riscv_pipeline');
 
 // Direct links can only name a built-in board present in this build.
 // Never treat arbitrary URL input as a cartridge, WASM module or IR path.
-export function startupRunnerId(search: string, fallback: string): string {
+export function startupRunnerId(search: string, fallback: string, hash = ''): string {
   const params = new URLSearchParams(search);
+  // Boot an archive deep link directly, without also fetching the default
+  // computer. An explicit runner is the project the user can return to.
+  if (!params.has('runner') && hash) {
+    const archive = archiveRoute(hash);
+    if (archive && RUNNER_ORDER.includes(archive)) return archive;
+  }
   const requested = ao486RunnerId(params) ?? processorId(params.get('runner')) ?? params.get('runner');
   if (isProcessor(requested) && RUNNER_ORDER.includes(requested)) return requested;
   if (requested === 'generic' && Object.hasOwn(views, params.get('view') ?? '')) return 'generic';

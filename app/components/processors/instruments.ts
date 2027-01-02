@@ -82,7 +82,7 @@ export const instruments = {
     cpu: ['MIPS PC', 'pc', 'The CPU executes uncached instructions from the boot image at BFC00000.'],
     memory: ['VRAM address', 'vram_address', 'Each masked GPU write can update four adjacent 15-bit pixels.'],
     bus: ['GP0 writes', 'gp0_words', 'The 32-bit GPU command stream carries polygons and vertex colors.'],
-    display: ['Frames', 'frames', 'The view follows display-start commands as the guest swaps drawing pages.']
+    display: ['Display starts', 'frames', 'Each GP1 display-start command selects a view of VRAM. Several can occur during one screen refresh.']
   }),
   hp35: system('hp35', 1972, 'Calculator ROM', {
     input: ['Key', 'key', 'Each button sends an octal key code. Manual input replaces the remaining demo keys.'],

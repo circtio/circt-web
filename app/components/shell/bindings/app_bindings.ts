@@ -1,5 +1,6 @@
 // @ts-nocheck
-import { COMPACT_WORKSPACE, SIDEBAR_COLLAPSED_KEY } from '../config/constants';
+import { bindProjectSidebar } from './project_sidebar';
+import { COMPACT_WORKSPACE } from '../config/constants';
 import { supportsRunnerBackend } from '../../sim/runtime/backend_defs';
 import { setRunnerBusy } from '../services/runner_availability';
 import { createListenerGroup } from '../../../core/bindings/listener_group';
@@ -67,12 +68,7 @@ export function bindCoreBindings({
   function setRunnerLoading(loading: boolean) {
     runnerLoadInProgress = loading;
     setRunnerBusy(dom, loading);
-    if (dom.loadRunnerBtn) dom.loadRunnerBtn.textContent = loading ? 'Loading…' : 'Load';
-    // Both selectors describe the worker being started. A second
-    // selection during startup would change the UI without reloading it.
-    for (const control of [dom.runnerSelect, dom.backendSelect, dom.loadRunnerBtn]) {
-      if (control) control.disabled = loading;
-    }
+    if (dom.loadRunnerBtn) dom.loadRunnerBtn.textContent = loading ? 'Loading…' : 'Reload project';
   }
 
   async function yieldToUi() {
@@ -115,7 +111,7 @@ export function bindCoreBindings({
     }
   }
 
-  listeners.on(dom.loadRunnerBtn, 'click', async () => {
+  async function loadProject() {
     if (runnerLoadInProgress) {
       return;
     }
@@ -132,33 +128,25 @@ export function bindCoreBindings({
     } finally {
       setRunnerLoading(false);
     }
-  });
+  }
+  listeners.on(dom.loadRunnerBtn, 'click', loadProject);
 
   const compact = globalWindow?.matchMedia?.(COMPACT_WORKSPACE);
-  function closeSettings() {
-    shell.setSidebarCollapsed(true);
-    dom.sidebarToggleBtn?.focus();
-  }
-  listeners.on(compact, 'change', () => {
-    let collapsed = compact.matches;
-    if (!collapsed) {
-      try {
-        collapsed = globalWindow.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) !== '0';
-      } catch { collapsed = true; }
+  bindProjectSidebar(dom, listeners, {
+    collapsed: () => state.sidebarCollapsed,
+    setCollapsed: (value: boolean) => shell.setSidebarCollapsed(value),
+    loaded(id: string) {
+      dom.runnerSelect.value = id;
+      updateBackendOptions(runner.getPreset(id));
+    },
+    async select(id: string, current: string) {
+      if (runnerLoadInProgress || (current === id && dom.runnerSelect.value === id && runtime.sim && !runtime.workerError)) return;
+      dom.runnerSelect.value = id;
+      selectRunner();
+      await loadProject();
     }
-    shell.setSidebarCollapsed(collapsed);
-  });
-  listeners.on(dom.sidebarToggleBtn, 'click', () => {
-    shell.setSidebarCollapsed(!state.sidebarCollapsed);
-    if (compact?.matches && !state.sidebarCollapsed) dom.closeSettingsBtn?.focus();
-  });
-  listeners.on(dom.closeSettingsBtn, 'click', closeSettings);
-  listeners.on(dom.settingsBackdrop, 'click', closeSettings);
-  listeners.on(globalDocument, 'keydown', (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && compact?.matches && !state.sidebarCollapsed) closeSettings();
   });
   listeners.on(dom.traceSettingsBtn, 'click', () => {
-    shell.setSidebarCollapsed(false);
     const panel = dom.traceStartBtn.closest('.trace-settings');
     if (panel?.classList.contains('is-collapsed')) panel.querySelector('.panel-collapse-btn')?.click();
     panel?.scrollIntoView({ block: 'nearest' });
@@ -350,16 +338,19 @@ export function bindCoreBindings({
     }
   });
 
-  listeners.on(dom.runnerSelect, 'change', () => {
+  function updateBackendOptions(preset: Record<string, unknown>) {
+    const options = dom.backendSelect?.options;
+    if (!options) return;
+    for (const option of options) option.disabled = !supportsRunnerBackend(preset, option.value);
+    if (!supportsRunnerBackend(preset, dom.backendSelect.value)) backendSelectedByUser = false;
+  }
+
+  function selectRunner() {
     if (runnerLoadInProgress) return;
     const preset = runner.getPreset(dom.runnerSelect.value);
     store.setRunnerPresetState(preset.id);
     const preferred = preset.preferredBackend;
-    const options = dom.backendSelect?.options;
-    if (options) {
-      for (const option of options) option.disabled = !supportsRunnerBackend(preset, option.value);
-      if (!supportsRunnerBackend(preset, dom.backendSelect.value)) backendSelectedByUser = false;
-    }
+    updateBackendOptions(preset);
     if (!backendSelectedByUser && preferred && dom.backendSelect) {
       dom.backendSelect.value = preferred;
       if (dom.backendSelect.value === preferred) {
@@ -368,7 +359,8 @@ export function bindCoreBindings({
     }
     runner.updateIrSourceVisibility();
     sim.refreshStatus();
-  });
+  }
+  listeners.on(dom.runnerSelect, 'change', selectRunner);
 
   listeners.on(dom.loadSampleBtn, 'click', () => {
     if (!runner.currentPreset().usesManualIr) {

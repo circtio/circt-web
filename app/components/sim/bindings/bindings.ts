@@ -102,7 +102,9 @@ export function bindSimBindings({
     const request = ++panelReset;
     if (lock) lock.inert = true;
     try {
-      const useSequence = variant == null && apple2.isUiEnabled();
+      // A media command (including null for Eject) must reach the board
+      // even when its generic I/O controls are enabled.
+      const useSequence = media === undefined && variant == null && apple2.isUiEnabled();
       if (useSequence) {
         const reset = apple2.performResetSequence();
         if (target.advance) await reset;
@@ -143,7 +145,7 @@ export function bindSimBindings({
     if (!(event instanceof CustomEvent)) return;
     const { bytes, done } = event.detail;
     const target = runtime.sim;
-    const ok = !!target?.panelInput && !!await resetSimulation({ variant: 0, media: bytes }) && runtime.sim === target;
+    const ok = !!target?.panelInput && !!await resetSimulation({ media: bytes }) && runtime.sim === target;
     done(ok);
     if (ok && !state.running) dom.runBtn.click();
   });
@@ -186,7 +188,7 @@ export function bindSimBindings({
     sim.step();
   });
 
-  listeners.on(dom.runBtn, 'click', async () => {
+  async function runSimulation() {
     const replay = !!runtime.sim?.finished;
     const continuous = !!runtime.sim?.boardHz && getRunSpeed(runtime) !== 'slow';
     if (replay && !await resetSimulation({ replay: continuous })) return;
@@ -198,9 +200,9 @@ export function bindSimBindings({
       requestFrame: scheduleFrame,
       runFrame: sim.runFrame
     });
-  });
+  }
 
-  listeners.on(dom.pauseBtn, 'click', () => {
+  function pauseSimulation() {
     runtime.gameboy?.stopClock?.();
     store.setRunningState(false);
     apple2.updateSpeakerAudio(0, 0);
@@ -216,7 +218,12 @@ export function bindSimBindings({
     store.setUiCyclesPendingState(0);
     sim.refreshStatus();
     log('Simulation paused');
-  });
+  }
+
+  // Archive and toolbar share the same clock, trace, reset and replay paths.
+  runtime.transport = { run: runSimulation, pause: pauseSimulation, reset: resetSimulation };
+  listeners.on(dom.runBtn, 'click', runSimulation);
+  listeners.on(dom.pauseBtn, 'click', pauseSimulation);
 
   function refreshTraceMode() {
     // Reflect recording changes in the schematic toolbar even while
@@ -375,6 +382,7 @@ export function bindSimBindings({
   });
 
   return () => {
+    delete runtime.transport;
     listeners.dispose();
   };
 }

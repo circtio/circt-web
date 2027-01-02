@@ -84,112 +84,20 @@ export const SHELL_BASE_STYLE = String.raw`
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .app-shell {
-    --sidebar-width: clamp(274px, 22.5vw, 310px);
-    --space: clamp(12px, 1.25vw, 20px);
-    display: grid;
-    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    height: 100vh;
-    height: 100dvh;
-    overflow: hidden;
-  }
-  .app-shell.controls-collapsed { grid-template-columns: minmax(0, 1fr); }
-  .app-shell.controls-collapsed .controls, #terminalPanel[hidden],
-  #settingsBackdrop, #closeSettingsBtn { display: none; }
-
-  /* The board, controls and terminal scroll independently of transport. */
-  .workspace-header {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    gap: var(--space);
-    padding: 12px var(--space);
-    border-bottom: 1px solid var(--line);
-    background: var(--bg-1);
-  }
-  .workspace-header button, .workspace-brand, .workspace-brand h1,
-  .workspace-brand a, .runner-picker, .transport, .execution {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-  }
-  .workspace-header button, .runner-picker select { min-height: 35px; }
-  .workspace-header button { justify-content: center; padding-inline: 11px; }
-  .workspace-header .toolbar-icon-btn {
-    color: var(--muted);
-    background: transparent;
-    border-color: transparent;
-  }
-  .toolbar-icon-btn .ui-icon { width: 19px; height: 19px; }
-  .workspace-header #sidebarToggleBtn { width: 34px; padding: 0; margin-right: 6px; }
-  .workspace-header .toolbar-icon-btn.is-active {
-    color: var(--accent);
-    background: var(--accent-bg);
-  }
-  .workspace-brand { min-width: calc(var(--sidebar-width) - var(--space)); }
-  .workspace-brand h1 { font-size: 18px; font-weight: 710; letter-spacing: -.05em; }
-  .workspace-brand a { text-decoration: none; color: inherit; gap: 5px; }
-  .workspace-brand svg:not(.ui-icon) { color: var(--accent); }
-  .workspace-brand h1 span { font-size: 15px; font-weight: 480; letter-spacing: -.02em; color: var(--muted); }
-  .runner-picker { min-width: 0; flex: 1 1 270px; max-width: 318px; }
-  .runner-picker select { flex: 1; text-overflow: ellipsis; }
-  .runner-picker button, .transport, .execution, #terminalToggleBtn { flex: none; }
-  .transport { gap: 5px; }
-  .transport button { gap: 5px; }
-  .transport #runBtn, #loadRunnerBtn[data-pending="true"], button.full {
+  #terminalPanel[hidden] { display: none; }
+  #loadRunnerBtn[data-pending="true"], button.full {
     background: var(--primary);
     color: #fff;
     border-color: #3a65ea;
   }
-  .transport #runBtn:hover, #loadRunnerBtn[data-pending="true"]:hover, button.full:hover { background: var(--primary-hover); }
-  .workspace-header:has([data-state="Running"]) #runBtn {
-    color: var(--text);
-    border-color: var(--border);
-    background: var(--bg-2);
-  }
-  .workspace-header:has([data-state="Running"]) #pauseBtn {
-    color: #fff;
-    border-color: #3a65ea;
-    background: var(--primary);
-  }
-  .execution {
-    flex-direction: column;
-    align-items: flex-start;
-    margin-right: auto;
-    gap: 0;
-    font-size: 12px;
-    line-height: 1.45;
-  }
-  #executionState { display: flex; align-items: center; gap: 6px; font-weight: 560; }
-  #executionState::before {
-    content: '';
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--warn);
-  }
-  #executionState[data-state="Running"]::before { background: var(--live); }
-  #executionState[data-state="Error"]::before { background: var(--danger); }
-  .cycle-label { color: var(--muted); font: 440 11.5px/1.5 var(--mono); }
-  .controls {
-    min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-    border-right: 1px solid var(--line);
-    background: var(--bg-1);
-    scrollbar-width: thin;
-  }
-  .settings-heading, .settings-links {
+  #loadRunnerBtn[data-pending="true"]:hover, button.full:hover { background: var(--primary-hover); }
+  .settings-links {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 var(--space);
+    padding: 16px var(--space);
+    font-size: 12px;
   }
-  .settings-heading { min-height: 49px; border-bottom: 1px solid var(--line); }
-  .settings-heading h2 { font-size: 15px; }
-  .settings-links { padding-block: 16px; font-size: 12px; }
   .settings-links a { color: var(--muted); text-decoration: none; font-variant-emoji: text; }
   .settings-links a:hover { color: var(--accent); text-decoration: underline; }
   .controls section { border-bottom: 1px solid var(--line); padding: 12px var(--space); }

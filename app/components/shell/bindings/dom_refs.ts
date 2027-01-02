@@ -1,6 +1,19 @@
 export function createShellDomRefs(documentRef = globalThis.document) {
   const terminalOutput = documentRef.getElementById('terminalOutput');
   return {
+    workspaceSidebar: documentRef.getElementById('workspaceSidebar'),
+    projectsPanel: documentRef.getElementById('projectsPanel'),
+    projectList: documentRef.getElementById('projectList'),
+    projectNotice: documentRef.getElementById('projectNotice'),
+    currentProjectName: documentRef.getElementById('currentProjectName'),
+    projectSearch: documentRef.getElementById('projectSearch') as HTMLInputElement | null,
+    openHardwareArchiveBtn: documentRef.getElementById('openHardwareArchiveBtn') as HTMLButtonElement | null,
+    clearProjectSearch: documentRef.getElementById('clearProjectSearch') as HTMLButtonElement | null,
+    closeProjectsBtn: documentRef.getElementById('closeProjectsBtn') as HTMLButtonElement | null,
+    currentProjectBtn: documentRef.getElementById('currentProjectBtn') as HTMLButtonElement | null,
+    settingsToggleBtn: documentRef.getElementById('settingsToggleBtn') as HTMLButtonElement | null,
+    projectSettingsBtn: documentRef.getElementById('projectSettingsBtn') as HTMLButtonElement | null,
+    backToProjectsBtn: documentRef.getElementById('backToProjectsBtn') as HTMLButtonElement | null,
     appShell: documentRef.getElementById('appShell'),
     viewer: documentRef.querySelector<HTMLElement>('.viewer'),
     controlsPanel: documentRef.getElementById('controlsPanel'),

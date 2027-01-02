@@ -56,6 +56,8 @@ jobs:
           test/integration/multicore_pipeline.test.ts
           test/integration/processors.test.ts
           test/integration/historical.test.ts
+          test/integration/project_sidebar.test.ts
+          test/integration/hardware_archive.test.ts
       - name: Check the entry point, worker scripts and stamped binaries
         run: |
           bun -e '

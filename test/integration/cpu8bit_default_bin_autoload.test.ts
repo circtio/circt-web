@@ -2,19 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 
-import { openSettings, startBrowserTest, waitForDefaultBin } from './browser_test_harness';
+import { openSettings, selectProject, startBrowserTest, waitForDefaultBin } from './browser_test_harness';
 
 async function loadCpuRunner(page: Page) {
-  await page.waitForFunction(() => {
-    const select = document.querySelector('#runnerSelect');
-    if (!(select instanceof HTMLSelectElement)) {
-      return false;
-    }
-    return Array.from(select.options).some((opt) => opt.value === 'cpu');
-  }, null, { timeout: 120000 });
-
-  await page.selectOption('#runnerSelect', 'cpu');
-  await page.click('#loadRunnerBtn');
+  await selectProject(page, 'cpu');
 
   await page.waitForFunction(() => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';
@@ -52,8 +43,8 @@ test('8bit cpu runner auto-loads default bin and logs it', { timeout: 180000 }, 
   });
 
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-  await openSettings(page);
   await loadCpuRunner(page);
+  await openSettings(page);
 
   const selectedBackend = await page.$eval('#backendSelect', (el) => (el as HTMLSelectElement).value);
   assert.equal(selectedBackend, 'compiler');

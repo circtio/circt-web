@@ -24,7 +24,7 @@ const metrics: Record<Historical, [string, string][]> = {
   i4004: [['Stored', 'stored'], ['Verified', 'terms'], ['Sum', 'sum']],
   ym2151: [['Writes', 'writes'], ['Samples', 'samples'], ['Crossings', 'crossings']],
   pdp11: [['Retired', 'retired'], ['Rows', 'rows'], ['Bytes', 'chars']],
-  psx: [['GTE ops', 'gte_ops'], ['GP0 writes', 'gp0_words'], ['Frames', 'frames']],
+  psx: [['GTE ops', 'gte_ops'], ['GP0 writes', 'gp0_words'], ['Display starts', 'frames']],
   hp35: [['Keys', 'keys'], ['PC', 'pc'], ['Opcode', 'opcode']],
   altair8800: [['Panel scans', 'scans'], ['OUT FF', 'outputs'], ['TX bytes', 'chars']],
   snes: [['Frames', 'frames'], ['PPU writes', 'ppu_writes'], ['Score', 'pollen']]
@@ -54,10 +54,14 @@ const calculatorKeys = new Map(Object.entries({
   '*': '×', '-': '−', '/': '÷', Enter: 'ENTER ↑', Backspace: 'CLx', Escape: 'CLR', p: 'π', r: '√x'
 }));
 
+// These controls are physical state of a single board. The archive and
+// debugger can mount different displays for the same worker. Keep labels
+// in this tab only and release them along with the worker.
+const mediaNames = new WeakMap<PanelPins, string>();
+const senseSwitches = new WeakMap<PanelPins, { generation?: number; value: number }>();
+
 export class HistoricalDisplay {
   private held = new Map<string, number>();
-  private switches = 0;
-  private fileName = '';
   private error = '';
   private request = 0;
   private audio?: AudioContext;
@@ -83,9 +87,15 @@ export class HistoricalDisplay {
     this.pins = undefined;
   }
 
+  suspend() {
+    this.release();
+    this.request++;
+    this.player?.stop();
+  }
+
   private send = (word: number) => {
-    if (this.id === 'altair8800') {
-      this.switches = word & 65535;
+    if (this.id === 'altair8800' && this.pins) {
+      senseSwitches.set(this.pins, { generation: this.pins.panelGeneration, value: word & 65535 });
       this.refresh();
     }
     this.root.dispatchEvent(new CustomEvent('panel-input', {
@@ -99,7 +109,7 @@ export class HistoricalDisplay {
     return value;
   }
 
-  private release = () => {
+  release = () => {
     if (!this.held.size) return;
     this.held.clear();
     this.send(0);
@@ -173,7 +183,8 @@ export class HistoricalDisplay {
       if (current !== this.request) return;
       if (!ok) throw new Error('The board could not load this image.');
       this.error = '';
-      this.fileName = file?.name ?? '';
+      if (this.pins && file) mediaNames.set(this.pins, file.name);
+      else if (this.pins) mediaNames.delete(this.pins);
     } catch (err) {
       if (current !== this.request) return;
       this.error = err instanceof Error ? err.message : 'Could not read the file.';
@@ -242,7 +253,7 @@ export class HistoricalDisplay {
           </div>` : nothing}
         </div>
         <div class="hist-pad">${buttons.map(k => this.pad(k))}</div>
-        <div class="hist-hint">${p.localMedia ? this.fileName || 'Local ROM' : hints[id]}</div>`;
+        <div class="hist-hint">${p.localMedia ? mediaNames.get(p) || 'Local ROM' : hints[id]}</div>`;
     }
     switch (id) {
       case 'apollo': return pulsePanel(p, bytes);
@@ -251,7 +262,10 @@ export class HistoricalDisplay {
       case 'ym2151': return scope(p, () => void this.play(bytes, p.peek('samples')));
       case 'pdp11': return teleprinter(p, bytes);
       case 'hp35': return calculator(p, bytes, this.send);
-      case 'altair8800': return frontPanel(p, bytes, this.switches, this.send);
+      case 'altair8800': {
+        const switches = senseSwitches.get(p);
+        return frontPanel(p, bytes, switches && switches.generation === p.panelGeneration ? switches.value : 0, this.send);
+      }
     }
   }
 
@@ -265,7 +279,7 @@ export class HistoricalDisplay {
     if (this.clock.sample(p.peek('cycles'), p.panelGeneration)) {
       this.picture = -1;
       this.held.clear();
-      this.switches = 0;
+      if (p.panelGeneration == null) senseSwitches.delete(p);
       this.player?.stop();
     }
     this.pins = p;

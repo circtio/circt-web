@@ -18,6 +18,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import {
   createStaticServer,
   openSettings,
+  selectProject,
   serverBaseUrl,
   waitForApple2Startup,
   waitForDefaultBin
@@ -373,15 +374,7 @@ async function loadRiscvRunner(page) {
     return sim.includes('Cycle 0');
   }, null, { timeout: 120000 });
 
-  // Now the dropdown should have the riscv option.
-  await page.waitForFunction(() => {
-    const select = document.querySelector('#runnerSelect');
-    if (!(select instanceof HTMLSelectElement)) return false;
-    return Array.from(select.options).some((opt) => opt.value === 'riscv');
-  }, null, { timeout: 30000 });
-
-  await page.selectOption('#runnerSelect', 'riscv');
-  await page.click('#loadRunnerBtn');
+  await selectProject(page, 'riscv');
 
   await page.waitForFunction(() => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';

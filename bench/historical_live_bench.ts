@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MIT
-// Run after bun run build:prod. Exercise real, visible System tabs, including
-// worker round trips, UI and display submission. No synthesized hardware input.
+// Run after bun run build:prod. Exercise the visible System tab or hardware
+// archive, including worker round trips, UI and display submission.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createStaticServer, serverBaseUrl } from '../test/integration/browser_test_harness';
-import { historicalExperiments } from '../app/components/processors/historical_models';
+import { historicalExperiments, historicalPanels } from '../app/components/processors/historical_models';
 import type { Historical } from '../app/components/processors/history';
 
 const defaults = ['atari2600', 'apollo', 'pdp1', 'i4004', 'ym2151', 'hp35', 'altair8800'] as const;
 const ids = (process.argv.length > 2 ? process.argv.slice(2) : defaults) as readonly Historical[];
 const speed = process.env.HISTORIC_SPEED ?? 'max';
+const view = process.env.HISTORIC_VIEW ?? 'system';
+assert(view === 'system' || view === 'archive', 'HISTORIC_VIEW must be system or archive');
 const duration = Number(process.env.HISTORIC_MS ?? 5000);
 const warmup = Number(process.env.HISTORIC_WARMUP_MS ?? 1000);
 assert(['normal', 'max'].includes(speed) && duration >= 500 && warmup >= 0);
@@ -59,8 +61,8 @@ function instrument() {
   const put = proto.putImageData;
   proto.putImageData = function(this: CanvasRenderingContext2D, ...args: unknown[]) {
     Reflect.apply(put, this, args);
-    if (!this.canvas.closest('[data-machine="atari2600"]')) return;
-    const metric = document.querySelector('[data-metric="frames"] strong');
+    const metric = this.canvas.closest('[data-machine]')?.querySelector('[data-metric="frames"] strong');
+    if (!metric) return;
     const frame = Number(metric?.textContent?.replaceAll(',', ''));
     if (frame > 0 && log.paints.at(-1)?.frame !== frame) log.paints.push({ time: performance.now(), frame });
   };
@@ -75,9 +77,21 @@ try {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(instrument);
-    const query = new URLSearchParams({ runner: id, demo: historicalExperiments[id].demo, speed });
-    await page.goto(serverBaseUrl(server) + '/?' + query);
-    await page.locator('[data-machine="' + id + '"]').waitFor();
+    const base = serverBaseUrl(server);
+    if (view === 'archive') {
+      // Hold a different project to exercise the independent preview worker.
+      // Discard automatic startup before measuring the selected speed.
+      await page.goto(base + '/?runner=riscv_pipeline#archive/' + id);
+      await page.locator('#archiveDisplay [data-machine="' + id + '"]').waitFor();
+      await page.click('#archiveReset');
+      await page.locator('#archiveClocks').filter({ hasText: /^0$/ }).waitFor();
+      await page.click(speed === 'normal' ? '#archiveNormal' : '#archiveMax');
+      await page.click('#archiveRun');
+    } else {
+      const query = new URLSearchParams({ runner: id, demo: historicalExperiments[id].demo, speed });
+      await page.goto(base + '/?' + query);
+      await page.locator('[data-machine="' + id + '"]').waitFor();
+    }
     await page.waitForFunction(ms => {
       const { start, ticks, finished } = window.historicLog;
       return finished || (start && ticks.length && ticks.at(-1)!.time - start >= ms);
@@ -87,7 +101,8 @@ try {
     if (log.finished === 'passed') {
       let prior = log.start;
       for (let i = 0; i < 3; i++) {
-        await page.locator('[data-machine][data-status="passed"] [data-toggle]').click();
+        const replayButton = view === 'archive' ? '#archiveRun' : '[data-machine][data-status="passed"] [data-toggle]';
+        await page.locator(replayButton).click();
         await page.waitForFunction(t => window.historicLog.start > t && window.historicLog.finished, prior);
         const replay = await page.evaluate(() => window.historicLog);
         assert.equal(replay.finished, 'passed');
@@ -119,11 +134,14 @@ try {
         'Every Atari frame in the sample must reach the canvas in order');
     }
     const rounded = (n: number) => +n.toFixed(3);
-    console.log(JSON.stringify({ id, speed, chromium: browser.version(), cycles, ms: rounded(elapsed),
+    console.log(JSON.stringify({ id, view, speed, chromium: browser.version(), cycles, ms: rounded(elapsed),
       boardHz: Math.round(cycles * 1000 / elapsed), replies: latencies.length,
       p95Ms: rounded(latencies[Math.floor(0.95 * latencies.length)]),
-      ...(id === 'atari2600' && { frames, fps: rounded(frames * 1000 / elapsed),
-        canvasFrames: paints.length, canvasFps: rounded(paints.length * 1000 / elapsed), drops }),
+      ...(id === 'psx' ? { displayStarts: frames, updatesPerSecond: rounded(frames * 1000 / elapsed),
+        canvasUpdates: paints.length, canvasUpdatesPerSecond: rounded(paints.length * 1000 / elapsed) }
+        : 'frames' in historicalPanels[id].widths && { frames, fps: rounded(frames * 1000 / elapsed),
+          canvasFrames: paints.length, canvasFps: rounded(paints.length * 1000 / elapsed) }),
+      ...(id === 'atari2600' && { drops }),
       ...(finite && { replayMs: repeats.map(rounded) }), finished }));
   }
 } finally {

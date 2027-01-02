@@ -76,7 +76,9 @@ test('simulator keeps the runner, clock controls and board accessible across vie
     await page.goto(baseUrl);
     await waitForApple2Startup(page);
     await inView(page, '#runBtn');
-    await inView(page, '#runnerSelect');
+    await inView(page, '#projectSearch');
+    await inView(page, '#currentProjectBtn');
+    await inView(page, '#settingsToggleBtn');
     await checkBoardLayout(page);
     await page.locator('#stepBtn').click();
     await page.waitForFunction(() => Number(document.querySelector('#cycleCount')?.textContent) > 0);
@@ -94,18 +96,18 @@ test('simulator keeps the runner, clock controls and board accessible across vie
     await page.setViewportSize({ width: 375, height: 812 });
     await page.locator('#controlsPanel').waitFor({ state: 'hidden' });
     await checkBoardLayout(page);
-    for (const selector of ['#runBtn', '#resetBtn', '#runnerSelect', '#sidebarToggleBtn']) {
+    for (const selector of ['#runBtn', '#resetBtn', '#currentProjectBtn', '#sidebarToggleBtn', '#settingsToggleBtn']) {
       await inView(page, selector);
     }
-    await page.locator('#sidebarToggleBtn').click();
+    await page.locator('#settingsToggleBtn').click();
     await inView(page, '#backendSelect');
     assert.equal(await page.getByRole('main').count(), 1);
     assert.equal(await page.locator('#tab-ioTab').evaluate(tab => !!tab.closest('[inert]')), true);
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#controlsPanel').isVisible(), false);
-    assert.equal(await page.evaluate(() => document.activeElement?.id), 'sidebarToggleBtn');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'settingsToggleBtn');
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.locator('#controlsPanel').waitFor();
+    await page.locator('#projectsPanel').waitFor();
     await page.close();
   });
 
@@ -188,7 +190,7 @@ test('trace setup, signal suggestions and breakpoints use the active model on a 
     await page.close();
   });
 
-test('the selected runner stays pending until Load and Follow PC finds the decoded instruction',
+test('the project search waits for Enter and Follow PC finds the decoded instruction',
   { timeout: 120000 }, async t => {
     const session = await startBrowserTest(t);
     if (!session) return;
@@ -196,11 +198,13 @@ test('the selected runner stays pending until Load and Follow PC finds the decod
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await page.goto(baseUrl);
     await waitForApple2Startup(page);
-    await page.selectOption('#runnerSelect', 'mos6502');
-    assert.equal(await page.getAttribute('#loadRunnerBtn', 'data-pending'), 'true');
+    await page.fill('#projectSearch', 'mos6502');
+    assert.equal(await page.getAttribute('#project-option-mos6502', 'aria-selected'), 'true');
+    assert.equal(await page.getAttribute('#currentProjectName', 'data-runner'), 'apple2');
     assert.match(await page.innerText('#runnerStatus'), /Apple II/);
-    await page.click('#loadRunnerBtn');
-    await page.locator('#loadRunnerBtn:enabled[data-pending=false]').waitFor();
+    await page.press('#projectSearch', 'Enter');
+    await page.locator('#currentProjectName[data-runner="mos6502"]').waitFor();
+    await page.locator('#projectSearch:enabled').waitFor();
     assert.match(await page.innerText('#runnerStatus'), /MOS 6502/);
     await page.click('.io-details summary');
     const pc = await page.locator('#apple2DebugBody tr').filter({ hasText: 'reg_pc' }).locator('td').last().innerText();

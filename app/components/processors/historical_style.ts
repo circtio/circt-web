@@ -208,6 +208,14 @@ export const HISTORY_STYLE = String.raw`
     background: #1c3e61; border-color: #406183; padding: .65em 1px; font-size: .97em;
   }
   .alt-commands button:last-child { grid-column: span 2; }
+  @container (height < 485px) {
+    /* Fit the taller instruments by tightening spacing, keeping labels and switches full size. */
+    .history-system:has(.altair, .agc-panel, .calculator) { --gap: 5px; padding-block: 6px; }
+    .agc-panel { gap: 6px; }
+    .calc-body { gap: 2px; }
+    .altair { padding-block: 7px; }
+    .altair .lamps { padding: .35em 0; }
+  }
   @container (width < 338px) {
     .history-system { --pad: 8px; --gap: 6px; }
     .hist-toolbar { gap: 1px; }
@@ -223,6 +231,5 @@ export const HISTORY_STYLE = String.raw`
   @container (height < 412px) {
     .history-system { --gap: 5px; padding-top: 6px; }
     .hist-stage:has(.calculator) { flex-basis: 278px; }
-    .calc-body { gap: 2px; }
   }
 `;

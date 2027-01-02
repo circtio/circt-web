@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ConsoleMessage, Page } from 'playwright';
 
-import { openSettings, startBrowserTest } from './browser_test_harness';
+import { openSettings, selectProject, startBrowserTest } from './browser_test_harness';
 
 type TerminalTextElement = Element & {
   dataset?: DOMStringMap;
@@ -50,24 +50,10 @@ function setupTestPage(page: Page) {
   return { pageErrors, consoleErrors };
 }
 
-async function waitForRunnerOption(page: Page, runnerId: string): Promise<void> {
-  await page.waitForFunction((id: string) => {
-    const select = document.querySelector('#runnerSelect');
-    if (!(select instanceof HTMLSelectElement)) {
-      return false;
-    }
-    return Array.from(select.options).some((opt) => opt.value === id);
-  }, runnerId, { timeout: 120000 });
-}
-
 async function loadRiscvRunnerOnCompiler(page: Page): Promise<void> {
-  await waitForRunnerOption(page, 'riscv');
-
   await page.selectOption('#backendSelect', 'compiler');
-  await page.dispatchEvent('#backendSelect', 'change');
 
-  await page.selectOption('#runnerSelect', 'riscv');
-  await page.click('#loadRunnerBtn');
+  await selectProject(page, 'riscv');
 
   await page.waitForFunction(() => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';
@@ -176,6 +162,7 @@ test('ghostty keyboard can interact with riscv uart shell', { timeout: 1_500_000
   await openSettings(page);
 
   await loadRiscvRunnerOnCompiler(page);
+  await openSettings(page);
 
   await stepUntilDisplayMatch(
     page,

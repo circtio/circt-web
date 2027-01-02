@@ -2,6 +2,7 @@ import { html, nothing, svg } from 'lit';
 import { isAo486Runner } from '../../ao486/preset';
 import { isProcessor } from '../../processors/experiments';
 import { isHistorical } from '../../processors/history';
+import { RUNNER_ORDER } from '../../runner/config/presets';
 import { historicalPanels } from '../../processors/historical_models';
 import { instruments } from '../../processors/instruments';
 import { eventTotal, systemComponents } from '../../ao486/system_activity';
@@ -224,7 +225,7 @@ export function activityPanel(snapshot: ActivitySnapshot, histories: History[], 
 }
 
 const galleryGroups = {
-  all: { name: 'All', entries: demos },
+  all: { name: 'All', entries: demos.filter(d => RUNNER_ORDER.includes(d.runner)) },
   history: { name: 'Historic', entries: demos.filter(d => isHistorical(d.runner)) },
   rom: {
     name: 'Game ROMs',

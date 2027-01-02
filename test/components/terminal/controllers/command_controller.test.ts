@@ -354,3 +354,21 @@ test('key pulses Game Boy inputs for simulated time, including across paused ste
   await controller.submitInput();
   assert.match(dom.terminalOutput.textContent, /Game Boy button/);
 });
+
+test('config addresses Settings independently of whether Projects is open', async () => {
+  const { controller, dom } = createControllerHarness();
+  const panel = { hidden: true };
+  Object.assign(dom, {
+    controlsPanel: panel,
+    settingsToggleBtn: { click() { panel.hidden = !panel.hidden; } }
+  });
+  assert.equal(await controller.executeCommand('config show'), 'config visible');
+  assert.equal(panel.hidden, false);
+  assert.equal(await controller.executeCommand('config show'), 'config visible');
+  assert.equal(panel.hidden, false);
+  assert.equal(await controller.executeCommand('config'), 'config hidden');
+  assert.equal(await controller.executeCommand('config toggle'), 'config visible');
+  assert.equal(await controller.executeCommand('config hide'), 'config hidden');
+  assert.equal(panel.hidden, true);
+  await assert.rejects(controller.executeCommand('config wrong'), /Usage: config/);
+});

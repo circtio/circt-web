@@ -88,10 +88,41 @@ export async function createStaticServer(rootDir: string,
 }
 
 export async function openSettings(page: Page) {
-  const toggle = page.locator('#sidebarToggleBtn:enabled');
-  await toggle.waitFor();
-  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  const toggle = page.locator('#settingsToggleBtn:enabled');
+  await toggle.waitFor({ state: 'attached', timeout: 120000 });
+  if (await toggle.getAttribute('aria-expanded') === 'false') {
+    // An open mobile drawer covers the toolbar and offers its own link.
+    if (await page.isVisible('[inert] #settingsToggleBtn')) await page.click('#projectSettingsBtn');
+    else await toggle.click();
+  }
   await page.locator('#controlsPanel').waitFor();
+}
+
+// A collapsed sidebar still participates in the same startup and load lock.
+export async function waitForProjectReady(page: Page) {
+  await page.locator('#projectSearch:enabled').waitFor({ state: 'attached', timeout: 120000 });
+}
+
+// Exercise the same autocomplete and single-click load as a user, including
+// when the previous selection left the sidebar on Settings or closed on mobile.
+export async function selectProject(page: Page, id: string) {
+  await waitForProjectReady(page);
+  // Ctrl+K belongs to the editor when a text field has focus. Use the
+  // sidebar controls so switching after editing a program works too.
+  if (await page.isVisible('#backToProjectsBtn')) await page.click('#backToProjectsBtn');
+  else if (!await page.isVisible('#projectSearch')) await page.click('#sidebarToggleBtn');
+  await page.locator('#projectSearch').fill(id);
+  await page.locator(`#project-option-${id}`).click();
+  await page.locator(`#ioTab[data-runner="${id}"]`).waitFor({ state: 'attached', timeout: 120000 });
+  await waitForProjectReady(page);
+}
+
+// Reselecting a running project keeps its current machine. Use the explicit
+// Settings action when testing a fresh boot or recovery after a failed load.
+export async function reloadProject(page: Page) {
+  await openSettings(page);
+  await page.click('#loadRunnerBtn');
+  await waitForProjectReady(page);
 }
 
 // The default Apple II preset loads on startup. The status element exists
@@ -100,7 +131,7 @@ export async function waitForApple2Startup(page: Page): Promise<void> {
   await page.waitForFunction(() => {
     const status = document.querySelector('#runnerStatus')?.textContent || '';
     return status.includes('Apple II')
-      && !!document.querySelector('#runnerSelect:enabled')
+      && !!document.querySelector('#projectSearch:enabled')
       && !!document.querySelector('#loadRunnerBtn:enabled');
   }, null, { timeout: 120000 });
 }

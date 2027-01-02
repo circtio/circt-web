@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { buildMedia, writeMedia } from "./tools/ao486/media";
 import { mediaPath } from "./app/components/ao486/media";
 import { workspaceRoot } from "./tools/paths";
-import { mediaFallbacks } from "./tools/bundled_simulators";
+import { mediaFallbacks, missingProjects } from "./tools/bundled_simulators";
 
 const isProduction = process.env.NODE_ENV === "production";
 const webRoot = import.meta.dir;
@@ -77,6 +77,7 @@ const result = await Bun.build({
   define: {
     "process.env.NODE_ENV": JSON.stringify(isProduction ? "production" : "development"),
     "__CIRCT_MEDIA_FALLBACKS__": JSON.stringify(mediaFallbacks(webRoot)),
+    "__CIRCT_MISSING_PROJECTS__": JSON.stringify(missingProjects(webRoot)),
   },
 });
 

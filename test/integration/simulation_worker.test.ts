@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { counterIr } from '../fixtures/counter_ir';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
-import { openSettings, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { openSettings, reloadProject, selectProject, startBrowserTest, waitForApple2Startup, waitForProjectReady } from './browser_test_harness';
 
 interface ClockProbe {
   pageMachines: number;
@@ -122,7 +122,10 @@ test('Apple II initializes and clocks its WASM only in a simulation worker', { t
     await held;
     await route.continue();
   });
-  const controls = page.locator('#terminalToggleBtn, #sidebarToggleBtn, .tab-btn, #runnerSelect, #backendSelect, #loadRunnerBtn');
+  const controls = page.locator([
+    '#terminalToggleBtn', '#sidebarToggleBtn', '#settingsToggleBtn', '#projectSearch',
+    '#openHardwareArchiveBtn', '.tab-btn', '#runnerSelect', '#backendSelect', '#loadRunnerBtn'
+  ].join(', '));
   const request = page.waitForRequest('**/simulation_worker.js');
   try {
     await page.goto(session.baseUrl + '/index.html', { waitUntil: 'domcontentloaded' });
@@ -175,7 +178,7 @@ test('Apple II initializes and clocks its WASM only in a simulation worker', { t
   await page.evaluate(() => window.crashMachine());
   await page.click('#runBtn');
   assert.match(await page.innerText('#simStatus'), /worker stopped.*Reload.*injected/);
-  await page.click('#loadRunnerBtn');
+  await reloadProject(page);
   await page.waitForFunction(() => window.clockProbe.modules.length === 2);
   await waitForApple2Startup(page);
   await openSettings(page);
@@ -184,8 +187,8 @@ test('Apple II initializes and clocks its WASM only in a simulation worker', { t
   await page.evaluate(() => { window.clockProbe.hold = true; });
   await page.click('#runBtn');
   await page.waitForFunction(() => !!window.releaseClock);
-  await page.selectOption('#runnerSelect', 'cpu');
-  await page.click('#loadRunnerBtn');
+  await selectProject(page, 'cpu');
+  await openSettings(page);
   await page.waitForFunction(() => window.clockProbe.modules.length === 3 &&
     !!document.querySelector('#loadRunnerBtn:enabled') &&
     document.querySelector('#runnerStatus')?.textContent?.includes('CPU8'));
@@ -223,15 +226,17 @@ test('manual IR breaks on the first matching edge and exports that trace from th
   await observeClocks(page);
   await page.goto(session.baseUrl + '/index.html', { waitUntil: 'domcontentloaded' });
   await waitForApple2Startup(page);
-  await openSettings(page);
-  await page.selectOption('#runnerSelect', 'generic');
+  await selectProject(page, 'generic');
+  await page.locator('#irJson').waitFor();
   assert.equal(await page.inputValue('#backendSelect'), 'interpreter');
   assert.deepEqual(await page.locator('#backendSelect option:enabled').evaluateAll(
     options => options.map(node => (node as HTMLOptionElement).value)
   ), ['interpreter']);
   await page.fill('#irJson', counterIr);
-  await page.click('#loadRunnerBtn');
-  await page.waitForFunction(() => window.clockProbe.modules.length === 2 &&
+  // Opening Custom design starts its sample. The user's IR must replace
+  // that worker, without running either image on the UI thread.
+  await page.click('#initBtn');
+  await page.waitForFunction(() => window.clockProbe.machines.length === 3 &&
     !!document.querySelector('#loadRunnerBtn:enabled') &&
     document.querySelector('#runnerStatus')?.textContent?.includes('Custom design'));
   await page.click('#tab-vcdTab');
@@ -252,7 +257,7 @@ test('manual IR breaks on the first matching edge and exports that trace from th
   const values = vcd.split('\n').filter(row => row.startsWith('b') && row.trim().endsWith(' ' + q[1]));
   assert.match(values.at(-1) || '', /^b0*11\s/);
   const probe = await page.evaluate(() => window.clockProbe);
-  assert.deepEqual(probe.modules, ['compiler', 'interpreter']);
+  assert.deepEqual(probe.modules, ['compiler', 'interpreter', 'interpreter']);
   assert.equal(probe.pageClocks, 0);
 });
 
@@ -271,7 +276,15 @@ test('all supported resident presets use their own backend in a worker', { timeo
   };
   let loaded = 1;
   for (const [runner, kind] of Object.entries(machines)) {
-    await page.selectOption('#runnerSelect', runner);
+    // Apple II is the startup project. Every other selection boots a worker
+    // before the user can choose another supported backend in Settings.
+    if (runner !== 'apple2') {
+      await selectProject(page, runner);
+      await openSettings(page);
+      const probe = await page.evaluate(() => window.clockProbe);
+      assert.equal(probe.machines.length, ++loaded, runner);
+      assert.equal(probe.machines.at(-1), kind, runner);
+    }
     const expected = ['interpreter', 'compiler'];
     if (kind === 'apple2' || kind === 'riscv') expected.push('arcilator', 'verilator');
     assert.deepEqual(await page.locator('#backendSelect option:enabled').evaluateAll(
@@ -279,9 +292,9 @@ test('all supported resident presets use their own backend in a worker', { timeo
     ), expected, runner);
     for (const backend of expected) {
       // Changing the backend also loads the selected design.
-      if (await page.inputValue('#backendSelect') === backend) await page.click('#loadRunnerBtn');
+      if (await page.inputValue('#backendSelect') === backend) await reloadProject(page);
       else await page.selectOption('#backendSelect', backend);
-      await page.waitForFunction(() => !!document.querySelector('#loadRunnerBtn:enabled'), null, { timeout: 90000 });
+      await waitForProjectReady(page);
       const label = runner + ' / ' + backend;
       assert.match(await page.innerText('#backendStatus'), /worker/, label);
       await step(page, 19);
@@ -307,7 +320,7 @@ test('Game Boy resets, steps and checks breakpoints in workers on every backend'
   const panel = page.locator('rhdl-gameboy');
   for (const backend of ['verilator', 'compiler', 'arcilator', 'interpreter']) {
     if (backend !== 'verilator') await page.selectOption('#backendSelect', backend);
-    await page.waitForSelector('#loadRunnerBtn:enabled');
+    await waitForProjectReady(page);
     await panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
     await page.click('#resetBtn');
     await panel.getByRole('button', { name: 'Resume' }).waitFor();

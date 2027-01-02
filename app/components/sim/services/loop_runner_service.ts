@@ -402,7 +402,7 @@ export function createSimLoopRunnerService({
     if (state.running && isCurrent(clock)) runFrame();
   }
 
-  async function stepSimulation(mode?: 'instruction') {
+  async function stepSimulation(mode?: 'instruction' | 'clock') {
     const sim = runtime.sim;
     if (!sim || stepping) {
       return;
@@ -412,7 +412,7 @@ export function createSimLoopRunnerService({
     // A bounded request also lets the user reset or send input between tries.
     const instruction = mode === 'instruction';
     if (instruction && !runtime.program?.sourceMap) return;
-    const ticks = instruction ? instructionClockLimit : parseStepTickCount(dom.stepTicks?.value);
+    const ticks = instruction ? instructionClockLimit : mode === 'clock' ? 1 : parseStepTickCount(dom.stepTicks?.value);
     const board = runtime.gameboy;
     const generation = board?.generation;
     if (board?.canDebug && !state.running) board.stopPlayback();

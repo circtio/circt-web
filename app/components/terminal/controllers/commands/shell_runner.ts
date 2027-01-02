@@ -19,16 +19,17 @@ export async function handleShellRunnerCommand({ cmd, tokens, context }: unknown
 
   if (cmd === 'config') {
     const mode = String(tokens[0] || 'toggle').toLowerCase();
-    if (mode === 'toggle') {
-      actions.setSidebarCollapsed(!state.sidebarCollapsed);
-    } else {
-      const desired = parseBooleanToken(mode);
-      if (desired == null) {
-        throw new Error('Usage: config <show|hide|toggle>');
-      }
-      actions.setSidebarCollapsed(!desired);
+    // Projects may be visible while Settings is closed. Use the same toggle
+    // as the toolbar so closing Settings restores the previous panel.
+    const settings = dom.settingsToggleBtn && dom.controlsPanel;
+    const visible = settings ? !settings.hidden : !state.sidebarCollapsed;
+    const desired = mode === 'toggle' ? !visible : parseBooleanToken(mode);
+    if (desired == null) throw new Error('Usage: config <show|hide|toggle>');
+    if (desired !== visible) {
+      if (settings) dom.settingsToggleBtn.click();
+      else actions.setSidebarCollapsed(!desired);
     }
-    return `config ${state.sidebarCollapsed ? 'hidden' : 'visible'}`;
+    return desired ? 'config visible' : 'config hidden';
   }
 
   if (cmd === 'terminal') {

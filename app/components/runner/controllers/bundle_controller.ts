@@ -46,10 +46,12 @@ export function createRunnerBundleLoader({
       explorerJson = (await fetchTextAsset(preset.explorerIrPath, `${preset.label} hierarchical IR`, fetchImpl)).trim();
     }
 
-    if (dom.irJson) {
-      dom.irJson.value = simJson;
+    // The archive may prepare a different design while a hand-edited
+    // project is still open. Only committing a project changes the editor.
+    if (!options.preview) {
+      if (dom.irJson) dom.irJson.value = simJson;
+      resetComponentExplorerState();
     }
-    resetComponentExplorerState();
 
     let explorerMeta = null;
     if (explorerJson) {
@@ -92,3 +94,5 @@ export function createRunnerBundleLoader({
     loadRunnerIrBundle
   };
 }
+
+export type RunnerBundle = Awaited<ReturnType<ReturnType<typeof createRunnerBundleLoader>['loadRunnerIrBundle']>>;

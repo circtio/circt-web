@@ -165,7 +165,7 @@ export interface SimDomainController {
   refreshStatus(): void;
   initializeSimulator(options?: Record<string, unknown>): Promise<unknown>;
   initializeTrace(options?: Record<string, unknown>): void;
-  step(mode?: 'instruction'): Promise<void>;
+  step(mode?: 'instruction' | 'clock'): Promise<void>;
   runFrame(): void;
   resetThroughputSampling(): void;
   drainTrace(): void;

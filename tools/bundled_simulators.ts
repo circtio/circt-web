@@ -19,6 +19,14 @@ function nonEmptyFile(path: string): boolean {
   return stat !== undefined && stat.isFile() && stat.size > 0;
 }
 
+// Without web:generate the fixed boards and RV32 pipeline still ship.
+// Never advertise a generated project based on a stale copy in dist/.
+export function missingProjects(web: string) {
+  return Object.values(GENERATED_RUNNER_PRESETS)
+    .filter(p => !nonEmptyFile(resolve(web, p.simIrPath)) || !nonEmptyFile(resolve(web, p.explorerIrPath)))
+    .map(p => p.id);
+}
+
 // Select built-in examples only where a board lacks default media. Always
 // inspect the source tree so an old copy in dist cannot change the decision.
 export function mediaFallbacks(web: string): string[] {

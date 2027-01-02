@@ -142,6 +142,8 @@ export class ProcessorDisplay {
 
   constructor(private root: HTMLElement, private source: HTMLAnchorElement, private assembly: HTMLAnchorElement) {}
 
+  release() { this.history?.suspend(); }
+
   dispose() {
     this.history?.dispose();
     this.history = undefined;

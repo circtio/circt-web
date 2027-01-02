@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { chromium, type Page } from 'playwright';
 import { scenes } from '../app/components/gameboy/lib/checkpoints';
 import type { GameBoySession } from '../app/components/gameboy/lib/session';
-import { createStaticServer, serverBaseUrl } from '../test/integration/browser_test_harness';
+import { createStaticServer, openSettings, serverBaseUrl, waitForProjectReady } from '../test/integration/browser_test_harness';
 
 const dotsPerFrame = 456 * 154;
 const samples = Number(process.argv[2] || 3);
@@ -18,7 +18,7 @@ async function measure(page: Page, backend: string) {
   const panel = page.locator('rhdl-gameboy');
   if (await page.inputValue('#backendSelect') !== backend) {
     await page.selectOption('#backendSelect', backend);
-    await page.locator('#loadRunnerBtn:enabled').waitFor({ state: 'attached' });
+    await waitForProjectReady(page);
   }
   await panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
   await panel.locator('select').selectOption('level1');
@@ -113,6 +113,7 @@ try {
     page.setDefaultTimeout(120000);
     await page.goto(serverBaseUrl(server) + '/index.html?runner=gameboy', { waitUntil: 'domcontentloaded' });
     await page.locator('rhdl-gameboy').getByRole('button', { name: 'Pause', exact: true }).waitFor();
+    await openSettings(page);
     assert.equal(await page.inputValue('#backendSelect'), 'verilator');
     const reference = await measure(page, 'verilator');
     for (const backend of ['arcilator', 'compiler']) {

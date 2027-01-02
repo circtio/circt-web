@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { startBrowserTest, waitForApple2Startup, waitForProjectReady } from './browser_test_harness';
 
 test('Hierarchy navigates board, CPU, execution unit and the actual HDL without leaving the simulator', { timeout: 90000 }, async t => {
   const session = await startBrowserTest(t);
@@ -90,7 +90,7 @@ test('System drills into DDR pins and the same CPU blocks and links directly to 
     if (!session) return;
     const page = await session.browser.newPage({ viewport: { width: 1340, height: 860 } });
     await page.goto(session.baseUrl + '/?runner=ao486&demo=dos');
-    await page.waitForSelector('#loadRunnerBtn:enabled');
+    await waitForProjectReady(page);
     assert.ok(await page.locator('#systemViews input[value=diagram]').isChecked());
     const map = page.locator('#systemMap');
     const diagram = page.locator('#systemDiagram');

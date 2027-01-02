@@ -41,27 +41,24 @@
   </head>
   <body>
     <rhdl-app-shell id="appShell" class="app-shell controls-collapsed">
+      <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+        <symbol id="gearIcon" viewBox="0 0 24 24">
+          <path d="M10.4 2h3.2l.6 2.5 1.6.7L18 3.9 20.1 6l-1.3 2.2.7 1.6 2.5.6v3.2l-2.5.6-.7 1.6 1.3 2.2-2.1 2.1-2.2-1.3-1.6.7-.6 2.5h-3.2l-.6-2.5-1.6-.7L6 20.1 3.9 18l1.3-2.2-.7-1.6-2.5-.6v-3.2l2.5-.6.7-1.6L3.9 6 6 3.9l2.2 1.3 1.6-.7z"/>
+          <circle cx="12" cy="12" r="3.5"/>
+        </symbol>
+        <symbol id="sidebarIcon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+      </svg>
       <header class="workspace-header">
-        <div class="workspace-brand">
-          <button id="sidebarToggleBtn" disabled class="toolbar-icon-btn" type="button" aria-controls="controlsPanel"
-            aria-expanded="false" aria-label="Show settings" title="Show settings"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
-          <h1><a href="https://circt.io/" title="CIRCT home">
-            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 42 40" xmlns="http://www.w3.org/2000/svg" fill="none">
-              <g stroke="currentColor" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round">
-                <path d="M35 4H13L3 14v12l10 10h22"/>
-                <path d="M30 12H16l-5 5v6l5 5h14M19 20h18"/>
-              </g>
-              <g fill="currentColor">
-                <circle cx="35" cy="4" r="3.5"/><circle cx="35" cy="36" r="3.5"/>
-                <circle cx="30" cy="12" r="3.5"/><circle cx="30" cy="28" r="3.5"/>
-                <circle cx="37" cy="20" r="3.5"/>
-              </g>
-            </svg>
-            CIRCT</a><span>Simulator</span></h1>
-        </div>
-        <div class="runner-picker">
-          <select id="runnerSelect" aria-label="Runner" disabled></select>
-          <button id="loadRunnerBtn" title="Load the selected runner" disabled>Load</button>
+        <h1 class="simulator-title">CIRCT Simulator</h1>
+        <div class="current-project">
+          <button id="sidebarToggleBtn" disabled class="toolbar-icon-btn" type="button" aria-controls="projectsPanel"
+            aria-expanded="false" aria-label="Open projects" title="Open projects"><svg aria-hidden="true" class="ui-icon"><use href="#sidebarIcon"/></svg></button>
+          <button id="currentProjectBtn" class="toolbar-icon-btn" disabled type="button" aria-controls="projectSearch" title="Search projects">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><path d="M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>
+            <span id="currentProjectName">Loading…</span>
+          </button>
+          <!-- Compatibility with the runner controller, terminal and automation. -->
+          <select id="runnerSelect" aria-label="Runner" hidden disabled></select>
         </div>
         <div class="transport" role="group" aria-label="Simulation controls">
           <button id="runBtn"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><path d="M6 4.5v15l13-7.5z" fill="currentColor"/></svg>Run</button>
@@ -75,93 +72,144 @@
           <option value="max">Max</option>
         </select>
         <div class="execution">
+          <span id="achievedSpeed" title="Measured simulation speed"></span>
           <span id="executionState" role="status">Loading</span>
           <span class="cycle-label">Cycle <span id="cycleCount">0</span></span>
         </div>
-        <span id="achievedSpeed" title="Measured simulation speed"></span>
         <button id="terminalToggleBtn" disabled class="toolbar-icon-btn" type="button" aria-controls="terminalPanel"
           aria-expanded="false" aria-label="Show terminal" title="Show terminal"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="m6 9 3 3-3 3m6 0h5"/></svg><span>Terminal</span></button>
+        <button id="settingsToggleBtn" disabled class="toolbar-icon-btn" type="button" aria-controls="controlsPanel" aria-expanded="false"
+          aria-label="Settings" title="Settings" aria-keyshortcuts="Control+, Meta+,"><svg class="ui-icon" aria-hidden="true"><use href="#gearIcon"/></svg><span>Settings</span></button>
       </header>
 
       <div id="settingsBackdrop" aria-hidden="true"></div>
-      <aside id="controlsPanel" class="panel controls" aria-label="Simulator settings">
-        <div class="settings-heading">
-          <h2>Settings</h2>
-          <button id="closeSettingsBtn" type="button" aria-label="Close settings"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+      <aside class="workspace-sidebar" id="workspaceSidebar" aria-label="Simulator sidebar">
+        <div class="workspace-brand">
+          <a href="https://circt.io/" title="CIRCT home">
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 42 40" xmlns="http://www.w3.org/2000/svg" fill="none">
+              <g stroke="currentColor" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M35 4H13L3 14v12l10 10h22"/>
+                <path d="M30 12H16l-5 5v6l5 5h14M19 20h18"/>
+              </g>
+              <g fill="currentColor">
+                <circle cx="35" cy="4" r="3.5"/><circle cx="35" cy="36" r="3.5"/>
+                <circle cx="30" cy="12" r="3.5"/><circle cx="30" cy="28" r="3.5"/>
+                <circle cx="37" cy="20" r="3.5"/>
+              </g>
+            </svg>
+            CIRCT</a><span>Simulator</span>
         </div>
-
-        <section>
-          <h2><label for="backendSelect">Backend</label></h2>
-          <div class="row">
-            <select id="backendSelect" disabled>
-              <option value="interpreter" selected>Interpreter (WASM)</option>
-              <option value="jit">JIT (WASM)</option>
-              <option value="compiler">Compiler AOT (WASM)</option>
-              <option value="arcilator">Arcilator CIRCT (WASM)</option>
-            </select>
+        <section id="projectsPanel" aria-labelledby="projectsTitle">
+          <div class="projects-heading">
+            <h2 id="projectsTitle">Projects</h2>
+            <button id="closeProjectsBtn" type="button" disabled aria-label="Close projects" title="Close projects">
+              <svg aria-hidden="true" class="ui-icon"><use href="#sidebarIcon"/></svg>
+            </button>
           </div>
-          <p id="runnerStatus" class="status">Loading runner…</p>
-          <p id="backendStatus" class="status">Backend: compiler</p>
+          <div class="project-search">
+            <svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+            <input id="projectSearch" disabled type="text" role="combobox" aria-label="Search projects" placeholder="Search projects"
+              autocomplete="off" autocapitalize="none" spellcheck="false" aria-autocomplete="list" aria-expanded="true"
+              aria-controls="projectList" aria-keyshortcuts="Control+K Meta+K">
+            <kbd id="searchShortcut" aria-hidden="true"></kbd>
+            <button id="clearProjectSearch" hidden type="button" aria-label="Clear search">
+              <svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg>
+            </button>
+          </div>
+          <button id="openHardwareArchiveBtn" type="button" disabled>
+            <svg aria-hidden="true" class="ui-icon" viewBox="0 0 24 24"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/></svg>
+            Hardware archive
+            <svg aria-hidden="true" class="ui-icon" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+          </button>
+          <div id="projectList" role="listbox" aria-label="Available projects"></div>
+          <p id="projectNotice" role="status" hidden></p>
+          <button id="projectSettingsBtn" class="sidebar-link" disabled type="button" aria-controls="controlsPanel">
+            <svg aria-hidden="true" class="ui-icon"><use href="#gearIcon"/></svg>Settings <kbd id="settingsShortcut" aria-hidden="true"></kbd>
+          </button>
         </section>
-
-        <section id="irSourceSection">
-          <h2>IR source</h2>
-          <div class="row wrap">
-            <select id="sampleSelect" aria-label="IR sample"></select>
-            <button id="loadSampleBtn">Load sample</button>
-            <input id="irFileInput" aria-label="Load IR file" type="file" accept=".rhdp,.json" />
+        <section id="controlsPanel" class="panel controls" aria-label="Simulator settings" hidden>
+          <div class="settings-heading">
+            <h2>Settings</h2>
+            <button id="closeSettingsBtn" type="button" title="Close settings (Esc)" aria-label="Close settings"><svg aria-hidden="true" viewBox="0 0 24 24" class="ui-icon"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
           </div>
-          <textarea id="irJson" aria-label="IR source" spellcheck="false" placeholder="Open a saved .rhdp plan or paste legacy RHDL JSON"></textarea>
-          <button id="initBtn" class="full">Initialize simulator</button>
+
+          <section>
+            <h2><label for="backendSelect">Backend</label></h2>
+            <div class="row">
+              <select id="backendSelect" disabled>
+                <option value="interpreter" selected>Interpreter (WASM)</option>
+                <option value="jit">JIT (WASM)</option>
+                <option value="compiler">Compiler AOT (WASM)</option>
+                <option value="arcilator">Arcilator CIRCT (WASM)</option>
+              </select>
+            </div>
+            <button id="loadRunnerBtn" type="button" disabled title="Reload the project using the selected backend">Reload project</button>
+            <p id="runnerStatus" class="status">Loading runner…</p>
+            <p id="backendStatus" class="status">Backend: compiler</p>
+          </section>
+
+          <section id="irSourceSection">
+            <h2>IR source</h2>
+            <div class="row wrap">
+              <select id="sampleSelect" aria-label="IR sample"></select>
+              <button id="loadSampleBtn">Load sample</button>
+              <input id="irFileInput" aria-label="Load IR file" type="file" accept=".rhdp,.json" />
+            </div>
+            <textarea id="irJson" aria-label="IR source" spellcheck="false" placeholder="Open a saved .rhdp plan or paste legacy RHDL JSON"></textarea>
+            <button id="initBtn" class="full">Initialize simulator</button>
+          </section>
+
+          <section>
+            <h2>Simulation</h2>
+            <div class="row">
+              <label for="clockSignal">Clock</label>
+              <select id="clockSignal"></select>
+            </div>
+            <div class="row">
+              <label for="stepTicks">Step size</label>
+              <input id="stepTicks" type="number" min="1" value="1" />
+            </div>
+            <div class="row">
+              <label for="runBatch">Cycles per frame</label>
+              <input id="runBatch" type="number" min="1" value="20000" />
+            </div>
+            <div class="row">
+              <label for="uiUpdateCycles">UI interval (cycles)</label>
+              <input id="uiUpdateCycles" type="number" min="1" value="20000" />
+            </div>
+            <p id="simStatus" class="status">WASM not initialized</p>
+          </section>
+
+          <section class="trace-settings">
+            <h2>Trace</h2>
+            <div class="row wrap">
+              <button id="traceStartBtn">Start</button>
+              <button id="traceStopBtn">Stop</button>
+              <button id="traceClearBtn">Clear</button>
+              <button id="downloadVcdBtn">Save VCD</button>
+            </div>
+            <p id="traceStatus" class="status">Trace disabled</p>
+            <button id="viewWaveformsBtn" type="button" class="text-action">Open waveforms →</button>
+          </section>
+
+          <section>
+            <h2><label for="themeSelect">Theme</label></h2>
+            <div class="row">
+              <select id="themeSelect">
+                <option value="shenzhen" selected>Dark</option>
+                <option value="original">Light</option>
+              </select>
+            </div>
+          </section>
+
+          <div class="settings-links">
+            <a href="https://circt.io/docs/" target="_blank" rel="noopener">Documentation ↗</a>
+            <a href="https://github.com/circtio/circt-web" target="_blank" rel="noopener">GitHub ↗</a>
+          </div>
         </section>
-
-        <section>
-          <h2>Simulation</h2>
-          <div class="row">
-            <label for="clockSignal">Clock</label>
-            <select id="clockSignal"></select>
-          </div>
-          <div class="row">
-            <label for="stepTicks">Step size</label>
-            <input id="stepTicks" type="number" min="1" value="1" />
-          </div>
-          <div class="row">
-            <label for="runBatch">Cycles per frame</label>
-            <input id="runBatch" type="number" min="1" value="20000" />
-          </div>
-          <div class="row">
-            <label for="uiUpdateCycles">UI interval (cycles)</label>
-            <input id="uiUpdateCycles" type="number" min="1" value="20000" />
-          </div>
-          <p id="simStatus" class="status">WASM not initialized</p>
-        </section>
-
-        <section class="trace-settings">
-          <h2>Trace</h2>
-          <div class="row wrap">
-            <button id="traceStartBtn">Start</button>
-            <button id="traceStopBtn">Stop</button>
-            <button id="traceClearBtn">Clear</button>
-            <button id="downloadVcdBtn">Save VCD</button>
-          </div>
-          <p id="traceStatus" class="status">Trace disabled</p>
-          <button id="viewWaveformsBtn" type="button" class="text-action">Open waveforms →</button>
-        </section>
-
-        <section>
-          <h2><label for="themeSelect">Theme</label></h2>
-          <div class="row">
-            <select id="themeSelect">
-              <option value="shenzhen" selected>Dark</option>
-              <option value="original">Light</option>
-            </select>
-          </div>
-        </section>
-
-        <div class="settings-links">
-          <a href="https://circt.io/docs/" target="_blank" rel="noopener">Documentation ↗</a>
-          <a href="https://github.com/circtio/circt-web" target="_blank" rel="noopener">GitHub ↗</a>
-        </div>
+        <button id="backToProjectsBtn" class="sidebar-link" hidden type="button" aria-controls="projectsPanel">
+          <svg aria-hidden="true" class="ui-icon" viewBox="0 0 24 24"><path d="M20 12H4m6 6-6-6 6-6"/></svg>Back to Projects
+        </button>
       </aside>
 
       <main class="panel viewer">
@@ -517,7 +565,7 @@
             <details class="program-guide">
               <summary id="programHint">Click a line number to set a breakpoint</summary>
               <p id="programHelp"></p>
-              <p>Build assembles your source. Load into memory replaces the running program and pauses the machine. In the source, press F9 to toggle a breakpoint or F10 for the next mapped instruction. Run continues to the next stop. Reset restarts your program. Load in the header restores the demo.</p>
+              <p>Build assembles your source. Load into memory replaces the running program and pauses the machine. In the source, press F9 to toggle a breakpoint or F10 for the next mapped instruction. Run continues to the next stop. Reset restarts your program. Choose Reload project in Settings to restore the demo.</p>
               <p>Click a source map row to go to its line. Select the source, binary or map filename to download it. Edits stay in this tab and are excluded from shared links.</p>
             </details>
           </div>
@@ -547,6 +595,7 @@
       <dialog id="demoGallery" aria-label="Hardware demonstrations"></dialog>
       <div id="shareStatus" role="status" hidden></div>
     </rhdl-app-shell>
+    <div id="hardwareArchive" hidden></div>
 
     <script type="module" src="./app/main.ts"></script>
   </body>

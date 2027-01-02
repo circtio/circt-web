@@ -3,10 +3,6 @@ export const OVERVIEW_STYLE = String.raw`
   #componentTab > rhdl-hierarchy { flex: 1; width: 100%; min-width: 0; }
   #systemDiagramPanel { min-width: 0; }
   #systemDiagram { height: var(--panel-height); }
-  .workspace-header { gap: clamp(8px, 1.15vw, 20px); }
-  .workspace-brand { min-width: auto; }
-  #runSpeed { flex: none; width: 88px; min-height: 35px; }
-  #achievedSpeed { min-width: 9ch; font: 500 12px/1.5 var(--mono); color: var(--muted); text-align: right; }
   .viewer { position: relative; container-type: inline-size; --inset-width: min(260px, 44cqw); }
   .viewer-header, .view-actions, .view-actions button, .board-heading, .io-keyboard-panel, .io-toggle-row,
   .activity-toggle, .map-info, #exploreBlock, .metrics-title, .metric-label, .gallery-header, .inset-tools {
@@ -494,7 +490,7 @@ export const OVERVIEW_STYLE = String.raw`
   }
 
   .app-shell.presenting { grid-template-columns: minmax(0,1fr); width: 100%; background: var(--bg-0); }
-  .presenting :is(#controlsPanel,#settingsBackdrop,#sidebarToggleBtn,#terminalPanel,#terminalToggleBtn,.io-details) { display: none; }
+  .presenting :is(#terminalPanel,.io-details) { display: none; }
   .presenting .viewer { grid-area: 2 / 1; }
   .presenting #ioTab { --panel-height: max(396px, calc(100dvh - 295px)); }
   .presenting #presentView { border-color: var(--accent); }
@@ -606,47 +602,5 @@ export const OVERVIEW_STYLE = String.raw`
     .map-info { flex-wrap: wrap; }
     #ioTab .io-toggle-row { gap: 5px; }
     #ioTab .toggle-pill { font-size: 10px; gap: 3px; }
-  }
-  @media (min-width: 901px) and (max-width: 1120px) {
-    .workspace-brand h1 span { display: none; }
-    .workspace-header button { padding-inline: 7px; }
-    .workspace-header { gap: 8px; }
-    .workspace-header #sidebarToggleBtn { margin-right: 0; }
-    .workspace-header .transport .ui-icon { display: none; }
-    .runner-picker { max-width: 255px; }
-  }
-  @media (max-width: 900px) {
-    .workspace-header {
-      display: grid;
-      grid-template-columns: minmax(0,1fr) auto auto auto;
-      grid-template-areas: 'brand status rate terminal' 'runner buttons buttons speed';
-      gap: 7px 10px;
-    }
-    .workspace-brand { grid-area: brand; }
-    .execution { grid-area: status; }
-    #achievedSpeed { grid-area: rate; }
-    #terminalToggleBtn { grid-area: terminal; justify-self: end; }
-    .runner-picker { grid-area: runner; }
-    .workspace-header .transport { grid-area: buttons; }
-    #runSpeed { grid-area: speed; }
-  }
-  @media (max-width: 720px) {
-    .workspace-header {
-      grid-template-columns: minmax(0,1fr) auto auto auto;
-      grid-template-areas: 'brand status rate terminal' 'runner runner runner speed' 'buttons buttons buttons buttons';
-    }
-    .workspace-header .transport button { flex: 1; }
-    #runSpeed { justify-self: end; grid-column: 3 / -1; }
-    .workspace-header .runner-picker { margin-right: 50px; }
-  }
-  @media (max-width: 540px) {
-    .workspace-brand h1 span { display: none; }
-    .workspace-header { gap: 6px; }
-    .workspace-header .workspace-brand { gap: 4px; }
-    #achievedSpeed { font-size: 10px; min-width: 6ch; }
-  }
-  @media (max-width: 390px) {
-    .workspace-brand h1 a svg { display: none; }
-    .execution .cycle-label { font-size: 10px; }
   }
 `;
