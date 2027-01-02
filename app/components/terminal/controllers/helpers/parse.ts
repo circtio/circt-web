@@ -70,8 +70,6 @@ export function terminalHelpText() {
     'Commands:',
     '  help',
     '  status',
-    '  irb|mirb <ruby-code>  (run one-shot via mirb)',
-    '  mirb                  (start interactive mirb session)',
     '  config <show|hide|toggle>',
     '  terminal <show|hide|toggle|clear>',
     '  terminal uart <on|off|toggle|status>  (Ctrl+U exits passthrough)',

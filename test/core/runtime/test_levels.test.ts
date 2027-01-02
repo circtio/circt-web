@@ -6,20 +6,19 @@ import { join } from 'node:path';
 import { createStaticServer, serverBaseUrl } from '../../integration/browser_test_harness';
 import { excludedBrowserTests } from '../../scripts/test_levels';
 
-test('medium omits only xv6 shell boots and unavailable mruby cases', () => {
+test('medium omits only xv6 shell boots', () => {
   const shells = ['riscv_ghostty_uart_shell.test.ts', 'riscv_wasm_shell_boot.test.ts'];
-  const mruby = ['terminal_mirb.test.ts'];
   assert.deepEqual(excludedBrowserTests('med', () => true).sort(), shells);
-  assert.deepEqual(excludedBrowserTests('med', path => !path.endsWith('mirb.wasm')).sort(),
-    [...shells, ...mruby].sort());
+  assert.deepEqual(excludedBrowserTests('med', path => path === 'dist/index.html').sort(), shells);
+  assert.throws(() => excludedBrowserTests('med', path => !path.endsWith('index.html')), /web:check/);
 });
 
-test('full includes every suite and reports missing prerequisites before running tests', () => {
-  assert.deepEqual(excludedBrowserTests('full', () => true), []);
-  assert.throws(() => excludedBrowserTests('full', path => !path.endsWith('mirb.js')), /web:mruby/);
+test('full needs only the production bundle and xv6 for optional browser tests', () => {
+  const present = (path: string) => path === 'dist/index.html' || path.includes('/xv6_');
+  assert.deepEqual(excludedBrowserTests('full', present), []);
   assert.throws(() => excludedBrowserTests('full', path => !path.endsWith('xv6_fs.img')), /web:generate/);
-  assert.throws(() => excludedBrowserTests('full', path => path !== 'dist/assets/pkg/mirb.js'), /web:mruby/);
-  assert.throws(() => excludedBrowserTests('med', path => !path.endsWith('index.html')), /web:check/);
+  assert.throws(() => excludedBrowserTests('full', path =>
+    path !== 'dist/assets/fixtures/riscv/software/bin/xv6_kernel.bin'), /web:generate/);
 });
 
 test('production browser tests serve only exact files in dist', async t => {

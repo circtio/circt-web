@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { buildMedia, writeMedia } from "./tools/ao486/media";
 import { mediaPath } from "./app/components/ao486/media";
 import { workspaceRoot } from "./tools/paths";
-import { mediaFallbacks } from "./tools/bundled_simulators";
+import { mediaFallbacks, pruneObsoleteAssets } from "./tools/bundled_simulators";
 
 const isProduction = process.env.NODE_ENV === "production";
 const webRoot = import.meta.dir;
@@ -118,6 +118,7 @@ if (existsSync(resolve(webRoot, "coi-serviceworker.js"))) {
 }
 
 // WASM and fixture assets
+pruneObsoleteAssets(webRoot, distDir, appBundleName);
 if (existsSync(resolve(webRoot, "assets"))) {
   const dosDir = resolve(webRoot, mediaPath);
   cpSync(resolve(webRoot, "assets"), resolve(distDir, "assets"), {
@@ -125,27 +126,6 @@ if (existsSync(resolve(webRoot, "assets"))) {
   });
 }
 writeMedia(distDir, dosMedia);
-
-// mirb worker bundle (compiled from TypeScript source into static asset path)
-mkdirSync(resolve(distDir, "assets", "pkg"), { recursive: true });
-const mirbWorkerResult = await Bun.build({
-  entrypoints: [resolve(webRoot, "app/components/terminal/workers/mirb_worker.ts")],
-  outdir: resolve(distDir, "assets/pkg"),
-  target: "browser",
-  format: "esm",
-  splitting: false,
-  naming: "[name].js",
-  minify: isProduction,
-  sourcemap: "none"
-});
-
-if (!mirbWorkerResult.success) {
-  console.error("mirb worker build failed:");
-  for (const log of mirbWorkerResult.logs) {
-    console.error(log);
-  }
-  process.exit(1);
-}
 
 const moduleWorkers = await Bun.build({
   entrypoints: [

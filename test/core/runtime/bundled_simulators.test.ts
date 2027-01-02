@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { hasLocalSourcePath, hasBundledVerilator, hasBundledPipeline, hasBundledSparc64, hasBundledTerminal, hasBundledEntry, hasBundledSimulators, hasBundledCheckpoints, hasBundledDefaults, hasBundledPlan, mediaFallbacks } from '../../../tools/bundled_simulators';
+import { hasLocalSourcePath, hasBundledVerilator, hasBundledPipeline, hasBundledSparc64, hasBundledEntry, hasBundledSimulators, hasBundledCheckpoints, hasBundledDefaults, hasBundledPlan, mediaFallbacks } from '../../../tools/bundled_simulators';
+import { pruneObsoleteAssets } from '../../../tools/bundled_simulators';
 import { webRoot } from '../../../tools/paths';
 import { pipelinePreset } from '../../../app/components/rv32_pipeline/preset';
 import { sparcPreset } from '../../../app/components/sparc64/preset';
@@ -53,42 +54,47 @@ test('only boards missing their own startup files select a media-free example', 
   assert.deepEqual(mediaFallbacks(web), ['apple2', 'gameboy']);
 });
 
-test('a web build can omit the terminal, but desktop requires a complete matching terminal', t => {
-  const web = mkdtempSync(join(tmpdir(), 'rhdl-terminal-'));
-  const dist = join(web, 'dist');
-  t.after(() => rmSync(web, { recursive: true, force: true }));
-  const terminal = ['mruby.js', 'mruby.wasm', 'mirb.js', 'mirb.wasm'];
-  const check = (required = false) => hasBundledTerminal(web, dist, required);
-  assert.ok(check());
-  assert.equal(check(true), false);
-
+test('the desktop and browser reject a stale runtime in the distribution', t => {
+  const dist = mkdtempSync(join(tmpdir(), 'circt-retired-runtime-'));
+  t.after(() => rmSync(dist, { recursive: true, force: true }));
   mkdirSync(join(dist, 'assets/pkg'), { recursive: true });
-  for (const file of terminal) writeFileSync(join(dist, 'assets/pkg', file), 'current');
-  assert.equal(check(), false, 'stale terminal only in dist');
-  mkdirSync(join(web, 'assets/pkg'), { recursive: true });
-  for (const file of terminal) writeFileSync(join(web, 'assets/pkg', file), 'current');
-  assert.equal(check(), false, 'old pre-split binaries lack an interpreter manifest');
-  const embedded = {
-    gems: ['circt', 'circt-dsl', 'circt-sim-ruby', 'circt-support'],
-    files: ['/circt.rb', '/rhdl.rb', '/circt/dsl.rb', '/circt/sim/ruby.rb', '/rhdl/sim.rb', '/circt/support.rb']
-  };
-  for (const dir of [web, dist]) {
-    const path = join(dir, 'assets/pkg/mruby.version.json');
-    writeFileSync(path, JSON.stringify({ embedded: { ...embedded, gems: [...embedded.gems, 'circt-core'] } }));
+  writeFileSync(join(dist, 'index.html'), '<script type="module" src="./main.current.js"></script>');
+  writeFileSync(join(dist, 'main.current.js'), 'current');
+  assert.ok(hasBundledEntry(dist));
+  for (const name of ['mruby.js', 'mruby.wasm', 'mirb.js', 'mirb.wasm', 'mirb_worker.js', 'mruby.version.json']) {
+    const path = join(dist, 'assets/pkg', name);
+    writeFileSync(path, 'stale');
+    assert.equal(hasBundledEntry(dist), false, name);
+    unlinkSync(path);
   }
-  assert.equal(check(), false, 'terminal accidentally embeds the compiler');
-  for (const dir of [web, dist]) writeFileSync(join(dir, 'assets/pkg/mruby.version.json'), JSON.stringify({ embedded }));
-  assert.ok(check());
-  assert.ok(check(true));
-
-  writeFileSync(join(dist, 'assets/pkg/mirb.js'), 'outdated');
-  assert.equal(check(), false);
-  unlinkSync(join(dist, 'assets/pkg/mirb.js'));
-  unlinkSync(join(web, 'assets/pkg/mirb.js'));
-  assert.equal(check(), false, 'partial terminal in both directories');
 });
 
-test('desktop uses the main bundle referenced by index even when an older hash remains', t => {
+test('incremental builds remove obsolete source and dist artifacts without touching workers or embeds', t => {
+  const web = mkdtempSync(join(tmpdir(), 'circt-cleanup-'));
+  const dist = join(web, 'dist');
+  t.after(() => rmSync(web, { recursive: true, force: true }));
+  const retired = ['mruby.js', 'mruby.wasm', 'mirb.js', 'mirb.wasm', 'mirb_worker.js', 'mruby.version.json'];
+  for (const root of [web, dist]) {
+    mkdirSync(join(root, 'assets/pkg'), { recursive: true });
+    for (const file of retired) writeFileSync(join(root, 'assets/pkg', file), 'retired');
+    writeFileSync(join(root, 'assets/pkg/simulation_worker.js'), 'active');
+  }
+  mkdirSync(join(dist, 'embed'));
+  const keep = ['main.current.js', 'main.current.js.map', 'embed/main.other.js', 'coi-serviceworker.js'];
+  for (const file of keep) writeFileSync(join(dist, file), 'keep');
+  for (const file of ['main.previous.js', 'main.previous.js.map']) writeFileSync(join(dist, file), 'old');
+  pruneObsoleteAssets(web, dist, 'main.current.js');
+  pruneObsoleteAssets(web, dist, 'main.current.js');
+  for (const root of [web, dist]) {
+    for (const file of retired) assert.equal(existsSync(join(root, 'assets/pkg', file)), false, file);
+    assert.equal(readFileSync(join(root, 'assets/pkg/simulation_worker.js'), 'utf8'), 'active');
+  }
+  for (const file of keep) assert.equal(readFileSync(join(dist, file), 'utf8'), 'keep');
+  assert.equal(existsSync(join(dist, 'main.previous.js')), false);
+  assert.equal(existsSync(join(dist, 'main.previous.js.map')), false);
+});
+
+test('desktop requires a single current browser entry without old bundles', t => {
   const dist = mkdtempSync(join(tmpdir(), 'rhdl-entry-'));
   t.after(() => rmSync(dist, { recursive: true, force: true }));
   const entry = '<script type="module" src="./main.current.js"></script>';
@@ -98,6 +104,8 @@ test('desktop uses the main bundle referenced by index even when an older hash r
   writeFileSync(join(dist, 'main.current.js'), '');
   assert.equal(hasBundledEntry(dist), false);
   writeFileSync(join(dist, 'main.current.js'), 'current');
+  assert.equal(hasBundledEntry(dist), false);
+  unlinkSync(join(dist, 'main.old.js'));
   assert.ok(hasBundledEntry(dist));
   writeFileSync(join(dist, 'index.html'), entry + entry);
   assert.equal(hasBundledEntry(dist), false);

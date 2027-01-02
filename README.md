@@ -299,10 +299,10 @@ replaces the running software on that machine. The 486 runs 16-bit code
 without DOS and both W1 cores run the same image. Use **Load** in the
 header to return to the bundled software. Generic IR has no target CPU.
 
-Open **Terminal** from any view to run Ruby. Enter `mirb`, then `n = 10`
-and `n + 5` on separate lines. The result is `15`. Enter `exit` to return
-to simulator commands. For a single expression, use `mirb 6 * 7` or
-`irb 6 * 7`. The assembly editor works without the optional Ruby runtime.
+Open **Terminal** from any view and enter `help` for simulator commands.
+Try `status`, `step 1` and `status` to see the hardware advance. On a board
+with a serial console, `terminal uart on` sends input to the guest. Press
+**Ctrl+U** to return to the simulator prompt.
 
 ### Other views
 
@@ -389,20 +389,9 @@ designs, generates fixtures and builds `packages/circt-web/dist/`. The
 bundle verifier checks the entry point, workers, default inputs, execution
 plans, checkpoints and WASM.
 
-To include `mirb` in Terminal for a local browser build or the
-[desktop app](https://github.com/circtio/circt-desktop), activate Emscripten
-and run these commands from the workspace root.
-
-```sh
-bundle exec rake web:mruby web:check
-(cd packages/circt-web && bun run verify:bundle --desktop)
-```
-
-Terminal embeds a curated set of Ruby sources from `circt-support`,
-`circt-dsl`, `circt-sim-ruby` and the `circt` entry points. The interpreter
-loads through `require 'circt/sim/ruby'` and supports the existing
-`require 'rhdl'` entry point. It runs without the native compiler. Repeat
-the build after changing the interpreter or an embedded Ruby source.
+The [desktop app](https://github.com/circtio/circt-desktop) uses this
+same verified bundle. For interactive Ruby simulation in a local IRB
+session, install `circt-sim-ruby` and run `irb -rcirct/sim/ruby`.
 
 ### Refresh models after changing the compiler
 

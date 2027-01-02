@@ -36,8 +36,6 @@ type BaseState = {
   };
 };
 
-type MirbResult = { exitCode: number; stdout: string; stderr: string };
-type MirbRunner = (source: string) => Promise<MirbResult>;
 
 function makeBaseState(): BaseState {
   return {
@@ -141,7 +139,7 @@ function makeBaseActions(state: BaseState) {
   };
 }
 
-function createControllerHarness({ mirbRunner }: { mirbRunner?: MirbRunner } = {}) {
+function createControllerHarness() {
   const state = makeBaseState();
   const dom = makeBaseDom();
   const runtime = {
@@ -165,7 +163,6 @@ function createControllerHarness({ mirbRunner }: { mirbRunner?: MirbRunner } = {
     backendDefs,
     runnerPresets,
     actions,
-    mirbRunner,
     requestFrame: (cb: () => void) => cb(),
     documentRef: {
       getElementById: () => null
@@ -190,8 +187,8 @@ test('terminal parser helpers resolve known aliases', () => {
 test('terminalHelpText includes command list', () => {
   const help = terminalHelpText();
   assert.match(help, /Commands:/);
-  assert.match(help, /irb\|mirb <ruby-code>/);
-  assert.match(help, /mirb\s+\(start interactive mirb session\)/);
+  assert.doesNotMatch(help, /\b(?:irb|mirb)\b/i);
+  assert.match(help, /terminal uart/);
   assert.match(help, /memory reset \[vector\]/);
 });
 
@@ -256,86 +253,16 @@ test('submitInput prints busy when another command is running', async () => {
   assert.match(dom.terminalOutput.textContent, /busy: previous command still running/);
 });
 
-test('submitInput runs irb command through mirb runner', async () => {
-  let receivedSource: string | null = null;
-  const { controller, dom } = createControllerHarness({
-    mirbRunner: async (source: string) => {
-      receivedSource = source;
-      return { exitCode: 0, stdout: '=> 2', stderr: '' };
-    }
-  });
-
-  dom.terminalInput.value = 'irb 1 + 1';
+test('retired Ruby commands cannot take over simulator input', async () => {
+  const { controller, dom } = createControllerHarness();
+  for (const [command, name] of [['mirb', 'mirb'], ['irb 6 * 7', 'irb']]) {
+    dom.terminalInput.value = command;
+    await controller.submitInput();
+    assert.ok(dom.terminalOutput.textContent.includes(`Unknown command: ${name}`));
+  }
+  dom.terminalInput.value = 'status';
   await controller.submitInput();
-
-  assert.equal(receivedSource, '1 + 1');
-  assert.match(dom.terminalOutput.textContent, /\$ irb 1 \+ 1/);
-  assert.match(dom.terminalOutput.textContent, /=> 2/);
-});
-
-test('submitInput reports irb usage when no expression is provided', async () => {
-  const { controller, dom } = createControllerHarness({
-    mirbRunner: async () => ({ exitCode: 0, stdout: '', stderr: '' })
-  });
-
-  dom.terminalInput.value = 'irb';
-  await controller.submitInput();
-  assert.match(dom.terminalOutput.textContent, /error: Usage: irb <ruby-code>/);
-});
-
-test('submitInput runs mirb alias command through mirb runner', async () => {
-  let receivedSource: string | null = null;
-  const { controller, dom } = createControllerHarness({
-    mirbRunner: async (source: string) => {
-      receivedSource = source;
-      return { exitCode: 0, stdout: '=> "ok"', stderr: '' };
-    }
-  });
-
-  dom.terminalInput.value = 'mirb "ok"';
-  await controller.submitInput();
-
-  assert.equal(receivedSource, 'ok');
-  assert.match(dom.terminalOutput.textContent, /\$ mirb "ok"/);
-  assert.match(dom.terminalOutput.textContent, /=> "ok"/);
-});
-
-test('submitInput supports interactive mirb session with persistent state', async () => {
-  const receivedSources: string[] = [];
-  const { controller, dom } = createControllerHarness({
-    mirbRunner: async (source: string) => {
-      receivedSources.push(source);
-      if (source.includes('"a = 1","a + 2"')) {
-        return { exitCode: 0, stdout: '__RHDL_SESSION_RESULT__:3', stderr: '' };
-      }
-      if (source.includes('"a = 1"')) {
-        return { exitCode: 0, stdout: '__RHDL_SESSION_RESULT__:1', stderr: '' };
-      }
-      return { exitCode: 0, stdout: '', stderr: '' };
-    }
-  });
-
-  dom.terminalInput.value = 'mirb';
-  await controller.submitInput();
-
-  dom.terminalInput.value = 'a = 1';
-  await controller.submitInput();
-
-  dom.terminalInput.value = 'a + 2';
-  await controller.submitInput();
-
-  dom.terminalInput.value = 'exit';
-  await controller.submitInput();
-
-  assert.equal(receivedSources.length, 2);
-  assert.match(receivedSources[0], /\["a = 1"\]\.each/);
-  assert.match(receivedSources[1], /\["a = 1","a \+ 2"\]\.each/);
-  assert.match(dom.terminalOutput.textContent, /mirb session started/);
-  assert.match(dom.terminalOutput.textContent, /\$ a = 1/);
-  assert.match(dom.terminalOutput.textContent, /\$ a \+ 2/);
-  assert.match(dom.terminalOutput.textContent, /=> 3/);
-  assert.doesNotMatch(dom.terminalOutput.textContent, /\$ a \+ 2\n=> 1\n=> 3/);
-  assert.match(dom.terminalOutput.textContent, /mirb session closed/);
+  assert.match(dom.terminalOutput.textContent, /runner=apple2 .*sim=ready/);
 });
 
 test('key pulses Game Boy inputs for simulated time, including across paused steps', async () => {

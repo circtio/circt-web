@@ -12,9 +12,6 @@ import { handleShellRunnerCommand } from '../controllers/commands/shell_runner';
 import { handleSimWatchCommand } from '../controllers/commands/sim_watch';
 import { handleApple2MemoryCommand } from '../controllers/commands/apple2_memory';
 import { handleUiCommand } from '../controllers/commands/ui';
-import { handleIrbCommand } from '../controllers/commands/irb';
-import { buildMirbSessionReplaySource } from '../lib/mirb_source';
-import { createMirbCommandRunner } from './mirb_runner_service';
 import { renderUartTextGrid } from '../../apple2/lib/uart_text';
 
 function requireFn(name: unknown, fn: unknown) {
@@ -129,7 +126,6 @@ export function createTerminalRuntimeService({
   backendDefs,
   runnerPresets,
   actions = {} as unknown,
-  mirbRunner,
   documentRef = globalThis.document,
   eventCtor = globalThis.Event,
   requestFrame = globalThis.requestAnimationFrame || ((cb: unknown) => setTimeout(cb, 0))
@@ -168,94 +164,6 @@ export function createTerminalRuntimeService({
   requireFn('actions.queueApple2Key', actions.queueApple2Key);
   requireFn('actions.formatValue', actions.formatValue);
 
-  const runMirb = typeof mirbRunner === 'function'
-    ? mirbRunner
-    : createMirbCommandRunner({ documentRef });
-  const syncMirbTrace = typeof actions.syncIoTraceFromMirb === 'function'
-    ? actions.syncIoTraceFromMirb
-    : null;
-  const mirbSession: { active: boolean; lines: unknown[] } = {
-    active: false,
-    lines: []
-  };
-
-  async function runMirbWithTraceSync(source: unknown) {
-    const result = await runMirb(source);
-    if (syncMirbTrace) {
-      await syncMirbTrace();
-    }
-    return result;
-  }
-
-  function isMirbSessionActive() {
-    return mirbSession.active;
-  }
-
-  function startMirbSession() {
-    if (mirbSession.active) {
-      return false;
-    }
-    mirbSession.active = true;
-    mirbSession.lines = [];
-    return true;
-  }
-
-  function stopMirbSession() {
-    const wasActive = mirbSession.active;
-    mirbSession.active = false;
-    mirbSession.lines = [];
-    return wasActive;
-  }
-
-  async function runMirbSessionLine(line: unknown) {
-    const code = String(line || '').trim();
-    if (!code) {
-      return null;
-    }
-    if (!mirbSession.active) {
-      throw new Error('mirb session is not active.');
-    }
-    if (code === 'exit' || code === 'quit') {
-      stopMirbSession();
-      return 'mirb session closed';
-    }
-
-    mirbSession.lines.push(code);
-    const replaySource = buildMirbSessionReplaySource(mirbSession.lines);
-    const result = await runMirbWithTraceSync(replaySource);
-    const stdout = String(result?.stdout || '').trim();
-    const stderr = String(result?.stderr || '').trim();
-    const exitCode = Number(result?.exitCode || 0);
-    const combined = [stdout, stderr].filter(Boolean).join('\n').trim();
-
-    const errorMatch = combined.match(/__RHDL_SESSION_ERROR__:(.+)/);
-    if (errorMatch) {
-      mirbSession.lines.pop();
-      return errorMatch[1].trim();
-    }
-
-    const resultMatch = combined.match(/__RHDL_SESSION_RESULT__:(.+)/);
-    if (resultMatch) {
-      return `=> ${resultMatch[1].trim()}`;
-    }
-
-    if (exitCode !== 0 || stderr) {
-      mirbSession.lines.pop();
-    }
-
-    const chunks = [];
-    if (stdout) {
-      chunks.push(stdout);
-    }
-    if (stderr) {
-      chunks.push(stderr);
-    }
-    if (chunks.length === 0 && exitCode !== 0) {
-      chunks.push(`(mirb exit ${exitCode})`);
-    }
-    return chunks.join('\n');
-  }
-
   function terminalStatusText() {
     return createStatusText({ state, runtime, actions });
   }
@@ -280,7 +188,6 @@ export function createTerminalRuntimeService({
       handleShellRunnerCommand,
       handleSimWatchCommand,
       handleApple2MemoryCommand,
-      handleIrbCommand,
       handleUiCommand
     ]
   });
@@ -297,10 +204,6 @@ export function createTerminalRuntimeService({
       parseTabToken,
       parseRunnerToken,
       parseBackendToken,
-      runMirb: runMirbWithTraceSync,
-      startMirbSession,
-      stopMirbSession,
-      isMirbSessionActive,
       terminalClear: () => terminalSession.clear(),
       terminalStatusText
     }
@@ -316,13 +219,6 @@ export function createTerminalRuntimeService({
       return;
     }
     terminalSession.writeLine(`$ ${line}`);
-    if (mirbSession.active) {
-      const sessionResult = await runMirbSessionLine(line);
-      if (sessionResult) {
-        terminalSession.writeLine(sessionResult);
-      }
-      return;
-    }
     const result = await executeTerminalCommand(line);
     if (result) {
       terminalSession.writeLine(result);

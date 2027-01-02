@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { pipelinePreset } from "../app/components/rv32_pipeline/preset";
 import { sparcPreset } from "../app/components/sparc64/preset";
@@ -31,23 +31,24 @@ export function mediaFallbacks(web: string): string[] {
     .map(([id]) => id);
 }
 
-// The web-only build can omit the optional Ruby terminal entirely. Desktop
-// ships it, and both targets must reject stale or partial terminal bundles.
-export function hasBundledTerminal(web: string, dist: string, required: boolean): boolean {
-  const files = ["mruby.js", "mruby.wasm", "mirb.js", "mirb.wasm", "mruby.version.json"]
-    .map(name => [resolve(web, "assets/pkg", name), resolve(dist, "assets/pkg", name)]);
-  if (!required && files.every(pair => pair.every(path => !existsSync(path)))) return true;
-  try {
-    if (!files.every(([source, bundled]) => nonEmptyFile(source) && nonEmptyFile(bundled) &&
-      readFileSync(source).equals(readFileSync(bundled)))) return false;
-    const { embedded } = JSON.parse(readFileSync(resolve(dist, "assets/pkg/mruby.version.json"), "utf8"));
-    const gems = ["circt", "circt-dsl", "circt-sim-ruby", "circt-support"];
-    const paths = ["/circt.rb", "/rhdl.rb", "/circt/dsl.rb", "/circt/sim/ruby.rb", "/rhdl/sim.rb", "/circt/support.rb"];
-    return Array.isArray(embedded.gems) && embedded.gems.length === gems.length &&
-      gems.every(name => embedded.gems.includes(name)) && Array.isArray(embedded.files) &&
-      paths.every(name => embedded.files.includes(name));
-  } catch {
-    return false;
+// Builds may start with generated assets left by an older checkout. Desktop
+// copies dist wholesale, including unreferenced JS bundles and source maps.
+function obsoleteAssets(root: string, currentEntry?: string): string[] {
+  const stale = ["mruby.js", "mruby.wasm", "mirb.js", "mirb.wasm", "mirb_worker.js", "mruby.version.json"]
+    .map(name => resolve(root, "assets/pkg", name))
+    .filter(existsSync);
+  if (currentEntry) {
+    for (const name of readdirSync(root)) {
+      if (/^main\.[\w-]+\.m?js(?:\.map)?$/.test(name) &&
+          name !== currentEntry && name !== currentEntry + ".map") stale.push(resolve(root, name));
+    }
+  }
+  return stale;
+}
+
+export function pruneObsoleteAssets(web: string, dist: string, currentEntry: string): void {
+  for (const path of [...obsoleteAssets(web), ...obsoleteAssets(dist, currentEntry)]) {
+    rmSync(path, { force: true });
   }
 }
 
@@ -55,7 +56,8 @@ export function hasBundledEntry(dist: string): boolean {
   try {
     const html = readFileSync(resolve(dist, "index.html"), "utf8");
     const entries = [...html.matchAll(/<script type="module" src="\.\/(main\.[\w-]+\.m?js)"><\/script>/g)];
-    return entries.length === 1 && nonEmptyFile(resolve(dist, entries[0][1]));
+    return entries.length === 1 && nonEmptyFile(resolve(dist, entries[0][1])) &&
+      obsoleteAssets(dist, entries[0][1]).length === 0;
   } catch {
     return false;
   }
