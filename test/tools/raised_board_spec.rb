@@ -177,7 +177,8 @@ RSpec.describe 'Web models built from raised Ruby' do
 
     let(:source_map) { { 'ao486' => :generated, 'pipeline' => :generated } }
     let(:design) do
-      double(top_name: 'ao486', provenance: { 'frontend' => 'ruby', 'lowering' => 'firrtl' },
+      pipeline = { 'frontend' => 'ruby', 'construction' => 'circt.construction.v2', 'lowering' => 'firrtl' }
+      double(top_name: 'ao486', provenance: pipeline, hierarchy_names: %w[ao486 pipeline],
              source_map: source_map, firrtl: 'FIRRTL', mlir: 'HW')
     end
     let(:provenance) do
@@ -185,7 +186,8 @@ RSpec.describe 'Web models built from raised Ruby' do
     end
 
     it 'binds the editable source tree to the generated hardware, independent of checkout path' do
-      expect(provenance).to include('frontend' => 'ruby', 'lowering' => 'firrtl', 'top' => 'ao486', 'modules' => 2)
+      expect(provenance).to include('frontend' => 'ruby', 'construction' => 'circt.construction.v2',
+                                    'lowering' => 'firrtl', 'top' => 'ao486', 'modules' => 2)
       expect(provenance.fetch('firrtl')).to eq(Digest::SHA256.hexdigest('FIRRTL'))
       expect(provenance.fetch('mlir')).to eq(Digest::SHA256.hexdigest('HW'))
       expect(provenance.fetch('verilog')).to eq(Digest::SHA256.hexdigest('module ao486(); endmodule'))
@@ -209,6 +211,14 @@ RSpec.describe 'Web models built from raised Ruby' do
       expect { RaisedBoard.verify!(original, root: @root, top: 'ao486') }.to raise_error(/stale/i)
     end
 
+    it 'rejects a legacy build even when the Ruby, FIRRTL and exported hashes match' do
+      legacy = provenance.except('construction')
+      expect { RaisedBoard.verify!(legacy, root: @root, top: 'ao486') }.to raise_error(/typed Ruby/)
+      allow(design).to receive(:provenance).and_return(design.provenance.merge('construction' => 'circt.construction.v1'))
+      expect { RaisedBoard.record(root: @root, top: 'ao486', design: design, verilog_path: File.join(@root, 'ao486.sv')) }
+        .to raise_error(/typed Ruby/)
+    end
+
     it 'rejects direct HW or a single imported module mixed into generated Ruby' do
       source_map['pipeline'] = :source
       expect { provenance }.to raise_error(/generated/i)
@@ -219,6 +229,11 @@ RSpec.describe 'Web models built from raised Ruby' do
 
     it 'rejects a different generated hierarchy that happens to have the same top' do
       source_map['unrelated'] = source_map.delete('pipeline')
+      expect { provenance }.to raise_error(/import report/)
+    end
+
+    it 'checks the reachable module names from the compiled design as well as the source map' do
+      allow(design).to receive(:hierarchy_names).and_return(%w[ao486])
       expect { provenance }.to raise_error(/import report/)
     end
 

@@ -11,7 +11,7 @@ import tarfile
 
 from hierarchy import hierarchy
 from rebuild import MODELS, port_directory
-from stage import WEB, HERE, digest, web_inputs
+from stage import WEB, HERE, digest, typed_pipeline, web_inputs
 
 
 def archive(src, target):
@@ -53,6 +53,7 @@ def install(source, compiled):
     board = record["id"]
     if board not in MODELS or record["web"] != web_inputs(board):
         raise ValueError("Processor sources changed after staging")
+    typed_pipeline(record, Path(MODELS[board][1]).stem)
     expected = (source / "SHA256SUMS").read_text()
     paths = sorted(p for p in source.rglob("*") if p.is_file() and p != source / "SHA256SUMS")
     if expected != "".join(f"{digest(p)}  {p.relative_to(source)}\n" for p in paths):

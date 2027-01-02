@@ -167,6 +167,8 @@ export class WasmIrSimulator {
       if (this.backend.sampledPins) {
         this.pinTrace = new SampledPinTrace(this, irJson);
         this.features.sampledPins = true;
+        // Both shipped Verilated RV32 cores settle the memory bridge after the last edge.
+        if (this.backend.id === 'verilator' && this.runner_kind() === 'riscv') this.features.settledBus = true;
         this.features.hasLiveTrace = true;
       }
 

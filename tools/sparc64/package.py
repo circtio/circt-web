@@ -168,8 +168,9 @@ def package(build, guest):
         raise ValueError(f'Stale or missing {pin}. Rebuild W1 with tools/sparc64/build.rb.')
     provenance = (source / 'provenance.json').read_bytes()
     record = json.loads(provenance)
-    if (record['top'], record['frontend'], record['lowering']) != ('s1_top', 'ruby', 'firrtl'):
-        raise ValueError('W1 requires s1_top generated from editable Ruby through FIRRTL')
+    if ((record['top'], record['frontend'], record['lowering']) != ('s1_top', 'ruby', 'firrtl')
+            or record.get('construction') != 'circt.construction.v2'):
+        raise ValueError('W1 requires s1_top generated from editable typed Ruby through FIRRTL')
     if record['verilog'] != sha((source / 'rtl/s1_top.sv').read_bytes()):
         raise ValueError('SystemVerilog and Ruby build record do not match')
     for name, expected in record['abi']['generated'].items():

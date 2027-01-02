@@ -91,6 +91,7 @@ export interface ExplorerGraphLike extends UnknownRecord {
 }
 
 export interface ExplorerComponentsState {
+  activity?: { readonly active: ReadonlySet<string>; readonly revision: number };
   model: ComponentModel | null;
   selectedNodeId: string | null;
   parseError: string;

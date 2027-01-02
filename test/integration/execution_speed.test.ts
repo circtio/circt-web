@@ -12,7 +12,7 @@ test('CPU8 changes speed while running and keeps exact Step and Reset sizes', { 
   await page.goto(session.baseUrl + '/index.html?runner=cpu', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#runSpeed:enabled');
   assert.equal(await page.getAttribute('#currentProjectName', 'data-runner'), 'cpu');
-  assert.equal(await page.inputValue('#runSpeed'), 'normal');
+  assert.equal(await page.inputValue('#runSpeed'), 'max');
   assert.equal(await page.textContent('#executionState'), 'Paused');
 
   const cycles = async () => Number((await page.textContent('#cycleCount'))?.replace(/,/g, ''));
@@ -61,13 +61,14 @@ test('Game Boy speed switches preserve every dot of the LCD demo', { timeout: 12
   await page.goto(session.baseUrl + '/index.html?runner=gameboy&demo=lcd', { waitUntil: 'domcontentloaded' });
   const panel = page.locator('rhdl-gameboy');
   await panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
-  for (const speed of ['slow', 'max', 'normal']) {
+  assert.equal(await page.inputValue('#runSpeed'), 'max');
+  for (const speed of ['max', 'slow', 'normal', 'max']) {
     await page.selectOption('#runSpeed', speed);
     const frame = await panel.evaluate(el => (el as GameBoyPanel).board.sim.runner_frame_count());
-    await page.waitForFunction(({ frame, native }) => {
+    await page.waitForFunction(({ frame, mode }) => {
       const { board } = document.querySelector<GameBoyPanel>('rhdl-gameboy')!;
-      return !board.usingFallback && board.workerActive === native && board.sim.runner_frame_count() >= frame + 2;
-    }, { frame, native: speed === 'normal' });
+      return !board.usingFallback && board.workerMode === mode && board.sim.runner_frame_count() >= frame + 2;
+    }, { frame, mode: speed === 'normal' ? 'paced' : 'exact' });
   }
   await page.click('#pauseBtn');
   // Replay the displayed clock count from the same power-on state in a

@@ -66,7 +66,7 @@
   },
   "preview": "ceb1a8626bf04b36290f1f7f0e31f03bb09276ffcdadfeed07a7234e5a0f6fe2",
   "packaging": {
-    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
+    "package.py": "975130b7996a961b6e99417c8291a3626822b1397d58bab28bb7cac5e08ea39d"
   },
   "assets": {
     "path": "./assets/pkg/pdp1_verilator.wasm",

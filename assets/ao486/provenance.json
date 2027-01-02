@@ -1,12 +1,13 @@
 {
   "top": "ao486",
   "frontend": "ruby",
+  "construction": "circt.construction.v2",
   "lowering": "firrtl",
   "modules": 54,
   "ruby": "cc2038efa77ed2de57fd97e06fcec696e4a67b17b171587ae215edc1c7fd1c07",
-  "firrtl": "50281dd48e4b2dc591ba25c847fe48134433e3c6602c99d7d22eb42f0c5c481d",
-  "mlir": "73e5a15f72143893c2ffd403bfffd2a2620c53e131b8bc0e65494b95034c5944",
-  "verilog": "ca3e4312608210a192104c3ab373e46346c9461ee151b2bf2ae5a3fbe8bc9029",
+  "firrtl": "36831e23b4abb99f649e2d40ab53e668a462df7d5e5fdfd6f80f369e4c1c1fb5",
+  "mlir": "c43d3ed61918dae46febe5cfe216c2d3e9932a7707defdb408a01799f7b5b4d5",
+  "verilog": "d0986604b86034f89dced9c67411466f6e660642491eac39e3c7056fc38e5c4d",
   "abi": {
     "web": {
       "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109",
@@ -15,9 +16,9 @@
       "raised_cpu.rb": "020583fcdafd4ee784ce6283b917c6799463c37cf266ea7a9b579530e4e08635"
     },
     "workspace": {
-      "examples/ao486/utilities/runners/hdl_model.rb": "579f1a6f85470ab9a3f32ce2f3718187b74a121450a120cc9f74fea034a72850",
+      "examples/ao486/utilities/runners/hdl_model.rb": "f1a2ad4244ffbe0d267e9ce59f01960d0c9ffa157512ad4349999f39fe492895",
       "examples/ao486/utilities/runners/hdl_abi.hpp": "bf974b07708a0f519ffef6f337c99f9f4c222c10f821108cad5145f5d3ad020d",
-      "examples/ao486/utilities/runners/runtime_design.rb": "551910dc206cfd5e0862145c0cfd0cca6bb56611efa7faeaa139b9256b8534a3",
+      "examples/ao486/utilities/runners/runtime_design.rb": "4d9622484109f686b2a9ca882d56f943c2a72a0a139e56cda549d54ad7c3c006",
       "examples/ao486/utilities/runners/pc.hpp": "e30afb5984972d3851d575cee4d3ce291d7aa12a83dfc3b69aab97381a468546",
       "examples/ao486/utilities/runners/pc_disk.hpp": "6611843fae46294f3bdd6faa9c9f5e501093995bb2bc35f8af80acc7d8efd324",
       "examples/ao486/utilities/runners/pc_io.hpp": "d868ae8fd1ec1ed980c9293be5763bfacfe7ebf5eae6709fce8c0b7665d7b3cb",

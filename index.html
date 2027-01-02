@@ -68,8 +68,8 @@
         </div>
         <select id="runSpeed" aria-label="Execution speed" title="Slow for close observation, Normal for paced playback, Max for uncapped throughput" disabled>
           <option value="slow">Slow</option>
-          <option value="normal" selected>Normal</option>
-          <option value="max">Max</option>
+          <option value="normal">Normal</option>
+          <option value="max" selected>Max</option>
         </select>
         <div class="execution">
           <span id="achievedSpeed" title="Measured simulation speed"></span>
@@ -137,15 +137,15 @@
             <h2><label for="backendSelect">Backend</label></h2>
             <div class="row">
               <select id="backendSelect" disabled>
-                <option value="interpreter" selected>Interpreter (WASM)</option>
-                <option value="jit">JIT (WASM)</option>
+                <option value="interpreter">Interpreter (WASM)</option>
+                <option value="verilator" selected>Verilator</option>
                 <option value="compiler">Compiler AOT (WASM)</option>
                 <option value="arcilator">Arcilator CIRCT (WASM)</option>
               </select>
             </div>
             <button id="loadRunnerBtn" type="button" disabled title="Reload the project using the selected backend">Reload project</button>
             <p id="runnerStatus" class="status">Loading runner…</p>
-            <p id="backendStatus" class="status">Backend: compiler</p>
+            <p id="backendStatus" class="status">Backend: verilator</p>
           </section>
 
           <section id="irSourceSection">
@@ -272,7 +272,7 @@
               </div>
               <div id="pipelineDisplay" hidden></div>
               <div class="screen-bezel">
-                <pre id="apple2TextScreen" tabindex="0" aria-label="Text display" class="screen-output">Loading display…</pre>
+                <pre id="apple2TextScreen" role="group" tabindex="0" aria-label="Text display" class="screen-output">Loading display…</pre>
                 <div id="gliderDetail" aria-hidden="true" hidden></div>
                 <canvas id="apple2HiresCanvas" tabindex="0" aria-label="Graphics display" class="hires-canvas" width="280" height="192" hidden></canvas>
                 <div id="dosStartup" role="status" hidden></div>

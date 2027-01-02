@@ -6,6 +6,7 @@
 require 'fileutils'
 require 'json'
 require 'open3'
+require_relative 'raised_board'
 require_relative '../widgets/rtl/adder'
 require_relative '../widgets/rtl/gates'
 require_relative '../widgets/rtl/counter'
@@ -31,7 +32,8 @@ circuits = {
   forwarding: CIRCT::Examples::RISCV::Pipeline::ForwardingUnit
 }
 circuits.each do |name, circuit|
-  design = circuit.to_circt_design
+  design = circuit.to_circt_design(fresh: true)
+  RaisedBoard.typed_ruby!(design.provenance, name)
   model = RHDL::Sim::Native::IR.compiled_model(design, backend: :compiler, target: 'wasm32-unknown-unknown')
   files["#{name}.rhdp"] = model.path
 end

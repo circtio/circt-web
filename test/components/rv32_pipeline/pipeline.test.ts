@@ -33,46 +33,47 @@ test('all five RV32 stage registers expose their real PC pins in the hierarchy a
   }
 });
 
-test('the RV32 interpreter executes the guest, fills and flushes the pipeline, echoes UART input and resets', async t => {
-  const { interpreter } = preset.simulators;
-  const { rhdl_model } = JSON.parse(ir);
-  const plan = read(rhdl_model.path);
-  assert.equal(validatePlan(plan, rhdl_model), interpreter.model_id);
-  const wasm = read(interpreter.path);
-  verifyDigest(wasm, interpreter.sha256, 'RV32 interpreter');
-  const instance = new WebAssembly.Instance(new WebAssembly.Module(wasm), createWasmImportObject());
-  const sim = new WasmIrSimulator(instance, ir, 'interpreter', 14, plan);
-  t.after(() => sim.destroy());
+for (const [backend, binding] of Object.entries(preset.simulators)) {
+  test(`RV32 ${backend} fills and flushes the pipeline, echoes UART input and resets`, async t => {
+    const { rhdl_model } = JSON.parse(ir);
+    const plan = read(rhdl_model.path);
+    assert.equal(validatePlan(plan, rhdl_model), binding.model_id);
+    const wasm = read(binding.path);
+    verifyDigest(wasm, binding.sha256, 'RV32 ' + backend);
+    const instance = new WebAssembly.Instance(new WebAssembly.Module(wasm), createWasmImportObject());
+    const sim = new WasmIrSimulator(instance, ir, backend, 14, plan);
+    t.after(() => sim.destroy());
 
-  const execute = createMachine(sim, { preset, names, clocks: clockCandidates, baseURL });
-  const { metadata, snapshot } = await execute({ type: 'boot' });
-  assert.equal(metadata?.runner, 'riscv');
-  assert.deepEqual(metadata.watches, preset.io.watchSignals);
-  const slot = (name: string) => metadata.names.indexOf(name);
-  const advance = async (count: number) => (await execute({ type: 'advance', count, clock: 'clk' })).snapshot!;
-  const base = preset.defaultBin.offset;
-  assert.equal(snapshot!.signals[slot('inst_addr')], base);
-  const full = await advance(4);
-  const stages = ['inst_addr', 'id_pc', 'ex_pc', 'mem_pc_plus4', 'wb_pc_plus4'];
-  const pcs = stages.map(name => full.signals[slot(name)]);
-  assert.deepEqual(pcs, [base + 16, base + 12, base + 8, base + 8, base + 4]);
-  assert.deepEqual(Object.entries(stagePins).map(([path, pin]) => full.signals[slot(path + '__' + pin)]), pcs);
-  assert.equal((await advance(1)).signals[slot('flush_if_id')], 1);
-  assert.equal((await advance(3)).signals[slot('stall')], 1);
-  const write = await advance(4);
-  assert.equal(write.signals[slot('data_we')], 1);
-  assert.equal(write.signals[slot('data_addr')], 0x10000000);
-  assert.equal(write.signals[slot('data_wdata')], 'R'.charCodeAt(0));
+    const execute = createMachine(sim, { preset, names, clocks: clockCandidates, baseURL });
+    const { metadata, snapshot } = await execute({ type: 'boot' });
+    assert.equal(metadata?.runner, 'riscv');
+    assert.deepEqual(metadata.watches, preset.io.watchSignals);
+    const slot = (name: string) => metadata.names.indexOf(name);
+    const advance = async (count: number) => (await execute({ type: 'advance', count, clock: 'clk' })).snapshot!;
+    const base = preset.defaultBin.offset;
+    assert.equal(snapshot!.signals[slot('inst_addr')], base);
+    const full = await advance(4);
+    const stages = ['inst_addr', 'id_pc', 'ex_pc', 'mem_pc_plus4', 'wb_pc_plus4'];
+    const pcs = stages.map(name => full.signals[slot(name)]);
+    assert.deepEqual(pcs, [base + 16, base + 12, base + 8, base + 8, base + 4]);
+    assert.deepEqual(Object.entries(stagePins).map(([path, pin]) => full.signals[slot(path + '__' + pin)]), pcs);
+    assert.equal((await advance(1)).signals[slot('flush_if_id')], 1);
+    assert.equal((await advance(3)).signals[slot('stall')], 1);
+    const write = await advance(4);
+    assert.equal(write.signals[slot('data_we')], 1);
+    assert.equal(write.signals[slot('data_addr')], 0x10000000);
+    assert.equal(write.signals[slot('data_wdata')], 'R'.charCodeAt(0));
 
-  const banner = 'RV32  IF ID EX MEM WB\r\nUART TX  0123456789\r\nEcho > ';
-  assert.equal(new TextDecoder().decode((await advance(400)).uart?.bytes), banner);
-  await execute({ type: 'input', bytes: new TextEncoder().encode('\bAbZ\bc\r') });
-  const echo = (await advance(224)).uart!.bytes;
-  assert.equal(new TextDecoder().decode(echo), banner + 'AbZ\bc\r\nEcho > ');
-  assert.match(renderUartTextGrid(echo), /Echo > Abc +\nEcho > /);
+    const banner = 'RV32  IF ID EX MEM WB\r\nUART TX  0123456789\r\nEcho > ';
+    assert.equal(new TextDecoder().decode((await advance(400)).uart?.bytes), banner);
+    await execute({ type: 'input', bytes: new TextEncoder().encode('\bAbZ\bc\r') });
+    const echo = (await advance(224)).uart!.bytes;
+    assert.equal(new TextDecoder().decode(echo), banner + 'AbZ\bc\r\nEcho > ');
+    assert.match(renderUartTextGrid(echo), /Echo > Abc +\nEcho > /);
 
-  const reset = await execute({ type: 'reset' });
-  assert.equal(reset.snapshot!.signals[slot('inst_addr')], base);
-  assert.equal(reset.snapshot!.uart?.length, 0);
-  assert.equal(new TextDecoder().decode((await advance(40)).uart?.bytes), 'RV32');
-});
+    const reset = await execute({ type: 'reset' });
+    assert.equal(reset.snapshot!.signals[slot('inst_addr')], base);
+    assert.equal(reset.snapshot!.uart?.length, 0);
+    assert.equal(new TextDecoder().decode((await advance(40)).uart?.bytes), 'RV32');
+  });
+}

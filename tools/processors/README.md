@@ -113,8 +113,11 @@ python3 -B web/tools/processors/package.py "$work/source" "$work/compiled"
 bundle exec ruby web/tools/processors/verify.rb --fresh "$PWD" "$board"
 ```
 
-Stage into a new directory each time. Staging assembles the small guests
-and records the inputs. Packaging verifies the manifest, writes a source
+Stage into a new directory each time. A fresh export writes
+`provenance.json` next to the FIRRTL and SystemVerilog. Staging checks
+the `circt.construction.v2` Ruby frontend record and both RTL hashes,
+then assembles the small guests and records the inputs. Packaging
+verifies the manifest, writes a source
 archive with fixed timestamps, installs the binary and updates the app's
 asset hashes. If a shared build input changes, refresh every affected
 model. Keep `assets/pkg`, `assets/processors` and

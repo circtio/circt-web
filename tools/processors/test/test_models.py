@@ -37,8 +37,22 @@ class ProcessorSources(unittest.TestCase):
             for name in ("LICENSE", "NV_nvdla.fir", "NV_nvdla.sv"):
                 (ws / name).touch()
             root = ws / "source"
+            record = dict(design="NV_nvdla", frontend="ruby", construction="circt.construction.v1",
+                          lowering="firrtl", rtl={name: hashlib.sha256(b"").hexdigest()
+                                                 for name in ("NV_nvdla.fir", "NV_nvdla.sv")})
+            receipt = ws / "provenance.json"
+            receipt.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, "typed Ruby"):
+                stage("nvdla", ws, ws, None, root)
+            record["construction"] = "circt.construction.v2"
+            receipt.write_text(json.dumps(record))
+            (ws / "NV_nvdla.sv").write_text("changed")
+            with self.assertRaisesRegex(ValueError, "NV_nvdla.sv"):
+                stage("nvdla", ws, ws, None, ws / "invalid")
+            (ws / "NV_nvdla.sv").write_text("")
             stage("nvdla", ws, ws, None, root)
             info = json.loads((root / "model.json").read_bytes())
+            self.assertEqual(info["construction"], "circt.construction.v2")
             self.assertEqual(info["design"], "NV_nvdla")
             self.assertEqual(set(info["guest"]), NVDLA_GUEST)
             self.assertIn(info["design"] + ".fir", info["rtl"])
@@ -102,6 +116,7 @@ circuit Chip:
         info = json.loads((base / "provenance.json").read_bytes())
         self.assertEqual(info["design"], Path(MODELS[board][1]).stem)
         self.assertEqual(info["web"], web_inputs(board))
+        self.assertEqual(info["construction"], "circt.construction.v2")
         digests = {}
         with tarfile.open(base / "source.tar.gz", "r|gz") as tar:
             for member in tar:
@@ -110,6 +125,10 @@ circuit Chip:
                 self.assertNotIn("..", Path(name).parts)
                 self.assertNotIn(name, digests)
                 raw = tar.extractfile(member).read()
+                if name == "model.json":
+                    self.assertEqual(json.loads(raw)["construction"], info["construction"])
+                if name == "rtl/" + info["design"] + ".fir":
+                    self.assertTrue(raw.startswith(b"FIRRTL version 7."))
                 if name == "SHA256SUMS":
                     manifest = raw.decode()
                 else:

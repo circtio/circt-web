@@ -48,6 +48,7 @@ def cpu_record(build):
         raise ValueError("Only the raised CPU may enter the full-system web build")
     record = json.loads((build / "cpu.json").read_text())
     if ([record.get(key) for key in ("top", "frontend", "lowering")] != ["ao486", "ruby", "firrtl"]
+            or record.get("construction") != "circt.construction.v2"
             or record.get("verilog") != hashlib.sha256((build / "ao486.sv").read_bytes()).hexdigest()):
         raise ValueError("CPU provenance does not match the generated Verilog")
     return record

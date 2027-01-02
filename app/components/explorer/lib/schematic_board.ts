@@ -8,6 +8,7 @@ import type { ComponentModel, ComponentNode } from './types';
 export interface SchematicGroup {
   id: string;
   parentId: string | null;
+  path: string;
   label: string;
   level: 'system' | 'micro';
   local: RenderList;
@@ -61,7 +62,7 @@ function* assemble(
   function* visit(node: ComponentNode, boxId: string, ports: RenderPin[]): Generator<void, SchematicGroup> {
     const local = buildRenderList(build(model, node, showChildren));
     const group: SchematicGroup = {
-      id: node.id, parentId: node.parentId, label: node.pathTokens ? hierarchyLabel(node) : node.name || node.id,
+      id: node.id, parentId: node.parentId, path: node.path, label: node.pathTokens ? hierarchyLabel(node) : node.name || node.id,
       level: hierarchyLevel(model, node), boxId, local, children: [],
       sampled: local.nets.some(n => !!n.liveName) || local.pins.some(p => !!p.liveName)
     };

@@ -139,3 +139,51 @@ for (const runner of ['ao486', 'sparc64']) {
     assert.deepEqual(errors, []);
   });
 }
+
+test('sampled block activity reaches the schematic without moving any wires or recording a trace', {
+  timeout: 120000
+}, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage({ viewport: { width: 1440, height: 960 } });
+  await page.goto(session.baseUrl + '/?runner=cpu&view=schematic');
+  await page.locator('#componentGraphTab.active [data-fit]:enabled').waitFor({ timeout: 60000 });
+  const overlay = page.locator('[data-schematic-layer=outlines]');
+  const geometry = () => page.evaluate(() => {
+    const graph = (window as Simulator).__RHDL_UX_STATE__!.components.graph!;
+    return [graph.viewport, graph.renderList!.wires.map(w => w.bendPoints)];
+  });
+  const before = await geometry();
+  const marker = () => overlay.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  const cold = await marker();
+  await page.click('#runBtn');
+  await page.waitForFunction(() => (window as Simulator).__RHDL_UX_STATE__!.components.activity?.active.has('pc_reg'));
+  await page.click('#pauseBtn');
+  await page.waitForSelector('#executionState[data-state=Paused]');
+  assert.ok(await marker() !== cold, 'the sampled PC block is visible in the outline layer');
+  assert.deepEqual(await geometry(), before);
+  assert.match(await page.innerText('#traceStatus'), /^Trace disabled/);
+  await page.click('#resetBtn');
+  await page.waitForFunction(() => document.getElementById('cycleCount')!.textContent === '0');
+  assert.ok(await marker() === cold, 'reset removes activity without a layout pass');
+});
+
+test('T1 pad activity is visible on the package before any core has a clock', { timeout: 180000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage({ viewport: { width: 1440, height: 960 } });
+  await page.goto(session.baseUrl + '/?runner=sparc_t1&view=schematic');
+  await page.locator('#componentGraphTab.active [data-fit]:enabled').waitFor({ timeout: 90000 });
+  const pixels = () => page.evaluate(() => ['outlines', 'overview'].map(name =>
+    document.querySelector<HTMLCanvasElement>(`canvas[data-schematic-layer="${name}"]`)!.toDataURL()));
+  const [outlines, minimap] = await pixels();
+  await page.click('#runBtn');
+  await page.waitForFunction(() => (window as Simulator).__RHDL_UX_STATE__!.components.activity?.active.has('top'));
+  await page.click('#pauseBtn');
+  await page.waitForSelector('#executionState[data-state=Paused]');
+  assert.equal(await page.innerText('#cycleCount'), '0');
+  const [activeOutlines, activeMap] = await pixels();
+  assert.ok(activeOutlines !== outlines, 'visible board activity marker');
+  assert.ok(activeMap !== minimap, 'visible board activity marker on minimap');
+  assert.match(await page.innerText('.schematic-probe [data-info]'), /package/i);
+});

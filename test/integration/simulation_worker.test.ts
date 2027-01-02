@@ -173,7 +173,7 @@ test('Apple II initializes and clocks its WASM only in a simulation worker', { t
   assert.equal(probe.advances, 4, JSON.stringify(probe));
   assert.equal(probe.pageClocks, 0, JSON.stringify(probe));
   assert.equal(probe.pageMachines, 0, JSON.stringify(probe));
-  assert.deepEqual(probe.modules, ['compiler']);
+  assert.deepEqual(probe.modules, ['verilator']);
   assert.ok(probe.replies >= 2);
   await page.evaluate(() => window.crashMachine());
   await page.click('#runBtn');
@@ -257,7 +257,7 @@ test('manual IR breaks on the first matching edge and exports that trace from th
   const values = vcd.split('\n').filter(row => row.startsWith('b') && row.trim().endsWith(' ' + q[1]));
   assert.match(values.at(-1) || '', /^b0*11\s/);
   const probe = await page.evaluate(() => window.clockProbe);
-  assert.deepEqual(probe.modules, ['compiler', 'interpreter', 'interpreter']);
+  assert.deepEqual(probe.modules, ['verilator', 'interpreter', 'interpreter']);
   assert.equal(probe.pageClocks, 0);
 });
 
@@ -272,7 +272,7 @@ test('all supported resident presets use their own backend in a worker', { timeo
   await waitForApple2Startup(page);
   await openSettings(page);
   const machines: Record<string, string> = {
-    apple2: 'apple2', cpu: 'cpu8bit', mos6502: 'mos6502', riscv: 'riscv', riscv_linux: 'riscv'
+    apple2: 'apple2', cpu: 'cpu8bit', mos6502: 'mos6502', riscv: 'riscv', riscv_linux: 'riscv', riscv_pipeline: 'riscv'
   };
   let loaded = 1;
   for (const [runner, kind] of Object.entries(machines)) {
@@ -285,8 +285,12 @@ test('all supported resident presets use their own backend in a worker', { timeo
       assert.equal(probe.machines.length, ++loaded, runner);
       assert.equal(probe.machines.at(-1), kind, runner);
     }
-    const expected = ['interpreter', 'compiler'];
-    if (kind === 'apple2' || kind === 'riscv') expected.push('arcilator', 'verilator');
+    const expected = ['interpreter'];
+    if (runner !== 'riscv_pipeline') {
+      expected.push('compiler');
+      if (kind === 'apple2' || kind === 'riscv') expected.push('arcilator');
+    }
+    expected.push('verilator');
     assert.deepEqual(await page.locator('#backendSelect option:enabled').evaluateAll(
       options => options.map(node => (node as HTMLOptionElement).value)
     ), expected, runner);

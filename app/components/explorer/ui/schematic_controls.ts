@@ -99,6 +99,8 @@ export function attachSchematicControls({
   const locate = footer.querySelector<HTMLButtonElement>('[data-locate]')!;
   const overview = attachSchematicOverview(surface, board, outlines, viewport, repaint, abort.signal);
   const size = () => ({ width: surface.clientWidth, height: surface.clientHeight });
+  footer.querySelector<HTMLElement>('.schematic-key')!.title =
+    'Amber marks show groups with recent activity sampled from the running hardware.';
   const switches = footer.querySelectorAll<HTMLButtonElement>('[data-outline]');
   function syncOutlines() {
     toggle.setAttribute('aria-checked', String(outlines.system || outlines.micro));
@@ -296,7 +298,19 @@ export function attachSchematicControls({
     choose(results[(i + 1) % results.length]);
   }
 
+  // Some boards expose only device counters. Their outlines and minimap
+  // still need refreshing when none of the individual wires changed.
+  let palette: ThemePalette | undefined;
   function refreshValue() {
+    const activity = state.components.activity;
+    if (palette) overview.render(palette, selectedGroup().id, activity);
+    if (!selected) {
+      const changed = activity?.active;
+      const packageOnly = changed?.size === 1 && changed.has(board.root.path);
+      const message = packageOnly ? 'Package activity' : 'Live samples';
+      const hint = message + ' · Select a wire or open a module';
+      if (info.textContent !== hint) info.textContent = hint;
+    }
     const active = tracing();
     const text = active ? 'Stop trace' : 'Start trace';
     if (trace.textContent !== text) {
@@ -308,7 +322,8 @@ export function attachSchematicControls({
     if (value.value !== next) value.value = next;
   }
 
-  function render(palette: ThemePalette) {
+  function render(theme: ThemePalette) {
+    palette = theme;
     const selectedId = state.components.graphSelectedId;
     const signal = state.components.graphHighlightedSignal;
     const group = board.groups.get(signal?.ownerId || '') || currentGroup();
@@ -326,7 +341,7 @@ export function attachSchematicControls({
       const bits = (target as RenderNet | undefined)?.signalWidth || 1;
       label.textContent = target ? title(target) : list.symbols.length + ' symbols · ' + list.nets.length + ' nets';
       label.title = label.textContent;
-      info.textContent = !target ? 'Live samples · Select a wire or open a module' : isNet
+      if (target) info.textContent = isNet
         ? bits + (bits === 1 ? ' bit' : ' bits') : 'Module';
 
       value.hidden = !isNet;
@@ -338,7 +353,7 @@ export function attachSchematicControls({
     const owner = selectedGroup();
     const hide = !hasHierarchySource(state, model.nodes.get(owner.id) || null);
     if (source.hidden !== hide) source.hidden = hide;
-    overview.render(palette, owner.id);
+
   }
 
   // Repaint the same routes when the shell switches light/dark mode.

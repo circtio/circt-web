@@ -4,11 +4,12 @@
   "design": "OpenSPARCT1",
   "revision": "cd7329b3334928e865d70918eabaf988c33e7fd6",
   "frontend": "ruby",
+  "construction": "circt.construction.v2",
   "lowering": "firrtl",
   "verilator": "5.048",
   "rtl": {
-    "OpenSPARCT1.fir": "e32c87f7ebe8579702ed7b73e0d1f6b1a2baacf961c5ce146d560a077992acc3",
-    "OpenSPARCT1.sv": "d0a423f6380dc2b9afbc1275df95dddd1bc9ed755f2d5c728a490dbdb5c14d0f"
+    "OpenSPARCT1.fir": "0d88a7f2f696839f47ac22faf303955e260a97c633f9460445eb8c55a89a8604",
+    "OpenSPARCT1.sv": "ce92ed217146fb20db27bbf35fc5c65b97d5f575c837a7a6614e17786d56cd92"
   },
   "guest": {
     "diag.s": "4534d749d74b7fbc3076a6b868c5c95ebba3d924f52c1548f4700ba128fb4f92",
@@ -53,16 +54,16 @@
   },
   "packaging": {
     "hierarchy.py": "92411e22a73f9b5892656896aba77766f37652f40f56f9f799269becabfd60f9",
-    "stage.py": "d50476caa7ed0e372d387c97fe761d860a8192aa6e052e3a365aaf3c60b10c58",
-    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466",
+    "stage.py": "fe3349529505eac00fad754582e45a0c556289c50ad8afae2ad8fc0bf3e19887",
+    "package.py": "975130b7996a961b6e99417c8291a3626822b1397d58bab28bb7cac5e08ea39d",
     "chip8.rb": "06d3c1f59fedc3b33e1cbf79785e93a0afb220819ec9d1d8cdf62d1c29fec987",
     "record.py": "5bc58bad686fcd210cd81ded2a4b90bcbdda0786604062f71c2d12b76f88d499"
   },
   "assets": {
     "path": "./assets/pkg/sparc_t1_verilator.wasm",
-    "sha256": "932ddc67a75c6ae5fa33f5751e240477bf2b9bc91a2aef54ee8fb28e798cf050",
+    "sha256": "ffdf80b08dbeb7dc8095674b9605dda03fefd29d89679f915f5e380975c61f96",
     "pins": "70b239d19b188846cbc950d5538f89c56fca1a121d78131cbc454415cc3fd7c0",
     "hierarchy": "bd9020ba6bbec48b47b63294195902e83be0ef5c816369aced5716d5203b4b62",
-    "source": "29bb6b37dd2a7c0245c71128158769d092a171e66181521a899dccee12467816"
+    "source": "d18b12a4a314f03b1af12e5a955a51a2fc5ade22152c13e18574972dbb12ccba"
   }
 }

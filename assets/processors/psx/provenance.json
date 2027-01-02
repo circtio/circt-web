@@ -74,7 +74,7 @@
   "rom": "a39623740ce50d1b30d1ffd3710562d8a01e22e30d3518c6b1e9ce4cef096d78",
   "preview": "e4b35b17a9b0bb98a9f4fd97a69a7bdd7ae879cdf5e87a2a40d512ac5ae6a8dd",
   "packaging": {
-    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
+    "package.py": "975130b7996a961b6e99417c8291a3626822b1397d58bab28bb7cac5e08ea39d"
   },
   "assets": {
     "path": "./assets/pkg/psx_verilator.wasm",

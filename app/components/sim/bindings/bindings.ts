@@ -169,6 +169,7 @@ export function bindSimBindings({
     const params = new URLSearchParams(location.search);
     params.set('runner', 'nvdla');
     params.set('demo', 'mnist');
+    params.set('speed', getRunSpeed(runtime));
     params.delete('variant');
     void selectInput(drawingVariant, '?' + params, event.detail);
   });

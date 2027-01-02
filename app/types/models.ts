@@ -129,6 +129,7 @@ export interface WatchRowModel extends UnknownRecord {
 }
 
 export interface ExplorerComponentsModel {
+  activity?: { readonly active: ReadonlySet<string>; readonly revision: number };
   model: unknown;
   selectedNodeId: string | null;
   parseError: string;

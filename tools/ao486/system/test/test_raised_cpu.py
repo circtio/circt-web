@@ -40,7 +40,7 @@ class TestRaisedCpu(unittest.TestCase):
         (self.reference / "rtl/system.v").write_text(
             "always @(posedge clk_sys) begin\n\treg in_reset = 1;\nend\nao486 ao486\n(\n\t.clk(clk_sys)\n);\n")
         self.cpu = b"module ao486; endmodule\n"
-        self.record = {"top": "ao486", "frontend": "ruby", "lowering": "firrtl",
+        self.record = {"top": "ao486", "frontend": "ruby", "construction": "circt.construction.v2", "lowering": "firrtl",
                        "verilog": hashlib.sha256(self.cpu).hexdigest()}
 
     def stage(self):
@@ -64,6 +64,12 @@ class TestRaisedCpu(unittest.TestCase):
         self.assertIn(".trace_wr_finished(cpu_trace_wr_finished)", (self.output / "rtl/system.v").read_text())
         self.assertEqual(metadata.cpu_record(self.output), self.record)
         (self.output / "ao486.sv").write_bytes(self.cpu + b"// changed\n")
+        with self.assertRaisesRegex(ValueError, "CPU"):
+            metadata.cpu_record(self.output)
+
+    def test_old_cpu_builder_cannot_enter_published_builds(self):
+        del self.record["construction"]
+        self.stage()
         with self.assertRaisesRegex(ValueError, "CPU"):
             metadata.cpu_record(self.output)
 

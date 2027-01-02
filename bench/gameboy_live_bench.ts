@@ -225,7 +225,7 @@ try {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     page.setDefaultTimeout(120000);
-    await page.goto(serverBaseUrl(server) + '/index.html?runner=gameboy', { waitUntil: 'domcontentloaded' });
+    await page.goto(serverBaseUrl(server) + '/index.html?runner=gameboy&speed=normal', { waitUntil: 'domcontentloaded' });
     await openSettings(page);
     const panel = page.locator('rhdl-gameboy');
     const waitRunning = () => panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();

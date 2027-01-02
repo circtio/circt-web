@@ -27,7 +27,7 @@ export const simActions = {
 
 export function createSimStateSlice() {
   return {
-    backend: 'interpreter',
+    backend: 'verilator',
     running: false,
     cycle: 0,
     uiCyclesPending: 0

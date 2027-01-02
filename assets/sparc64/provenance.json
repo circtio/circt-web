@@ -1,12 +1,13 @@
 {
   "top": "s1_top",
   "frontend": "ruby",
+  "construction": "circt.construction.v2",
   "lowering": "firrtl",
   "modules": 490,
   "ruby": "f8a27d58f693161bfcd17ded3fa2d8a99604ef3d8a0f8ba1bd162d5c2bd0a351",
-  "firrtl": "7e2dca0791af75881460cb7d9c806c0401dc6a45e1708150f28ebd63d6f9d282",
-  "mlir": "a805974720f3d5658c640e0187f7386868dc1ebb6f4fe1f601e2501862ecd861",
-  "verilog": "6521475cbd3a34ff79b82ded805dc041f60e502278f746a7e6d36b9f5f422692",
+  "firrtl": "8d7a4239c3df6928561ea153e8e41cd21e900ad1193fc538428e37646c87bbb5",
+  "mlir": "d8662dc1f339909e579bdb48c9d7bab8ac8eca5895b97caed782186157f8a298",
+  "verilog": "653ad3632ed64a684ca20c946fa606767a24bba297aacab21c2dd87a4bc4086f",
   "hierarchy": "0520adb3601883192d1d9b1f845b45837336a543befc8fece16ff76b3b6d1fda",
   "abi": {
     "web": {

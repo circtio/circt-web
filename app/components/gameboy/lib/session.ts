@@ -118,7 +118,10 @@ export class GameBoySession {
     }
   }
 
-  get workerActive() { return !!this.clock; }
+  // Normal publishes complete paced LCD frames. Max, Slow and source
+  // stops use the worker that can halt on an exact dot.
+  get workerMode() { return this.clock ? 'paced' : this.debugger ? 'exact' : null; }
+  get workerActive() { return this.workerMode !== null; }
   get usingFallback() { return this.workerBlocked || this.sim.mediaRevision !== this.mediaRevision; }
   get canDebug() { return !this.usingFallback && typeof Worker !== 'undefined' && typeof window !== 'undefined'; }
 

@@ -5,6 +5,7 @@ import { isHistorical } from '../../processors/history';
 import { RUNNER_ORDER } from '../../runner/config/presets';
 import { historicalPanels } from '../../processors/historical_models';
 import { instruments } from '../../processors/instruments';
+import { DEFAULT_RUN_SPEED } from '../../sim/services/speed';
 import { eventTotal, systemComponents } from '../../ao486/system_activity';
 import type { ActivitySnapshot } from '../lib/activity';
 import { blocksFor, boards, demos, describeBlock, isSerial, viewLink, type Block, type Demo, type MapTarget, type Runner } from '../lib/catalog';
@@ -47,6 +48,7 @@ interface MapProps {
   complete?: boolean;
   bootFile?: string;
   board?: BoardHistory;
+  histories?: ReadonlyMap<Block, History>;
   startupKey?: boolean;
   promptReached?: boolean;
   select: (block: MapTarget) => void;
@@ -102,7 +104,7 @@ function mapHint(runner: Runner, block: Block, snapshot?: ActivitySnapshot) {
   return value;
 }
 
-export function systemMap({ runner, snapshot, focus, demo, program, sampling, complete, bootFile, board, startupKey, promptReached, select, clear, toggle, explore }: MapProps) {
+export function systemMap({ runner, snapshot, focus, demo, program, sampling, complete, bootFile, board, histories, startupKey, promptReached, select, clear, toggle, explore }: MapProps) {
   const fullSystem = runner === 'ao486';
   const blocks = blocksFor(runner);
   const generic = runner === 'generic';
@@ -113,7 +115,8 @@ export function systemMap({ runner, snapshot, focus, demo, program, sampling, co
   const center = dual ? 'bus' : 'cpu';
   const auxiliary = dual ? 'memory' : blocks.sound ? 'sound' : blocks.floppy ? 'floppy' : 'bus';
   function node(block: Block) {
-    const label = blocks[block];
+    const pads = block === 'cpu' && snapshot?.cpu.label === 'Pad events';
+    const label = pads ? 'Pad events' : blocks[block];
     if (!label) return nothing;
     const reading = snapshot?.[block];
     const hint = mapHint(runner, block, snapshot);
@@ -127,6 +130,9 @@ export function systemMap({ runner, snapshot, focus, demo, program, sampling, co
         @click=${() => select(block)} title=${title}>
       <i class="map-light" style=${`--level:${(reading?.level || 0).toFixed(1)}`}></i>
       ${icon(symbol)}<strong>${label}</strong><span>${hint}</span>
+      ${sampling ? html`<svg class="block-history" viewBox="0 0 192 28" preserveAspectRatio="none" aria-hidden="true">
+        <path stroke="currentColor" stroke-width="3" d=${histories?.get(block)?.path() || ''}></path>
+      </svg>` : nothing}
     </button>`;
   }
   const guide = demo && focus === demo.block ? demo : undefined;
@@ -209,7 +215,7 @@ export function activityPanel(snapshot: ActivitySnapshot, histories: History[], 
     : html`<span class="region-key">Read</span><span class="region-key written">Write</span>`;
   return html`<div class="metrics-title">
     <h2>Recent activity</h2>
-    <span title="Changes between sampled values, not every transition">Sampled changes · 6 s</span>
+    <span title="Bars count batches with a changed value or an observed event. Each bar spans 125 ms of running time.">Sampled changes · 6 s</span>
     ${legend}
   </div>
   <div class="metrics-row">
@@ -238,7 +244,7 @@ function demoCard(demo: Demo) {
   const id = demo.runner;
   const date = isHistorical(id) ? instruments[id].year : undefined;
   const preview = isHistorical(id) && historicalPanels[id].video;
-  return html`<a href=${viewLink(location.href, id, 'ioTab', 'speed' in demo ? demo.speed : 'normal',
+  return html`<a href=${viewLink(location.href, id, 'ioTab', 'speed' in demo ? demo.speed : DEFAULT_RUN_SPEED,
       { focus: demo.block, demo: demo.id })} data-demo=${demo.id}>
     <span>${boards[id].name} ${date ? html`<time>${date}</time>` : nothing} ${icon('arrow')}</span>
     ${preview ? html`<img src=${'./assets/processors/' + id + '/preview.png'} width="84" height="63"
@@ -252,7 +258,7 @@ export function gallery(runner: Runner, active: Demo | undefined, filter: Galler
   return html`<div class="gallery-header"><h2>Hardware demos</h2>
     <form method="dialog"><button aria-label="Close demos">${icon('close')}</button></form></div>
     <p>Each demo starts a fresh simulation in this tab. Your current run will end.
-      ${active ? html`<a href=${viewLink(location.href, runner, 'ioTab', 'normal')}>Load the default ${boards[runner].name} program</a>` : nothing}
+      ${active ? html`<a href=${viewLink(location.href, runner, 'ioTab', DEFAULT_RUN_SPEED)}>Load the default ${boards[runner].name} program</a>` : nothing}
     </p>
     <div class="gallery-filter" role="group" aria-label="Filter demos">
       ${(Object.keys(galleryGroups) as GalleryGroup[]).map(key => html`<button

@@ -88,6 +88,48 @@ test('terminal mirb supports one-shot and session flows', { timeout: 300000 }, a
   await runTerminalCommand(page, 'irb 6 * 7', '=> 42');
   await runTerminalCommand(page, 'irb "require \'rhdl\'; RHDL.minimal_runtime?"', '=> true');
   await runTerminalCommand(page, 'irb "require \'circt\'; CIRCT::Component == RHDL::Sim::Component"', '=> true');
+  // Verify the packaged filesystem as well as Ruby's loaded constants.
+  // The browser has neither RubyGems nor a host compiler.
+  const standalone = [
+    "require 'circt/sim/ruby'",
+    "class Inverter < CIRCT::Component",
+    'input :a', 'output :y', 'behavior { y <= a ^ 1 }', 'end',
+    "dut = Inverter.new('inv')", 'dut.set_input(:a, 0)', 'dut.propagate',
+    "paths = %w[/circt/core.rb /rhdl/synth.rb /rhdl/dsl/codegen.rb /rhdl/sim/native /rhdl/codegen /circt/typed]",
+    '[dut.get_output(:y), CIRCT.respond_to?(:compile), paths.any? { |path| File.exist?(path) }]'
+  ].join('; ');
+  await runTerminalCommand(page, `irb "${standalone}"`, '=> [1, false, false]');
+
+  // Exercise branch priority and read freshly written vector lanes in the same evaluation.
+  const decoder = [
+    "require 'circt/dsl'", 'class Decoder < CIRCT::Component',
+    'input :sel, width: 2', 'output :value, width: 4', 'output :flag',
+    'input :a, width: 4', 'vec :stages, count: 3, width: 4', 'output :lane, width: 4',
+    'behavior do',
+    'stages.count.times { |i| stages[i] = a + i + 1 }', 'lane <= stages[sel]',
+    'case_of sel do |c|', 'c.when([0, 1]) { value <= 5 }', 'c.when(1) { value <= 9 }',
+    'c.default { value <= 2 }', 'end',
+    'if_chain do |c|', 'c.when_cond(sel < 2) { flag <= 1 }', 'c.else_do { flag <= 0 }', 'end',
+    'end', 'end', "decoder = Decoder.new('decode')",
+    '[0, 1, 2, 3].map do |i|', 'decoder.set_input(:a, i)', 'decoder.set_input(:sel, i)', 'decoder.propagate',
+    '[decoder.get_output(:value), decoder.get_output(:flag), decoder.get_output(:lane)]', 'end'
+  ].join('; ');
+  await runTerminalCommand(page, `irb "${decoder}"`, '=> [[5, 1, 1], [5, 1, 3], [2, 0, 5], [2, 0, 6]]');
+
+  // An explicit Behavior mixin has the same ordered writes and fixed mux width.
+  const branches = [
+    "require 'circt/sim/ruby'", 'class OrderedPaths < CIRCT::Component',
+    'include CIRCT::DSL::Behavior', 'input :sel',
+    'output :rebound, width: 8', 'output :negative, width: 8',
+    'behavior do', 'negative <= mux(sel, -1, 0xcf)', 'selected = sel == 1', 'if_chain do',
+    'when_cond(selected) do', 'rebound <= 0x108', 'rebound <= rebound + 2', 'end',
+    'else_do { rebound <= -2 }', 'end', 'end', 'end',
+    "paths = OrderedPaths.new('paths')", '[0, 1].map do |i|',
+    'paths.set_input(:sel, i)', 'paths.propagate',
+    '[paths.get_output(:rebound), paths.get_output(:negative)]', 'end'
+  ].join('; ');
+  await runTerminalCommand(page, `irb "${branches}"`, '=> [[254, 207], [10, 255]]');
+
   // Check power-on state before reset and exercise active-low reset inference.
   const register = `
     require 'rhdl'

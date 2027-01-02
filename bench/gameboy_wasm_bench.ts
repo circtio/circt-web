@@ -87,7 +87,7 @@ async function measure(page: Page, backend: string) {
         await new Promise(requestAnimationFrame);
         if (performance.now() - time > 120000) throw new Error('Game Boy stopped advancing');
       } while (sim.runner_frame_count() - frame < 6);
-      if (!board.workerActive || board.usingFallback) throw new Error('Game Boy UI must clock in a worker');
+      if (board.workerMode !== 'exact' || board.usingFallback) throw new Error('Game Boy UI must clock in a worker');
       const now = performance.now();
       const current = sim.runner_frame_count();
       if (i > 0) rates.push(1000 * (current - frame) / (now - time));
@@ -115,6 +115,7 @@ try {
     await page.locator('rhdl-gameboy').getByRole('button', { name: 'Pause', exact: true }).waitFor();
     await openSettings(page);
     assert.equal(await page.inputValue('#backendSelect'), 'verilator');
+    assert.equal(await page.inputValue('#runSpeed'), 'max');
     const reference = await measure(page, 'verilator');
     for (const backend of ['arcilator', 'compiler']) {
       assert.deepEqual(await measure(page, backend), reference, backend + ' PC, frame or LCD mismatch');

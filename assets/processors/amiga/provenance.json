@@ -75,7 +75,7 @@
   "rom": "80242520fefba70dfe82dfb8efe735bc8ff4f01b9d9be54c2d5f45df6bc5fc7b",
   "preview": "c8f81daefbf97489c9ce1ff6fd99ce497372f461aed370c7cec59edbba61270e",
   "packaging": {
-    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
+    "package.py": "975130b7996a961b6e99417c8291a3626822b1397d58bab28bb7cac5e08ea39d"
   },
   "assets": {
     "path": "./assets/pkg/amiga_verilator.wasm",

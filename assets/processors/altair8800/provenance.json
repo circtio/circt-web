@@ -58,7 +58,7 @@
   },
   "rom": "b948fbd038811608c1a214f08b7c46a864fedcc048af241c7e19c00373838c01",
   "packaging": {
-    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
+    "package.py": "975130b7996a961b6e99417c8291a3626822b1397d58bab28bb7cac5e08ea39d"
   },
   "assets": {
     "path": "./assets/pkg/altair8800_verilator.wasm",

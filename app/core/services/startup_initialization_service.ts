@@ -211,7 +211,7 @@ export function createStartupInitializationService({
     const selected = getBackendDef(resolvedDom.backendSelect?.value || resolvedState.backend).id;
     const preset = resolvedRunner.currentPreset();
     const preferred = preset?.preferredBackend;
-    await resolveAvailableBackends(preset && !supportsRunnerBackend(preset, selected) && typeof preferred === 'string'
+    await resolveAvailableBackends(preset && typeof preferred === 'string' && supportsRunnerBackend(preset, preferred)
       ? preferred : selected);
     const options = (resolvedDom.backendSelect as HTMLSelectElement | undefined)?.options;
     if (preset && options) {

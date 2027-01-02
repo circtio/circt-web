@@ -4,11 +4,12 @@
   "design": "BoomTile",
   "revision": "700ee91a2c604969668521fdf702450b12e280eb",
   "frontend": "ruby",
+  "construction": "circt.construction.v2",
   "lowering": "firrtl",
   "verilator": "5.048",
   "rtl": {
-    "BoomTile.fir": "e853cacce78932bcd0c8754a931b6e2440b6ceec45b6f56f7b8ed8b3be8727fe",
-    "BoomTile.sv": "51f6802f96097b5aa24baf1a20886bcd5137fbd689183f1f41cecfbe7078857f",
+    "BoomTile.fir": "54144ea1c9f5d4af198e066bcc1b22930001eb3ea546d07faea379f194614097",
+    "BoomTile.sv": "b0e6034f15808c6a690a88a00417f1aaa92e8840519ba008478103cd30c2f0d5",
     "board.sv": "f75bda6e694736eadceeb371e242ecb1c7ae621c2dd5653cf89e022df91f89d3"
   },
   "guest": {
@@ -47,14 +48,14 @@
   },
   "packaging": {
     "hierarchy.py": "92411e22a73f9b5892656896aba77766f37652f40f56f9f799269becabfd60f9",
-    "stage.py": "d50476caa7ed0e372d387c97fe761d860a8192aa6e052e3a365aaf3c60b10c58",
-    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
+    "stage.py": "fe3349529505eac00fad754582e45a0c556289c50ad8afae2ad8fc0bf3e19887",
+    "package.py": "975130b7996a961b6e99417c8291a3626822b1397d58bab28bb7cac5e08ea39d"
   },
   "assets": {
     "path": "./assets/pkg/boom_verilator.wasm",
-    "sha256": "e77afe18efc7a58ed6060ec31d79192c4c430a8c7a30c4f9af0d7ce913a99817",
+    "sha256": "7c1a0ad421650d08e97943e35fc8442e75fd342afb619cc3e0f13591ed294a0f",
     "pins": "1101fbca2f0ad3fe0a652c9e2c93e305455c78077b4ea8b07686629286f520b5",
     "hierarchy": "f43487d40fdc310eea3d47e23c63e98f197fc71e29dc38b614c4ae1aca64375a",
-    "source": "3c89948c78d3eb55678c450b2d8b0ac7f9a51ccfd9f97375b4873f6a8c75038e"
+    "source": "2c4c0c1f257f5a01feef0238f6c0d0b37b24deb86e7a2d284aaa9f7b6b8fcb15"
   }
 }

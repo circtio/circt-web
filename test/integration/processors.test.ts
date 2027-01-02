@@ -27,6 +27,10 @@ test('NVDLA classifies samples and a drawing with the same worker at phone width
     assert.equal((await page.innerText('#cycleCount')).replace(/,/g, ''), '39455');
     assert.equal(await panel.locator('[data-score]').count(), 10);
     assert.match(await panel.innerText(), /8,240/);
+    assert.equal(await page.inputValue('#runSpeed'), 'max');
+    assert.equal(await page.inputValue('#backendSelect'), 'verilator');
+    await page.waitForSelector('#systemMap [data-block=display] .block-history path[d*="M"]', { state: 'attached' });
+    assert.equal(await page.innerText('#systemMap [data-block=display] span'), '8,240 / 8,240');
   };
   await result('7');
   assert.match(await page.innerText('.map-info'), /highest score wins/i);
@@ -183,6 +187,33 @@ for (const [runner, demo, cases] of [
   });
 }
 
+test('processor links keep an explicit speed on reload and across workloads', { timeout: 120000 }, async t => {
+  const session = await startBrowserTest(t);
+  if (!session) return;
+  const page = await session.browser.newPage();
+  const errors = failures(page);
+  await page.goto(session.baseUrl + '/?runner=nvdla&demo=filters&speed=normal');
+  const panel = page.locator('#processorDisplay');
+  const variant = panel.locator('a[data-variant=identity]');
+  const linkSpeed = (href: string | null) => new URL(href!, session.baseUrl).searchParams.get('speed');
+  assert.equal(linkSpeed(await variant.getAttribute('href')), 'normal');
+  await variant.click();
+  await panel.locator('[data-variant=identity][aria-current=page]').waitFor();
+  await page.waitForURL(/variant=identity/);
+  assert.equal(linkSpeed(page.url()), 'normal');
+  await panel.locator('[data-status=passed]').waitFor({ timeout: 60000 });
+  await page.selectOption('#runSpeed', 'slow');
+  assert.equal(linkSpeed(await variant.getAttribute('href')), 'slow');
+  await panel.getByRole('link', { name: 'MNIST demo' }).click();
+  await panel.locator('a[data-variant="2"]').waitFor();
+  assert.equal(await page.inputValue('#runSpeed'), 'slow');
+  const filters = panel.getByRole('link', { name: 'Inspect filters' });
+  assert.equal(linkSpeed(await filters.getAttribute('href')), 'slow');
+  await page.selectOption('#runSpeed', 'max');
+  assert.equal(linkSpeed(await filters.getAttribute('href')), 'max');
+  assert.deepEqual(errors, []);
+});
+
 test('NVDLA shows signed outputs from three real convolutions on desktop and mobile', { timeout: 240000 }, async t => {
   const session = await startBrowserTest(t);
   if (!session) return;
@@ -268,7 +299,7 @@ test('T1 drains all stores and validates the final L2 lines in a live worker', {
   if (!session) return;
   const page = await session.browser.newPage({ viewport: { width: 1440, height: 940 } });
   const errors = failures(page);
-  await page.goto(session.baseUrl + '/?runner=sparc_t1&demo=barrier&speed=max');
+  await page.goto(session.baseUrl + '/?runner=sparc_t1&demo=barrier');
   await page.waitForSelector('#processorDisplay [data-status=ready]', { timeout: 90000 });
   assert.equal(await page.inputValue('#runSpeed'), 'max');
   // A full chip8 boot takes minutes. Report both the reset phase (no
@@ -278,6 +309,15 @@ test('T1 drains all stores and validates the final L2 lines in a live worker', {
     if (line) console.info('chip8', line.split('\n')[1], line.trim().split('\n').at(-1));
   }, 60000);
   try {
+    // Check the charts while the cores are working. At the end the
+    // memory system can keep draining long after the cores have stopped.
+    await page.click('#tab-componentTab');
+    const blocks = page.locator('#componentTree [data-block^=sparc]');
+    await page.waitForSelector('#componentTree [data-block^=sparc] .plot path[d*="M"]', {
+      state: 'attached', timeout: 6900000
+    });
+    assert.equal(await blocks.count(), 8);
+    await page.click('#tab-ioTab');
     await page.waitForSelector('#processorDisplay [data-status]:not([data-status=ready])', { timeout: 7000000 });
   } finally {
     clearInterval(report);
@@ -289,5 +329,9 @@ test('T1 drains all stores and validates the final L2 lines in a live worker', {
   assert.match(display, /passed all 129 byte checks/);
   assert.equal((await page.innerText('#cycleCount')).replace(/,/g, ''), '27168');
   assert.equal(await page.getAttribute('#executionState', 'data-state'), 'Complete');
+  await page.click('#tab-componentTab');
+  await page.waitForSelector('#componentTree [data-block=sparc0]');
+  const results = page.locator('#componentTree [data-block^=sparc] .sub');
+  assert.deepEqual(await results.allTextContents(), Array(8).fill('4/4 passed'));
   assert.deepEqual(errors, []);
 });

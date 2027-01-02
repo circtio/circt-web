@@ -76,7 +76,7 @@
   "rom": "6cfef884eda22bfc2d3ac608451a64e90b863e65bf525e348c574f5c9b0c85ad",
   "preview": "129dfe1e160e5dd0e3e79fe8fed1cdfa2831887a3c5a5ba29ea3e0c3a712159b",
   "packaging": {
-    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
+    "package.py": "975130b7996a961b6e99417c8291a3626822b1397d58bab28bb7cac5e08ea39d"
   },
   "assets": {
     "path": "./assets/pkg/atari2600_verilator.wasm",

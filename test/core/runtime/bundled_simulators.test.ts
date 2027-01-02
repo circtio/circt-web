@@ -86,6 +86,17 @@ test('a web build can omit the terminal, but desktop requires a complete matchin
   assert.equal(check(), false, 'stale terminal only in dist');
   mkdirSync(join(web, 'assets/pkg'), { recursive: true });
   for (const file of terminal) writeFileSync(join(web, 'assets/pkg', file), 'current');
+  assert.equal(check(), false, 'old pre-split binaries lack an interpreter manifest');
+  const embedded = {
+    gems: ['circt', 'circt-dsl', 'circt-sim-ruby', 'circt-support'],
+    files: ['/circt.rb', '/rhdl.rb', '/circt/dsl.rb', '/circt/sim/ruby.rb', '/rhdl/sim.rb', '/circt/support.rb']
+  };
+  for (const dir of [web, dist]) {
+    const path = join(dir, 'assets/pkg/mruby.version.json');
+    writeFileSync(path, JSON.stringify({ embedded: { ...embedded, gems: [...embedded.gems, 'circt-core'] } }));
+  }
+  assert.equal(check(), false, 'terminal accidentally embeds the compiler');
+  for (const dir of [web, dist]) writeFileSync(join(dir, 'assets/pkg/mruby.version.json'), JSON.stringify({ embedded }));
   assert.ok(check());
   assert.ok(check(true));
 
@@ -178,10 +189,11 @@ test('desktop checks the exact plan and bindings for each preset sharing a model
   header.writeUInt32LE(1, 4);
   const plan = Buffer.concat([header, createHash('sha256').update(header).digest()]);
   const digest = createHash('sha256').update(plan).digest('hex');
-  const inputs = { 'design/riscv': digest };
+  const inputs = { 'design/riscv': digest, 'construction/riscv': 'circt.construction.v2' };
   const outputs = { 'cpu.wasm': 'binary-hash' };
   const binding = { path: './assets/pkg/cpu.wasm', model_id: header.subarray(12).toString('hex'), sha256: 'binary-hash' };
   const model = {
+    frontend: 'ruby', construction: 'circt.construction.v2', lowering: 'firrtl',
     model_id: binding.model_id, abi: 1, target: 'wasm32-unknown-unknown', profile: 'hw-comb-seq-1', sha256: digest
   };
   const check = (id: string) => hasBundledPlan(dist, {
@@ -193,6 +205,13 @@ test('desktop checks the exact plan and bindings for each preset sharing a model
     writeFileSync(join(dist, `${id}.json`), JSON.stringify({ rhdl_model: { ...model, path: `./${id}.rhdp` } }));
     assert.ok(check(id));
   }
+  inputs['construction/riscv'] = 'circt.construction.v1';
+  assert.equal(check('riscv_linux'), false);
+  inputs['construction/riscv'] = 'circt.construction.v2';
+  writeFileSync(join(dist, 'riscv_linux.json'), JSON.stringify({
+    rhdl_model: { ...model, path: './riscv_linux.rhdp', construction: 'circt.construction.v1' }
+  }));
+  assert.equal(check('riscv_linux'), false);
   writeFileSync(join(dist, 'riscv_linux.json'), JSON.stringify({
     rhdl_model: { ...model, path: './riscv_linux.rhdp', model_id: 'old' }
   }));
@@ -250,7 +269,7 @@ test('the W1 bundle requires the matching GPL source and the RV32 pipeline requi
   const w1 = () => hasBundledSparc64(webRoot, dist);
   const pipeline = () => hasBundledPipeline(webRoot, dist);
   for (const file of ['assets/sparc64', 'assets/rv32_pipeline', sparcPreset.simulators.verilator.path,
-    pipelinePreset.simulators.interpreter.path]) copy(file);
+    pipelinePreset.simulators.interpreter.path, pipelinePreset.simulators.verilator.path]) copy(file);
   assert.equal(w1(), true);
   assert.equal(pipeline(), true);
   copy('tools/sparc64');
@@ -274,7 +293,7 @@ test('the W1 bundle requires the matching GPL source and the RV32 pipeline requi
     copy(file);
   }
   for (const file of ['assets/rv32_pipeline/model.rhdp', pipelinePreset.schematicPath,
-    pipelinePreset.sourceBundlePath, pipelinePreset.defaultBin.path]) {
+    pipelinePreset.sourceBundlePath, pipelinePreset.defaultBin.path, pipelinePreset.simulators.verilator.path]) {
     writeFileSync(join(dist, file), 'stale');
     assert.equal(pipeline(), false, file);
     copy(file);
@@ -308,7 +327,8 @@ test('all Verilator machines must use the release pinned by the SDK and the web 
   writeFileSync(join(web, 'tools/verilator.version'), '5.048\n');
   const stamp = '5.048 2026-04-26\0';
   const inputs = { verilator: '5.048' };
-  const files = ['apple2_verilator', 'gameboy_verilator', 'riscv_verilator',
+  const files = ['cpu_verilator', 'mos6502_verilator', 'riscv_pipeline_verilator',
+    'apple2_verilator', 'gameboy_verilator', 'riscv_verilator',
     'ao486_verilator', 'ao486_system', 'sparc64_verilator',
     ...Object.values(processorModels).map(model => basename(model.path, '.wasm'))];
   for (const file of files) writeFileSync(join(pkg, file + '.wasm'), stamp);

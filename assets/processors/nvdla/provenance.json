@@ -4,11 +4,12 @@
   "design": "NV_nvdla",
   "revision": "1a65f1f5b48268accaa47c95f95c2601918be095",
   "frontend": "ruby",
+  "construction": "circt.construction.v2",
   "lowering": "firrtl",
   "verilator": "5.048",
   "rtl": {
-    "NV_nvdla.fir": "898d8f7ee359d3cd66045aa1ba6e1c6e9e60113eb2318d097a2b2fb4bdcf2214",
-    "NV_nvdla.sv": "3cd044dfcbff6a41ceb79ceabf613dca1c3148e12d10b4c9f7728105728e14e0"
+    "NV_nvdla.fir": "6f14316a28e0b5484591fd94d408efd1bea44d1fc95d75c910b437948630d414",
+    "NV_nvdla.sv": "0f407152214ae2a9ee28216a0c98f03dc0fc4ab98044d790aa490aac1687fcbe"
   },
   "guest": {
     "accelerator.hpp": "85739e6ed17364e251cc64d1071c7493e78a052d4b2015efb3c1463c394ce137",
@@ -52,14 +53,14 @@
   },
   "packaging": {
     "hierarchy.py": "92411e22a73f9b5892656896aba77766f37652f40f56f9f799269becabfd60f9",
-    "stage.py": "d50476caa7ed0e372d387c97fe761d860a8192aa6e052e3a365aaf3c60b10c58",
-    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
+    "stage.py": "fe3349529505eac00fad754582e45a0c556289c50ad8afae2ad8fc0bf3e19887",
+    "package.py": "975130b7996a961b6e99417c8291a3626822b1397d58bab28bb7cac5e08ea39d"
   },
   "assets": {
     "path": "./assets/pkg/nvdla_verilator.wasm",
-    "sha256": "e0d143128a39fdfa6fb4adceae0778f9a7361a9f9aae0643e0340d032d75ad3b",
+    "sha256": "1130ff61a6a23b6de855da1038b7d6914a50338ccc6fbff3ce41a6e38ba05495",
     "pins": "fdc2003004a35c2f43ab7ca394235e925935b37c0486a6ebf526afbdc48692d0",
     "hierarchy": "fec4f5ecc2d7e85b63eb00526df21561da5b0d8be1dea05b6cf1d294535e0781",
-    "source": "34cb10b8daea19124d13f3a0506f9af1e711f232b893ac96fc795dc60528702d"
+    "source": "8f75b85018ed61906ac5ce407672b798705f697085dc4b5d465eb05c799aaf6e"
   }
 }

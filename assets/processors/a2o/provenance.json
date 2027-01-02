@@ -4,11 +4,12 @@
   "design": "a2owb",
   "revision": "d8d9fb6a9967ee51398db03f10dea8f6fbd662be",
   "frontend": "ruby",
+  "construction": "circt.construction.v2",
   "lowering": "firrtl",
   "verilator": "5.048",
   "rtl": {
-    "a2owb.fir": "a1d8103f25b936d89b458444ad013bcf79ba9b5b0adaf102c3c83650c8a603dc",
-    "a2owb.sv": "5ecbcf92c7f69bbdc7d870c9be397c07e2cdf7c03d10c78997033cc95917911f"
+    "a2owb.fir": "2fee6d8f92cd1d9709e7a83e22b8d408e90a95da783b3dfcd07fda862e2ee347",
+    "a2owb.sv": "50abaff22bdc5bd660fbcc609cad3a2ddad0c96e8d6dd1d2f0c6feb01c04aeaf"
   },
   "guest": {
     "a2o-serial.bin": "f698d67900068477641203e3a53f78cf5e48d31495ab7de92c58647f86eef6fe",
@@ -39,19 +40,19 @@
   },
   "workspace": {
     "design": "system",
-    "sha256": "ccb4f8aab0c82d5beb09c9790109c2a7455bb478a766505b46f08782cbf0bcd5",
+    "sha256": "234885db0439ed00bff8676938e0c41110fb95ce1b9225229c0af627f5e9361f",
     "drivers": {}
   },
   "packaging": {
     "hierarchy.py": "92411e22a73f9b5892656896aba77766f37652f40f56f9f799269becabfd60f9",
-    "stage.py": "d50476caa7ed0e372d387c97fe761d860a8192aa6e052e3a365aaf3c60b10c58",
-    "package.py": "46e94759c4efa4b1ccf7fb1921e6b331c97a037b2a860bdedaf275d33d28b466"
+    "stage.py": "fe3349529505eac00fad754582e45a0c556289c50ad8afae2ad8fc0bf3e19887",
+    "package.py": "975130b7996a961b6e99417c8291a3626822b1397d58bab28bb7cac5e08ea39d"
   },
   "assets": {
     "path": "./assets/pkg/a2o_verilator.wasm",
-    "sha256": "d7ce035b0d66ccb1313ced9d9b2254f8b3804ae3e10683a1d99f0aef3e3e2083",
+    "sha256": "ca62b29796d77a39ca3620d47986fb78f2c86d8f188d7c26de8b6953cd69e5b0",
     "pins": "327f39ce24ec8e22695fb594f9d27a785fc08f8deebac0764241b25baa611f4e",
     "hierarchy": "0bbc8ef3fe79d2763d20c5f7bc74ac9d90aec3cfdaed26c08acf118dbac8674d",
-    "source": "a747509c64012a4c7120469db058f767fd28e9541a567fe01563073b8d237aa5"
+    "source": "3ec79a84ff35cc2a1fc717dfcb2ef729607eff8ec3d04369276376921cfedfbd"
   }
 }

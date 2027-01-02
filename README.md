@@ -13,6 +13,11 @@ or `/` to focus the search. Open **Demos** to start a bundled example.
 Choose **Hardware archive** to try
 [historical systems](#historical-systems) while keeping your project open.
 
+In the full simulator, bundled machines start with **Verilator** and **Max** speed. A demo
+starts running when it loads. A paused machine waits for **Run** or **Step**.
+Use the speed selector or add `&speed=slow` or `&speed=normal` to a demo link
+to slow down. **Custom design** uses the interpreter for uploaded plans.
+
 The **System** view puts the running display next to a map of the hardware.
 Click the display to type. On a serial console or in DOS, you can compose a
 command and choose **Send line**. On the Game Boy, use the on-screen
@@ -33,13 +38,15 @@ internal register when the model exposes one.
   for a host-provided interface. Expand the diagram into **Hierarchy** or
   open its wiring in **Schematic**. Use **← System** on the pinned display
   to return, or **×** to dismiss the inset.
-- **Activity** samples values at batch boundaries without starting a trace.
-  Bright connections mark recent changes. **Recent activity** retains
-  six seconds of change counts. The memory strip shows changes to the
-  visible screen page or sampled bus reads and writes in the labeled range.
-  A dash means no value is available. Short pulses can fall between samples.
-  Turn off **Activity** to stop sampling the map. Reduced motion disables
-  the transitions.
+- **Activity** tracks changes over six seconds of running time. Each
+  **System** block has its own chart. The full AO486 board reports device
+  counters. **Hierarchy** shows charts on blocks with observable signals.
+  Hover over a chart to see which signals it samples. **Schematic** marks
+  active groups on the canvas and minimap when their outlines are visible.
+  **Pause** freezes the history. **Reset** clears it. No trace is required.
+  The memory strip shows changes to the visible screen page or sampled bus
+  reads and writes. A dash means no value is available. A short pulse can
+  fall between samples. Turn off **Activity** to stop collecting history.
 - **Share** copies a link to a fresh simulation with the runner, view,
   speed, selected demo or block, visible System panels and display inset
   state. The link excludes code, stops, inputs, memory and recorded traces. **Presentation mode**
@@ -81,15 +88,11 @@ names are `controller`, `sound`, `schematic` and `waveforms`. Use
 `?runner=ao486&view=hierarchy` for a block diagram without the board
 controls. Earlier `view=components` links still work.
 
-Two board-specific details can affect what you see.
-
-- The RISC-V Arcilator and Verilator models drive instruction and memory
-  read data during the tick. Those values are unavailable at the end of
-  the batch, so the live view shows a dash. The address and read signal
-  remain visible.
-- On Apple II, Verilator can hide the keyboard acknowledgment while video
-  uses the bus. The simulator then waits a scanline before the next key.
-  If a custom program polls the keyboard slowly, type one key at a time.
+The Verilator RISC-V boards expose settled instruction and data inputs
+after a batch. The single-stage Arcilator model releases these inputs before
+the sample, so its live display shows a dash for those values. On Apple II,
+Verilator retains the keyboard latch acknowledgment even if it occurs
+between two display updates.
 
 ### AO486 floppy boot
 
@@ -275,20 +278,20 @@ The hierarchy includes both cores down to the integer register file and
 its multiplexers. Repeated instances share their module source. The activity
 strip follows the framebuffer and counts acknowledged Wishbone transfers.
 
-**Inside a five-stage CPU** uses the RV32 pipeline design with the IR
-interpreter. Choose **Slow** to follow instructions through the five stages,
+**Inside a five-stage CPU** runs the RV32 pipeline on its own Verilator
+model. The IR interpreter is also available. Choose **Slow** to follow
+instructions through the five stages,
 including stalls, branch redirects and register forwarding. The bundled
 UART program uses 32-bit instructions. The Memory and Writeback addresses
 are recovered from its saved next addresses by subtracting four bytes.
 
-The checked-in RV32 model uses the FIRRTL compiler in
-[circt-rb 1c8c5ac](https://github.com/circtio/circt-rb/tree/1c8c5ac1cb3855ac1a6798700a604b204e39dab7)
-and [circt-rb-examples 7e6f88e](https://github.com/circtio/circt-rb-examples/tree/7e6f88e45bcf22be7c793330b0693a63df1a6394).
-The workspace's `bundle exec rake web:verify` checks the model, hierarchy,
-schematic, Ruby and Verilog source bundle and simulator ID against a fresh
-compilation. You can run just
-that check with `ruby tools/rv32_pipeline/generate.rb "$CIRCT_WORKSPACE_ROOT" --check`
-from the web checkout. It leaves the UART guest unchanged.
+The RV32 pipeline uses the compiler and examples pinned by the workspace.
+`bundle exec rake web:verify` checks the execution model, hierarchy,
+schematic, Ruby and Verilog sources and simulator ID against a fresh
+compilation. It also checks the Verilator build inputs and binary hash.
+To run just this check from the web checkout, use
+`ruby tools/rv32_pipeline/generate.rb "$CIRCT_WORKSPACE_ROOT" --check`.
+It leaves the UART guest unchanged.
 
 To regenerate both boards, install the workspace Ruby bundle, pinned CIRCT
 tools, SPARCV9 and RISC-V LLVM 19 toolchains, Verilator 5.048 and Emscripten
@@ -417,8 +420,8 @@ Regenerating the Verilator models requires [5.048](tools/verilator.version).
 Run `bundle exec rake deps:verilator` from the workspace root and follow the
 printed PATH instructions. The SDK and this project check the compiler and
 runtime headers. `bun run verify:bundle` also checks the version embedded in
-all eleven Verilator binaries, including W1, both AO486 builds and the
-five processor and accelerator experiments.
+all 14 Verilator binaries. The xv6 and Linux presets share the same core.
+The five-stage RISC-V processor has a separate build.
 
 The [workspace](https://github.com/circtio/circt-workspace) pins the compiler,
 hardware examples and web projects as submodules. Follow its setup
@@ -445,10 +448,17 @@ bundle exec rake web:mruby web:check
 (cd packages/circt-web && bun run verify:bundle --desktop)
 ```
 
-Repeat the build after changing the Ruby runtime or the Ruby sources
-embedded in Terminal.
+Terminal embeds a curated set of Ruby sources from `circt-support`,
+`circt-dsl`, `circt-sim-ruby` and the `circt` entry points. The interpreter
+loads through `require 'circt/sim/ruby'` and supports the existing
+`require 'rhdl'` entry point. It runs without the native compiler. Repeat
+the build after changing the interpreter or an embedded Ruby source.
 
 ### Refresh models after changing the compiler
+
+Runner descriptors and the build stamp identify the Ruby frontend's
+`circt.construction.v2` build through FIRRTL. Refresh the descriptors and
+binaries together. Both are checked when verifying the desktop bundle.
 
 The Rust runtime includes the hashes of its lowering sources in each model
 ID. A source change can therefore invalidate a binary, widget or saved Game
@@ -484,9 +494,26 @@ Use `bun run test:med` here for Chromium coverage with available fixtures.
 production bundle. See the [test levels](https://github.com/circtio/circt-docs/blob/main/docs/contributing/tools-web.md#browser-tests)
 for the required browser install and asset generation.
 
+The full suite opens every hardware preset in **Schematic**, runs the machine
+and compares both the group outlines and minimap against their paused state.
+To check just this matrix on a production bundle, run
+
+```sh
+RHDL_TEST_DIST_ONLY=1 RHDL_REQUIRE_CHROMIUM=1 bun test test/integration/schematic_activity.test.ts
+```
+
+For a full Verilator boot check after building the bundle, run the following
+command. It boots xv6 and Linux at the default speed in Chromium, sends
+`echo 42` through each serial console and checks the response and activity.
+Allow several minutes per guest.
+
+```sh
+CIRCT_TEST_RISCV_BOOT=1 RHDL_TEST_DIST_ONLY=1 RHDL_REQUIRE_CHROMIUM=1 bun test test/integration/riscv_verilator_boot.test.ts
+```
+
 After a production build, run `bun run bench:overview` to compare activity
-off and on in Chromium for the six generated presets, the five-stage
-pipeline and W1 with tracing off. Each W1 trial starts from reset to fit
+off and on in Chromium at **Max** using **Verilator** for the six generated
+presets, the five-stage pipeline and W1 with tracing off. Each W1 trial starts from reset to fit
 inside its finite run. Use `bun run bench:overview 2000 1000 4 dos dos-cpu`
 to compare activity sampling during the two 486 boots. The full-board
 check also bounds the activity history of each of its 18 devices.
