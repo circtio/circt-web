@@ -802,8 +802,8 @@
         "port": "out"
       },
       "to": {
-        "block": "= mem_addr",
-        "port": "in3"
+        "block": "CPU8",
+        "port": "indirect_addr"
       }
     },
     "decoder__instruction": {
@@ -886,8 +886,8 @@
         "port": "q"
       },
       "to": {
-        "block": "= operand_16",
-        "port": "in2"
+        "block": "= zero_flag_next",
+        "port": "in5"
       }
     },
     "mem_data_in": {
@@ -1926,8 +1926,8 @@
         "port": "out"
       },
       "to": {
-        "block": "= pc_next",
-        "port": "in3"
+        "block": "RISC-V",
+        "port": "branch_target"
       }
     },
     "branch_taken": {
@@ -2190,7 +2190,7 @@
         "port": "imm"
       },
       "to": {
-        "block": "= jalr_target",
+        "block": "= jal_target",
         "port": "in1"
       }
     },
@@ -2238,8 +2238,8 @@
         "port": "out"
       },
       "to": {
-        "block": "= pc_next",
-        "port": "in10"
+        "block": "RISC-V",
+        "port": "pc_plus4"
       }
     },
     "data_vaddr": {
