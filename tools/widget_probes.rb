@@ -201,3 +201,16 @@ module WidgetProbes
     JSON.pretty_generate(data) + "\n"
   end
 end
+
+# The workspace pins the Ruby repositories separately. Check their source
+# links before building any simulator, even on a checkout without CIRCT.
+if $PROGRAM_NAME == __FILE__
+  abort 'Usage: ruby web/tools/widget_probes.rb --check | --write' unless [%w[--check], %w[--write]].include?(ARGV)
+  path = File.expand_path('../widgets/models/probes.json', __dir__)
+  probes = WidgetProbes.generate
+  if ARGV.first == '--write'
+    File.write(path, probes)
+  elsif !File.file?(path) || File.read(path) != probes
+    abort 'Stale widget source links. Run ruby web/tools/widget_probes.rb --write from the workspace.'
+  end
+end

@@ -443,6 +443,22 @@ The [desktop app](https://github.com/circtio/circt-desktop) uses this
 same verified bundle. For interactive Ruby simulation in a local IRB
 session, install `circt-sim-ruby` and run `irb -rcirct/sim/ruby`.
 
+### Refresh widget source links
+
+Widget probes link to the exact commits of `circt-rb` and
+`circt-rb-examples` checked out beside this repository. When only
+those revisions change, run the following from the workspace root.
+These commands require Ruby and Git. They leave the simulator binaries
+and execution plans untouched.
+
+```sh
+ruby web/tools/widget_probes.rb --write
+ruby web/tools/widget_probes.rb --check
+```
+
+Review the diff in `web/widgets/models/probes.json`. If any hardware
+changed, also rebuild the models and run the full checks below.
+
 ### Refresh models after changing the compiler
 
 Runner descriptors and the build stamp identify the Ruby frontend's

@@ -2,7 +2,7 @@ name: Web simulator
 
 on:
   push:
-    branches: [main, codex/single-ruby-elaboration, codex/unified-typed-builder, codex/chisel-parity, codex/native-core, "codex/import-*"]
+    branches: [main, codex/portable-graph, codex/single-ruby-elaboration, codex/unified-typed-builder, codex/chisel-parity, codex/native-core, "codex/import-*"]
   pull_request:
   workflow_dispatch:
 
@@ -49,7 +49,7 @@ jobs:
           RHDL_TEST_DIST_ONLY: "1"
           # Also test both input paths and reset at the DOS prompt for the
           # Ruby frontend migrations, main, and manual runs.
-          CIRCT_TEST_DOS_BOOT: ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/unified-typed-builder' || github.ref == 'refs/heads/codex/single-ruby-elaboration') && '1' || '0' }}
+          CIRCT_TEST_DOS_BOOT: ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/portable-graph' || github.ref == 'refs/heads/codex/unified-typed-builder' || github.ref == 'refs/heads/codex/single-ruby-elaboration') && '1' || '0' }}
         run: >-
           bun test test/integration/editor_tab.test.ts
           test/integration/ao486_dos.test.ts
