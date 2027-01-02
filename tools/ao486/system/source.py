@@ -87,11 +87,11 @@ Emscripten 4.0.12, Ruby 3.3.9 and CIRCT firtool-1.162.0. From the parent
 directory of ao486-system/ check out the SDK and its dependencies.
 
 git clone https://github.com/circtio/circt-host.git
-git -C circt-host checkout --detach a46c24dd71b342d4339cb025fab180d4ff3b1122
+git -C circt-host checkout --detach c4793902a63d5478c2d7b69f46540a48d01e4165
 git clone https://github.com/circtio/circt-runtime.git
 git -C circt-runtime checkout --detach d212af1a47c6fc1859e0d772276ec67189686a87
 git clone https://github.com/circtio/circt-rb.git
-git -C circt-rb checkout --detach 3d2d3aa9c9449057592afc5a90b69a717650ff13
+git -C circt-rb checkout --detach 3486098a191a7555d3ba816a3c4a9cca4ac0bb38
 
 Follow circt-rb/README.md for native prerequisites and CIRCT_ROOT.
 (cd circt-rb && bundle install)

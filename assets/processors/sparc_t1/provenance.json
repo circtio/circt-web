@@ -8,8 +8,8 @@
   "lowering": "firrtl",
   "verilator": "5.048",
   "rtl": {
-    "OpenSPARCT1.fir": "0d88a7f2f696839f47ac22faf303955e260a97c633f9460445eb8c55a89a8604",
-    "OpenSPARCT1.sv": "ce92ed217146fb20db27bbf35fc5c65b97d5f575c837a7a6614e17786d56cd92"
+    "OpenSPARCT1.fir": "212d33d0baa11bba2b2ab234e221eb8396c39d338457fffebec9930c7d327707",
+    "OpenSPARCT1.sv": "34642d43137340ab3dbdb4bbad3665e959f585bff29227896db5c9f5aa66ed09"
   },
   "guest": {
     "diag.s": "4534d749d74b7fbc3076a6b868c5c95ebba3d924f52c1548f4700ba128fb4f92",
@@ -53,7 +53,7 @@
     }
   },
   "packaging": {
-    "hierarchy.py": "92411e22a73f9b5892656896aba77766f37652f40f56f9f799269becabfd60f9",
+    "hierarchy.py": "65c4b25f96604f52018b00d7ecc9a1b3ba6795476e8b10e27e319b924010486f",
     "stage.py": "fe3349529505eac00fad754582e45a0c556289c50ad8afae2ad8fc0bf3e19887",
     "package.py": "975130b7996a961b6e99417c8291a3626822b1397d58bab28bb7cac5e08ea39d",
     "chip8.rb": "06d3c1f59fedc3b33e1cbf79785e93a0afb220819ec9d1d8cdf62d1c29fec987",
@@ -61,9 +61,9 @@
   },
   "assets": {
     "path": "./assets/pkg/sparc_t1_verilator.wasm",
-    "sha256": "ffdf80b08dbeb7dc8095674b9605dda03fefd29d89679f915f5e380975c61f96",
+    "sha256": "a56b8e8f9c9bce74abdd0d168052f3bc437b07a82f57b6ac0ee451d09af2adcd",
     "pins": "70b239d19b188846cbc950d5538f89c56fca1a121d78131cbc454415cc3fd7c0",
     "hierarchy": "bd9020ba6bbec48b47b63294195902e83be0ef5c816369aced5716d5203b4b62",
-    "source": "d18b12a4a314f03b1af12e5a955a51a2fc5ade22152c13e18574972dbb12ccba"
+    "source": "d2e0552447c092b7a041a9670ff626c24f3df52e3752569c86ac65df6e314841"
   }
 }

@@ -8,8 +8,8 @@
   "lowering": "firrtl",
   "verilator": "5.048",
   "rtl": {
-    "a2owb.fir": "2fee6d8f92cd1d9709e7a83e22b8d408e90a95da783b3dfcd07fda862e2ee347",
-    "a2owb.sv": "50abaff22bdc5bd660fbcc609cad3a2ddad0c96e8d6dd1d2f0c6feb01c04aeaf"
+    "a2owb.fir": "8ae25fb876559c8755fd256394996797e5435c5392e2cf112f4b31a94ed41889",
+    "a2owb.sv": "c95dbd1ccf94c1d308cbc57cdd29dbf336e0d1f8174e6338c918a37a08904801"
   },
   "guest": {
     "a2o-serial.bin": "f698d67900068477641203e3a53f78cf5e48d31495ab7de92c58647f86eef6fe",
@@ -44,15 +44,15 @@
     "drivers": {}
   },
   "packaging": {
-    "hierarchy.py": "92411e22a73f9b5892656896aba77766f37652f40f56f9f799269becabfd60f9",
+    "hierarchy.py": "65c4b25f96604f52018b00d7ecc9a1b3ba6795476e8b10e27e319b924010486f",
     "stage.py": "fe3349529505eac00fad754582e45a0c556289c50ad8afae2ad8fc0bf3e19887",
     "package.py": "975130b7996a961b6e99417c8291a3626822b1397d58bab28bb7cac5e08ea39d"
   },
   "assets": {
     "path": "./assets/pkg/a2o_verilator.wasm",
-    "sha256": "ca62b29796d77a39ca3620d47986fb78f2c86d8f188d7c26de8b6953cd69e5b0",
+    "sha256": "2825e36e4cc1307430efc1ccd12b14f2e08f00b4ce51743f22272b41245e7495",
     "pins": "327f39ce24ec8e22695fb594f9d27a785fc08f8deebac0764241b25baa611f4e",
     "hierarchy": "0bbc8ef3fe79d2763d20c5f7bc74ac9d90aec3cfdaed26c08acf118dbac8674d",
-    "source": "3ec79a84ff35cc2a1fc717dfcb2ef729607eff8ec3d04369276376921cfedfbd"
+    "source": "de4c0a95b618498db9da4de4960ec6981816ecbd2505dcb5105d72f06e2d3208"
   }
 }

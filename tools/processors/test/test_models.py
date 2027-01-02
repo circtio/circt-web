@@ -81,18 +81,18 @@ class ProcessorSources(unittest.TestCase):
     def test_hierarchy_only_follows_direct_connections(self):
         with tempfile.TemporaryDirectory() as folder:
             fir = Path(folder) / "Chip.fir"
-            fir.write_text("""FIRRTL version 5.1.0
+            fir.write_text("""FIRRTL version 7.0.0
 circuit Chip:
-  public module Unit:
+  public module Unit: @[cells/unit.rb 15:3]
     input i: UInt<8>
     output o: UInt<8>
-  public module Chip:
-    input a: UInt<8>
+  public module Chip: @[generated board/chip.rb 23:1]
+    input a: UInt<8> @[chip.rb 24:1]
     output status: UInt<8>
-    inst left of Unit
+    inst left of Unit @[chip.rb 27:1]
     inst right of Unit
     inst third of Unit
-    connect left.i, a
+    connect left.i, a @[chip.rb 29:4]
     connect wire, left.o
     connect right.i, wire
     connect third.i, not(a)

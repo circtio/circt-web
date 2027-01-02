@@ -12,7 +12,7 @@ def _modules(lines):
     current = None
     for line in lines:
         if line.startswith("  ") and not line.startswith("   "):
-            header = re.fullmatch(r"  (?:public )?(?:module|extmodule) (\w+):", line.rstrip())
+            header = re.fullmatch(r"  (?:public )?(?:module|extmodule) (\w+):(?: @\[.*\])?", line.rstrip())
             current = None
             if header:
                 current = modules[header[1]] = {"ports": [], "instances": [], "connect": {}}
