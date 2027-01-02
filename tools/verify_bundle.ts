@@ -3,9 +3,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { webRoot as webDir } from "./paths";
+import { processorIds } from "../app/components/processors/experiments";
 import { GENERATED_RUNNER_PRESETS } from "../app/components/runner/config/generated_presets";
 import {
-  hasBundledAo486, hasBundledSparc64, hasBundledProcessors, hasBundledPipeline, hasBundledEntry,
+  hasBundledAo486, hasBundledSparc64, hasBundledProcessor, hasBundledPipeline, hasBundledEntry,
   hasBundledVerilator, hasBundledSimulators, hasBundledPlan, hasBundledCheckpoints, hasBundledDefaults
 } from "./bundled_simulators";
 
@@ -41,8 +42,9 @@ const hasRequiredDist = (): boolean => {
     console.warn("[verify:bundle] Missing or stale SPARC64 CPU, hierarchy, license or corresponding source");
     return false;
   }
-  if (!hasBundledProcessors(webDir, distDir)) {
-    console.warn("[verify:bundle] Missing or stale T1, T2, A2O, BOOM or NVDLA model, workload, source or notices");
+  const stale = processorIds.filter(id => !hasBundledProcessor(webDir, distDir, id));
+  if (stale.length) {
+    console.warn(`[verify:bundle] Missing or stale model, workload, source or notices for ${stale.join(", ")}`);
     return false;
   }
   if (!hasBundledPipeline(webDir, distDir)) {
