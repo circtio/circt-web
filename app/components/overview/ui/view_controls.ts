@@ -87,6 +87,11 @@ export class ViewControls {
   }
 
   get displayEnabled() { return this.enabled.has('display'); }
+  revealDisplay() {
+    if (this.displayEnabled) return;
+    this.enabled.add('display');
+    this.update();
+  }
   get diagramEnabled() { return this.enabled.has('diagram'); }
 
   share(link: string) {

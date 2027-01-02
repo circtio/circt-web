@@ -43,14 +43,21 @@ jobs:
           bun run build:widgets
           bunx playwright install --with-deps chromium --only-shell
           bun run test:widgets:standalone
-      - name: Check Editor, processor experiments, SPARC64 and MS-DOS
+      - name: Check Editor, processors, historical systems, SPARC64 and MS-DOS
         env:
           RHDL_REQUIRE_CHROMIUM: "1"
           RHDL_TEST_DIST_ONLY: "1"
           # Also test both input paths and reset at the DOS prompt for the
           # Ruby frontend migrations, main, and manual runs.
           CIRCT_TEST_DOS_BOOT: ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/unified-typed-builder' || github.ref == 'refs/heads/codex/single-ruby-elaboration') && '1' || '0' }}
-        run: bun test test/integration/editor_tab.test.ts test/integration/ao486_dos.test.ts test/integration/multicore_pipeline.test.ts test/integration/processors.test.ts
+        run: >-
+          bun test test/integration/editor_tab.test.ts
+          test/integration/ao486_dos.test.ts
+          test/integration/multicore_pipeline.test.ts
+          test/integration/processors.test.ts
+          test/integration/historical.test.ts
+          test/integration/project_sidebar.test.ts
+          test/integration/hardware_archive.test.ts
       - name: Check the entry point, worker scripts and stamped binaries
         run: |
           bun -e '

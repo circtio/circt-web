@@ -15,6 +15,19 @@ export type FileDomElement = (HTMLElement & {
 }) | null;
 
 export interface ShellDomRefs {
+  workspaceSidebar: DomElement;
+  projectsPanel: DomElement;
+  projectList: DomElement;
+  projectNotice: DomElement;
+  currentProjectName: DomElement;
+  projectSearch: HTMLInputElement | null;
+  openHardwareArchiveBtn: HTMLButtonElement | null;
+  clearProjectSearch: HTMLButtonElement | null;
+  closeProjectsBtn: HTMLButtonElement | null;
+  currentProjectBtn: HTMLButtonElement | null;
+  settingsToggleBtn: HTMLButtonElement | null;
+  projectSettingsBtn: HTMLButtonElement | null;
+  backToProjectsBtn: HTMLButtonElement | null;
   appShell: DomElement;
   viewer: DomElement;
   closeSettingsBtn: DomElement;

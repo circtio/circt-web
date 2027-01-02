@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ConsoleMessage, Page, Route } from 'playwright';
 
-import { openSettings, resolveWebRoot, startBrowserTest } from './browser_test_harness';
+import { openSettings, resolveWebRoot, selectProject, startBrowserTest } from './browser_test_harness';
 
 // Minimal source map covering a few instructions at 0x80000000.
 const MOCK_SRCMAP = {
@@ -125,19 +125,9 @@ async function routeCdnToLocal(page: Page): Promise<void> {
 }
 
 async function loadRiscvRunner(page: Page): Promise<void> {
-  await page.waitForFunction(() => {
-    const select = document.querySelector('#runnerSelect');
-    if (!(select instanceof HTMLSelectElement)) {
-      return false;
-    }
-    return Array.from(select.options).some((opt) => opt.value === 'riscv');
-  }, null, { timeout: 120000 });
-
   await page.selectOption('#backendSelect', 'interpreter');
-  await page.dispatchEvent('#backendSelect', 'change');
 
-  await page.selectOption('#runnerSelect', 'riscv');
-  await page.click('#loadRunnerBtn');
+  await selectProject(page, 'riscv');
 
   await page.waitForFunction(() => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';

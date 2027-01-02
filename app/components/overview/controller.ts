@@ -1,3 +1,4 @@
+import { COMPACT_WORKSPACE } from '../shell/config/constants';
 import { ViewControls } from './ui/view_controls';
 import { renderPipeline } from '../rv32_pipeline/display';
 import { firstDigit, isProcessor, variantIndex } from '../processors/experiments';
@@ -22,7 +23,7 @@ import { getRunSpeed, isRunSpeed, setRunSpeed, type RunSpeed } from '../sim/serv
 import { ActivitySampler, type ActivityBatch, type ActivitySnapshot } from './lib/activity';
 import { blocksFor, boards, demos, isSerial, knownRunner, linkedDemo, mapTarget, viewLink, views, type Block, type Demo, type MapTarget, type Runner } from './lib/catalog';
 import { ActivityTime, BoardHistory, History, MemoryActivity, hex } from './lib/history';
-import { activityPanel, gallery, systemMap } from './ui/templates';
+import { activityPanel, gallery, systemMap, type GalleryGroup } from './ui/templates';
 import { GliderDetail } from './ui/glider';
 
 type Pins = ConstructorParameters<typeof ActivitySampler>[1];
@@ -36,6 +37,7 @@ export function measuredSpeed(hz: number) {
 }
 
 export class SystemOverview {
+  archiveSample?: () => void;
   private readonly events = new AbortController();
   private readonly root = byId('ioTab');
   private readonly rate = byId('achievedSpeed');
@@ -76,6 +78,7 @@ export class SystemOverview {
   private enabled = true;
   private ready = false;
   private lastCycle = -1;
+  private lastPicture = -1;
   private lastPaint = -Infinity;
   private paintTimer = 0;
   private toastTimer = 0;
@@ -120,7 +123,11 @@ export class SystemOverview {
       if (isProcessor(this.runner)) this.paint();
     }, { signal });
     button('showDemos', () => {
-      render(gallery(this.runner, this.demo), this.dialog);
+      const select = (filter: GalleryGroup) => {
+        render(gallery(this.runner, this.demo, filter, select), this.dialog);
+        this.dialog.scrollTop = 0;
+      };
+      select('all');
       this.dialog.showModal();
     });
     button('shareView', () => this.share());
@@ -149,11 +156,7 @@ export class SystemOverview {
         this.presentation(false);
       }
     }, { signal });
-    document.addEventListener('visibilitychange', () => {
-      this.activityTime.pause();
-      if (document.hidden) this.memory.forgetScreen();
-      if (!document.hidden) this.sync();
-    }, { signal });
+    document.addEventListener('visibilitychange', () => this.onVisibilityChange(document.hidden), { signal });
 
     // Reflow the UART even when the board is paused or entering the inset.
     const resize = new ResizeObserver(() => {
@@ -202,6 +205,7 @@ export class SystemOverview {
 
   dispose() {
     this.events.abort();
+    this.processor.dispose();
     this.views.dispose();
     this.state.components.activity = undefined;
     clearTimeout(this.paintTimer);
@@ -217,6 +221,7 @@ export class SystemOverview {
     this.focus = this.demo?.block;
     this.pins = this.runtime.sim as Pins;
     this.root.dataset.runner = this.runner;
+    this.shell.dispatchEvent(new CustomEvent('project-loaded', { detail: this.runner }));
     this.gliderZoom.hidden = this.demo?.id !== 'glider';
     this.gliderView.replaceChildren();
     this.glider = this.gliderZoom.hidden ? undefined : new GliderDetail(this.gliderView);
@@ -270,7 +275,7 @@ export class SystemOverview {
     this.resetActivity();
   }
 
-  resetActivity() {
+  resetActivity(replay = false) {
     if (isAo486Runner(this.runner) && !this.state.cycle) this.updateBoot(true);
     if (!this.sparc.hidden && !this.state.cycle) renderSparcDisplay(this.sparc, null, !!this.runtime.program?.image);
     this.activityTime = new ActivityTime();
@@ -292,19 +297,35 @@ export class SystemOverview {
     for (const id of new Set([...sources, ...displayed])) this.blocks.set(id, new History(id));
     this.histories = sources.map(id => this.blocks.get(id)!);
     this.memory = new MemoryActivity(this.runner);
-    this.lastPaint = -Infinity;
-    this.lastCycle = -1;
+    // Let the next live sample or completion paint a timed replay. Keep
+    // a manual reset synchronous, even if the previous run just finished.
+    this.lastPaint = replay ? performance.now() : -Infinity;
+    this.lastCycle = this.lastPicture = -1;
     this.sample(this.state.cycle);
   }
 
   get detailsOpen() { return this.details.open; }
+  releaseInputs() { this.processor.release(); }
 
   private get visible() {
     return this.state.activeTab === 'ioTab' && !document.hidden;
   }
 
   sample(cycle: number, batch?: ActivityBatch) {
-    if (!this.sampler || !this.pins || this.pins !== this.runtime.sim) return;
+    if (this.archiveSample) return this.archiveSample();
+    if (!this.pins || this.pins !== this.runtime.sim) return;
+    // The activity graph is intentionally limited to 10 Hz. Deliver every
+    // Atari VSYNC from the worker to the visible canvas before another
+    // request can overwrite that hardware snapshot.
+    if (this.runner === 'atari2600' && this.ready && this.state.running && this.views.displayEnabled &&
+        (this.visible || (this.inset && !document.hidden))) {
+      const picture = this.pins.peek('frames');
+      if (picture !== this.lastPicture) {
+        this.lastPicture = picture;
+        this.processor.paint(this.pins, true, getRunSpeed(this.runtime));
+      }
+    }
+    if (!this.sampler) return;
     // The same machine also runs while the user explores the hierarchy or
     // schematic. Retain short jobs that finish before the next status paint.
     if (document.hidden) return;
@@ -373,6 +394,19 @@ export class SystemOverview {
     if (this.visible) this.schedulePaint(performance.now());
   }
 
+  onVisibilityChange(hidden: boolean) {
+    this.activityTime.pause();
+    if (hidden) {
+      this.memory.forgetScreen();
+      return;
+    }
+    // A throttled timer may never have observed the hidden tab. Start
+    // the board's pacing deadline at resume, without charging hidden time.
+    const sim = this.runtime.sim as { boardHz?: number } | null;
+    if (this.state.running && sim?.boardHz) this.app.sim.resetThroughputSampling();
+    this.sync();
+  }
+
   onTab(tab: string) {
     this.views.onTab(tab);
     if (tab !== 'componentGraphTab' && tab !== 'componentTab') this.setInset(false);
@@ -383,6 +417,7 @@ export class SystemOverview {
 
   sync() {
     if (!this.ready) return;
+    if (this.archiveSample) return this.archiveSample();
     if (!this.state.running) this.activityTime.pause();
     const rate = measuredSpeed(this.state.running ? this.runtime.throughput.cyclesPerSecond : 0);
     setReadoutText(this.rate, rate);
@@ -395,7 +430,13 @@ export class SystemOverview {
       else this.renderPorts();
     }
     this.views.sync();
-    if (!this.visible) return;
+    if (!this.visible) {
+      if (this.inset && !document.hidden && isProcessor(this.runner)) {
+        if (this.state.running) this.schedulePaint(performance.now());
+        else this.paint();
+      }
+      return;
+    }
     // Paint the stage strip and fetch PC from the same worker snapshot.
     // Stages remain visible when history sampling is turned off.
     if ((!this.pipeline.hidden || !this.hardware.hidden || isProcessor(this.runner)) && !this.enabled) {
@@ -532,7 +573,7 @@ export class SystemOverview {
   }
 
   private async presentation(active: boolean) {
-    if (active && !this.state.sidebarCollapsed && matchMedia('(max-width: 900px)').matches) this.app.shell.setSidebarCollapsed(true);
+    if (active && !this.state.sidebarCollapsed && matchMedia(COMPACT_WORKSPACE).matches) this.app.shell.setSidebarCollapsed(true);
     this.shell.classList.toggle('presenting', active);
     const button = byId('presentView');
     button.setAttribute('aria-pressed', String(active));

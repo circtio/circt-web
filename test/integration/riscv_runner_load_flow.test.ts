@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ConsoleMessage, Page } from 'playwright';
 
-import { openSettings, startBrowserTest, waitForDefaultBin } from './browser_test_harness';
+import { openSettings, selectProject, startBrowserTest, waitForDefaultBin } from './browser_test_harness';
 
 function setupTestPage(page: Page) {
   const pageErrors: string[] = [];
@@ -27,16 +27,7 @@ function setupTestPage(page: Page) {
 }
 
 async function loadRunner(page: Page, runnerId: string): Promise<void> {
-  await page.waitForFunction((id: string) => {
-    const select = document.querySelector('#runnerSelect');
-    if (!(select instanceof HTMLSelectElement)) {
-      return false;
-    }
-    return Array.from(select.options).some((opt) => opt.value === id);
-  }, runnerId, { timeout: 120000, polling: 100 });
-
-  await page.selectOption('#runnerSelect', runnerId);
-  await page.click('#loadRunnerBtn');
+  await selectProject(page, runnerId);
 
   await page.waitForFunction((id: string) => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';
@@ -86,9 +77,9 @@ test('riscv runner loads default kernel, memory, uart and simulation', { timeout
   await openSettings(page);
 
   await page.selectOption('#backendSelect', 'interpreter');
-  await page.dispatchEvent('#backendSelect', 'change');
 
   await loadRunner(page, 'riscv');
+  await openSettings(page);
 
   const kernelLoaded = await waitForDefaultBin(page, './assets/fixtures/riscv/software/bin/xv6_kernel.bin', 0x80000000);
   const eventLog = await getEventLog(page);

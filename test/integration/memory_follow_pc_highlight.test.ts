@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { startBrowserTest } from './browser_test_harness';
+import { selectProject, startBrowserTest } from './browser_test_harness';
 
 test('memory follow-pc auto-scrolls and changed bytes are temporarily highlighted', { timeout: 180000 }, async (t) => {
   const session = await startBrowserTest(t);
@@ -26,15 +26,7 @@ test('memory follow-pc auto-scrolls and changed bytes are temporarily highlighte
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#executionState', { timeout: 20000 });
 
-  await page.waitForFunction(() => {
-    const select = document.querySelector('#runnerSelect');
-    if (!(select instanceof HTMLSelectElement)) {
-      return false;
-    }
-    return Array.from(select.options).some((opt) => opt.value === 'mos6502');
-  }, null, { timeout: 120000 });
-  await page.selectOption('#runnerSelect', 'mos6502');
-  await page.click('#loadRunnerBtn');
+  await selectProject(page, 'mos6502');
   await page.waitForFunction(() => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';
     return text.includes('MOS 6502');

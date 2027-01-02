@@ -12,5 +12,11 @@ export const GENERATED_MEMORY_DUMP_ASSET_FILES = Object.freeze([
   "./assets/fixtures/riscv/software/bin/linux_bootstrap.bin",
   "./assets/fixtures/riscv/software/bin/linux_kernel.bin",
   "./assets/fixtures/riscv/software/bin/xv6_kernel.bin",
+  "./assets/processors/altair8800/demo.bin",
+  "./assets/processors/amiga/demo.bin",
+  "./assets/processors/atari2600/demo.bin",
+  "./assets/processors/i4004/demo.bin",
+  "./assets/processors/psx/demo.bin",
+  "./assets/processors/snes/demo.bin",
   "./assets/rv32_pipeline/uart.bin"
 ]);

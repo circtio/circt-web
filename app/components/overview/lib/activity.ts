@@ -1,4 +1,6 @@
 import { isAo486Runner } from '../../ao486/preset';
+import { isHistorical } from '../../processors/history';
+import { instruments } from '../../processors/instruments';
 import { isProcessor } from '../../processors/experiments';
 import { canSamplePin, type SnapshotSource } from '../../sim/runtime/backend_defs';
 
@@ -333,6 +335,14 @@ export class ActivitySampler {
         this.display = new Meter('TX bytes', 32, () => sim.runner_riscv_uart_tx_len?.() ?? null);
         break;
       default: {
+        if (isHistorical(runner)) {
+          const parts = instruments[runner].instruments;
+          for (const part of ['input', 'cpu', 'memory', 'bus', 'display'] as const) {
+            const { label, bits, pin } = parts[part];
+            this[part] = meter(label, bits, pin);
+          }
+          break;
+        }
         const inputs = sim.input_names?.() ?? [], outputs = sim.output_names?.() ?? [];
         const ports = new Set([...inputs, ...outputs]);
         this.input = representative(sim, meta, inputs, 'Input');

@@ -1,0 +1,12 @@
+Super Nintendo — Firefly Grove
+https://github.com/MiSTer-devel/SNES_MiSTer.git at 03fd65267b8fade7436e4680778dc0ed846985cc
+MiSTer SNES, GPL-3.0. Original cartridge, tiles and sprites.
+
+MiSTer’s system includes SCPU, 65C816, PPU, SMP, SPC700, DSP and work RAM controller. The host provides memory banks and a LoROM cartridge without expansion chips or save RAM. Displayed at 256×224 NTSC. Audio output is disconnected.
+
+See LICENSE.hardware and retained source headers for upstream terms.
+Original circt.io board, build helpers and demo code use LICENSE.workspace (MIT).
+The simulator adapter and runtime use LICENSE.web and LICENSE.runtime.
+Corresponding sources and modifications are in source.tar.gz, including recipe.py.
+From the extracted processor directory, run python3 rebuild.py ../out --wasm
+or omit --wasm for native. See README.md for tools and guest instructions.

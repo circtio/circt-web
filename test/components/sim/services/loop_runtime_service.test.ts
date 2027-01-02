@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   scheduleRunFrame,
+  startSimulation,
   normalizeApple2KeyCode,
   normalizeUartKeyCode,
   parseStepTickCount,
@@ -184,4 +185,44 @@ test('the Game Boy worker receives the browser presentation timestamp despite a 
   scheduleRunFrame({ gameboy: {} }, schedule, timestamp => { seen = timestamp; }, schedule);
   frames[0](16.667);
   assert.equal(seen, 16.667);
+});
+
+test('visible timed replays start in a high-priority task and still drop stale callbacks', () => {
+  const env = globalThis as Unsafe;
+  const { document, scheduler } = env;
+  const tasks: Array<() => void> = [];
+  const frames: Array<() => void> = [];
+  let ticks = 0;
+  const runtime = { sim: { boardHz: 750000 } };
+  const start = (replay: boolean) => startSimulation({
+    runtime, replay, state: { running: false },
+    setRunningState() {}, refreshStatus() {},
+    requestFrame: (cb: () => void) => frames.push(cb), runFrame: () => ticks++
+  });
+  try {
+    env.document = { hidden: false };
+    env.scheduler = { postTask(cb: () => void, options?: { priority: string }) {
+      assert.equal(options?.priority, 'user-blocking');
+      tasks.push(cb);
+    } };
+    start(true);
+    assert.equal(frames.length, 0);
+    assert.equal(tasks.length, 1);
+    tasks.shift()!();
+    assert.equal(ticks, 1);
+    start(true);
+    runtime.sim = { boardHz: 750000 };
+    tasks.shift()!();
+    assert.equal(ticks, 1);
+    start(false);
+    env.document.hidden = true;
+    start(true);
+    assert.equal(frames.length, 2);
+    assert.equal(tasks.length, 0);
+  } finally {
+    if (document === undefined) delete env.document;
+    else env.document = document;
+    if (scheduler === undefined) delete env.scheduler;
+    else env.scheduler = scheduler;
+  }
 });

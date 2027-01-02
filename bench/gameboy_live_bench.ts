@@ -7,7 +7,7 @@ import { chromium, type Locator } from 'playwright';
 import { scenes } from '../app/components/gameboy/lib/checkpoints';
 import { paintGameBoyLcd } from '../app/components/gameboy/lib/lcd';
 import type { GameBoySession } from '../app/components/gameboy/lib/session';
-import { openSettings, createStaticServer, serverBaseUrl } from '../test/integration/browser_test_harness';
+import { openSettings, createStaticServer, serverBaseUrl, waitForProjectReady } from '../test/integration/browser_test_harness';
 import { dotsPerFrame, frameMetrics, nativeTiming, refreshMetrics, type HardwareFrame, type IdleCallback } from './gameboy_frame_metrics';
 
 const frames = Number(process.argv[2] ?? 180);
@@ -232,7 +232,7 @@ try {
     async function prepare(id: string) {
       if (await page.inputValue('#backendSelect') !== id) {
         await page.selectOption('#backendSelect', id);
-        await page.locator('#loadRunnerBtn:enabled').waitFor({ state: 'attached' });
+        await waitForProjectReady(page);
         await waitRunning();
       }
       await panel.locator('select').selectOption('level1');

@@ -41,6 +41,11 @@ export interface RuntimeContext {
   gameboy?: GameBoySession | null;
   program?: import('../components/editor/controller').MachineEditor;
   overview?: import('../components/overview/controller').SystemOverview;
+  transport?: {
+    run(): Promise<void>;
+    pause(): void;
+    reset(options?: { media?: Uint8Array | null }): Promise<boolean | undefined>;
+  };
   throughput: ThroughputMetrics;
   waveformP5: unknown;
   parser: unknown;

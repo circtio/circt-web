@@ -105,18 +105,26 @@ export function createShellStateRuntimeService({
       dom.appShell.classList.toggle('controls-collapsed', state.sidebarCollapsed);
     }
     const compact = !!windowRef?.matchMedia?.(COMPACT_WORKSPACE).matches;
-    // The settings drawer covers the tools, while the main landmark and
-    // simulation controls remain available to assistive technology.
-    for (const tool of dom.viewer?.children || []) tool.inert = compact && !state.sidebarCollapsed;
-    if (dom.sidebarToggleBtn) {
-      dom.sidebarToggleBtn.setAttribute('aria-expanded', state.sidebarCollapsed ? 'false' : 'true');
-      dom.sidebarToggleBtn.setAttribute('aria-label', state.sidebarCollapsed ? 'Show settings' : 'Hide settings');
-      dom.sidebarToggleBtn.setAttribute('title', state.sidebarCollapsed ? 'Show settings' : 'Hide settings');
-      dom.sidebarToggleBtn.classList.toggle('is-active', !state.sidebarCollapsed);
+    const open = !state.sidebarCollapsed;
+    const settings = open && dom.controlsPanel?.hidden === false;
+    if (!open && dom.projectsPanel) {
+      dom.projectsPanel.hidden = false;
+      dom.controlsPanel.hidden = true;
+      dom.backToProjectsBtn.hidden = true;
     }
+    // The mobile drawer covers both the board and toolbar. Leave the main
+    // landmark itself available to screen readers.
+    for (const tool of dom.viewer?.children || []) tool.inert = compact && open;
+    const toolbar = dom.appShell?.querySelector?.('.workspace-header');
+    if (toolbar) toolbar.inert = compact && open;
+    dom.sidebarToggleBtn?.setAttribute('aria-expanded', String(open && !settings));
+    dom.settingsToggleBtn?.setAttribute('aria-expanded', String(settings));
+    dom.settingsToggleBtn?.setAttribute('aria-label', settings ? 'Hide settings' : 'Show settings');
+    dom.settingsToggleBtn?.classList.toggle('is-active', settings);
+    dom.projectSettingsBtn?.setAttribute('aria-expanded', String(settings));
     try {
-      // Opening the small-screen drawer must not overwrite the desktop preference.
-      if (!compact) localStorageRef.setItem(SIDEBAR_COLLAPSED_KEY, state.sidebarCollapsed ? '1' : '0');
+      // Temporary Settings access and mobile navigation keep the desktop preference.
+      if (!compact && !settings) localStorageRef.setItem(SIDEBAR_COLLAPSED_KEY, state.sidebarCollapsed ? '1' : '0');
     } catch (_err: unknown) {
       // Ignore storage failures (private mode, policy, etc).
     }

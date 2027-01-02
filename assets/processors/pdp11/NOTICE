@@ -1,0 +1,12 @@
+DEC PDP-11/70 — Rule 90 on the teletype
+https://github.com/wfjm/w11.git at 7488b8cf110c8d106439bd5b7c1a8f84b7750ffb
+W11 by Walter F. J. Müller under GPLv3. The external memory and remote terminal host use the original processor interfaces.
+
+The W11a processor, MMU, internal bus and DL11 console run a bare-metal program from 32 KiB of RAM. The host pulses the console start command and drains characters using the DL11 remote access port. No disk or operating system.
+
+See LICENSE.hardware and retained source headers for upstream terms.
+Original circt.io board, build helpers and demo code use LICENSE.workspace (MIT).
+The simulator adapter and runtime use LICENSE.web and LICENSE.runtime.
+Corresponding sources and modifications are in source.tar.gz, including recipe.py.
+From the extracted processor directory, run python3 rebuild.py ../out --wasm
+or omit --wasm for native. See README.md for tools and guest instructions.

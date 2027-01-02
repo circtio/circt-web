@@ -6,8 +6,14 @@ checks for packaged assets and production bundle. It consumes the
 
 ## Simulator controls
 
-Choose a runner and select **Load**, or open **Demos** to start an example.
-All included machines start with **Verilator** and **Max** speed. A demo
+Click the current project name to open **Projects**. Search by name, model
+number or demo. Choose a result to load it, or use the arrow keys and
+**Enter**. Outside a text field or terminal, press `Ctrl+K` (`⌘K` on a Mac)
+or `/` to focus the search. Open **Demos** to start a bundled example.
+Choose **Hardware archive** to try
+[historical systems](#historical-systems) while keeping your project open.
+
+In the full simulator, bundled machines start with **Verilator** and **Max** speed. A demo
 starts running when it loads. A paused machine waits for **Run** or **Step**.
 Use the speed selector or add `&speed=slow` or `&speed=normal` to a demo link
 to slow down. **Custom design** uses the interpreter for uploaded plans.
@@ -46,8 +52,10 @@ internal register when the model exposes one.
   state. The link excludes code, stops, inputs, memory and recorded traces. **Presentation mode**
   hides side panels and requests fullscreen where available. Press
   **Escape** to exit.
-- Open **Settings** to choose a backend, clock, step size and theme.
-  Settings start collapsed and the browser remembers the layout and theme.
+- Open **Settings** with the gear beside **Terminal**, the button at the
+  bottom of **Projects** or `Ctrl+,` (`⌘,` on a Mac). Choose a backend,
+  clock, step size and theme. **Back to Projects** returns to your search.
+  The browser remembers the layout and theme.
   **Runner signals and event log** expands below the system map.
 
 ### Demos and direct links
@@ -101,7 +109,7 @@ with the CPU, caches, PC chipset and peripherals in HDL. The display reads
 the VGA controller's 80 × 25 text and attribute planes. The memory view
 shows read-only external RAM, which can lag cached CPU writes.
 
-Choose **AO486 · Full system** in the runner selector or open
+Choose **AO486 · Full system** in **Projects** or open
 `?runner=ao486_system`. Click a block on the system map to see which
 hardware events it counts. The map tracks all 17 components in
 `system.v` plus the external DDR interface. For example, DMA counts
@@ -196,6 +204,46 @@ Use **Assembly**, **CNN code** or **Layer code** for the workload. **Model sourc
 downloads the editable hardware, exported RTL, board code, notices and
 build inputs. The [rebuild guide](tools/processors/README.md) describes
 source verification, browser tests and the archived input formats.
+
+### Historical systems
+
+Open **Projects → Hardware archive** to run twelve Verilator models.
+Append `#archive/<id>` to the simulator URL to go straight to a machine,
+such as the [HP-35](https://circt.io/simulator/#archive/hp35) or
+[Altair 8800](https://circt.io/simulator/#archive/altair8800).
+Pause and step through a few board clocks, then choose **Open in simulator**
+to inspect the same state in **System**. While previewing another machine,
+press **Escape** to return to the project you left.
+
+For a fresh run, select a card in **Demos → Historic**. **Game ROMs** shows
+the four open images for Atari 2600, Amiga, PlayStation and Super Nintendo.
+Use `?runner=snes&demo=grove` to start Firefly Grove directly. Select the
+display for arrow keys, Z or Space for B and Enter for Start.
+
+**Normal** paces the Atari 2600, Apollo, PDP-1, Intel 4004, Yamaha YM2151,
+HP-35 and Altair 8800 against their own board clocks. In the archive, this
+setting is called **Original** on those seven boards. **Max** runs without
+that limit. A slow host can fall behind. **Step** still advances one board
+tick by default. Atari sends each completed picture to System while running.
+
+After `bun run build:prod`, run `bun run bench:historical` with Playwright
+Chromium installed. Append runner IDs to select designs. For example,
+`HISTORIC_SPEED=normal HISTORIC_MS=8000 bun run bench:historical atari2600`
+measures hardware and canvas FPS separately. All four gaming systems
+report both rates. The PlayStation counter measures GPU display-start
+commands, so its unit is updates per second. Several updates can occur
+within a single refresh. Use a longer sample on slow boards so the interval
+contains several complete pictures. The default is Max in System with
+a one-second warmup and five-second sample. Set `HISTORIC_VIEW=archive`
+to measure the live preview with another project paused. Finite 4004 and
+YM2151 programs report worker round trips for one run and three replays.
+
+**Open ROM** accepts flat Atari cartridges, ROM-only SNES LoROMs and
+Amiga or PlayStation boot images. The active file lives in the worker.
+Reset retains it, Eject restores the bundled image, and links omit local
+data. See [controls and supported formats](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/historical-systems.md).
+For native parity tests, source archives and regeneration see the
+[workspace build guide](https://github.com/circtio/circt-workspace/tree/main/examples/common/retro).
 
 ### SPARC64 and five-stage RISC-V
 
@@ -296,8 +344,9 @@ See [assembly syntax and origins](app/components/editor/assembler/README.md).
 Each built-in machine has a starter program. The assembler supports a
 single file of up to 64 KiB of **output**, subject to board limits. Loading
 replaces the running software on that machine. The 486 runs 16-bit code
-without DOS and both W1 cores run the same image. Use **Load** in the
-header to return to the bundled software. Generic IR has no target CPU.
+without DOS and both W1 cores run the same image. Choose
+**Settings → Reload project** to return to the bundled software.
+Generic IR has no target CPU.
 
 Open **Terminal** from any view and enter `help` for simulator commands.
 Try `status`, `step 1` and `status` to see the hardware advance. On a board
@@ -347,10 +396,11 @@ bun run build:prod
 
 These commands exercise the browser code, check the shipped simulator
 binaries in unit tests and bundle the app and workers. Repeat the frozen
-install after editing the visualizer. AO486, SPARC64, the RV32 pipeline
-and the five fixed hardware experiments run directly in this build with
-their source files. The other runners
-require the workspace’s generated hardware plans, source bundles and software assets.
+install after editing the visualizer. This build includes the twelve archive
+machines, AO486, SPARC64, the RV32 pipeline and five fixed hardware experiments.
+**Projects** and **Demos** list the designs included in the build. Without
+the workspace's generated Apple II and CPU8 files, the simulator and the
+custom IR editor both start with the RV32 pipeline.
 When default media are missing at build time, the Apple II, MOS 6502 and
 Game Boy runners use the built-in video, counter and LCD programs respectively.
 The LCD demo uses minimal boot firmware. Some local cartridges need the full

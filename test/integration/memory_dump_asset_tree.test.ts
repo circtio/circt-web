@@ -2,19 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 
-import { startBrowserTest } from './browser_test_harness';
+import { selectProject, startBrowserTest } from './browser_test_harness';
 
 async function loadCpuRunner(page: Page) {
-  await page.waitForFunction(() => {
-    const select = document.querySelector('#runnerSelect');
-    if (!(select instanceof HTMLSelectElement)) {
-      return false;
-    }
-    return Array.from(select.options).some((opt) => opt.value === 'cpu');
-  }, null, { timeout: 120000 });
-
-  await page.selectOption('#runnerSelect', 'cpu');
-  await page.click('#loadRunnerBtn');
+  await selectProject(page, 'cpu');
   await page.waitForFunction(() => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';
     return text.includes('CPU8');

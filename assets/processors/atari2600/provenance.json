@@ -1,0 +1,88 @@
+{
+  "id": "atari2600",
+  "label": "Atari 2600",
+  "repository": "https://github.com/rejunity/tiny-atari-2600.git",
+  "revision": "4682d2f60b97fdd8346e5ace65ea7b1bf481d7a5",
+  "entry": "src/atari2600.v",
+  "top": "atari2600",
+  "frontend": "verilog",
+  "title": "Orbit Harvest",
+  "demo": "harvest",
+  "description": "Catch falling sparks with the silver skimmer. Steer left or right and hold Fire to pull the spark down faster.",
+  "credit": "tiny-atari-2600 by Renaldas Zioma. The CPU and ALU are by Arlet Ottens. See the retained file headers.",
+  "scope": "A 6502, TIA, PIA and 128 bytes of RAM drive an NTSC raster. The host samples the TIA palette and maps flat, F8, F6 and F4 cartridges. Other mappers, extra cartridge RAM, paddles and TV overscan are outside this demo.",
+  "run": 240000,
+  "batch": 20000,
+  "panel": 122880,
+  "watch": [
+    "frames",
+    "score",
+    "skimmer",
+    "spark",
+    "line",
+    "column",
+    "address",
+    "bank",
+    "reads"
+  ],
+  "memory": {
+    "addressSpace": 4096,
+    "dumpStart": 0,
+    "dumpLength": 96
+  },
+  "video": [
+    160,
+    192
+  ],
+  "aspect": 1.3333333333333333,
+  "controls": [
+    "Left",
+    "Right",
+    "Up",
+    "Down",
+    "Fire",
+    "Select",
+    "Start"
+  ],
+  "media": "2/4 KiB flat, 8 KiB F8, 16 KiB F6 or 32 KiB F4 cartridge (.bin or .a26)",
+  "sizeLimit": 32768,
+  "checks": {
+    "frames": 3,
+    "bank": 0,
+    "skimmer": 78,
+    "spark": 70,
+    "panel_fnv": 3622631673
+  },
+  "web": {
+    "adapter.cpp": "1aa01d5f33915d6a443ba44bc0eb20a83d7c649df29b43038e71a161d50cb5ef",
+    "compat.cpp": "9dfcdb707c0b184583ab82f2cecf0570d35a460b3a6585ffa7084293bb357007",
+    "rebuild.py": "db1c373741d8613278749f434e15a08a99e3a1590c52741d6a3761e9fb524e19",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "../verilator.version": "6f207c5dd2df87158eccee56a856a82a8bd72ce658c348a00fef07474d0e2109"
+  },
+  "guest": {
+    "harvest.s": "6e1eaea960f3bb9e7041cf887090a76fcdc04a634c9a61385240e27c980abf33",
+    "cart.cfg": "8ba894493c2b205de74bdc07d0e68f5416020349c3843a23eb253c2badeb03c7"
+  },
+  "lowering": "verilator",
+  "has_rom": true,
+  "notices": {
+    "NOTICE": "80b6d0905ccff5a360e943417cb43cf16c3ffcbf27e92c7c123a177e035febcd",
+    "LICENSE.hardware": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "LICENSE.runtime": "e57c0dc435ad22b5163aff6eb4dbd3bb40a8d44c8056b158f93824f80d957231",
+    "LICENSE.web": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76",
+    "LICENSE.workspace": "af6dbec96cc4660726e207463192fea4aad49f6b8d701811b8ba02d265340d76"
+  },
+  "rom": "6cfef884eda22bfc2d3ac608451a64e90b863e65bf525e348c574f5c9b0c85ad",
+  "preview": "129dfe1e160e5dd0e3e79fe8fed1cdfa2831887a3c5a5ba29ea3e0c3a712159b",
+  "packaging": {
+    "package.py": "975130b7996a961b6e99417c8291a3626822b1397d58bab28bb7cac5e08ea39d"
+  },
+  "assets": {
+    "path": "./assets/pkg/atari2600_verilator.wasm",
+    "sha256": "3e83d20b53a6eb2d46e03adb1b2ab8fdb41e842e20b72638e4cab34d9042f219",
+    "pins": "7ec28923b3414d006a8dd0d05c4e169f91b906f6fe2d8170bc836a2a82c3f8a9",
+    "hierarchy": "7360ad3bf30068e4bd1d01675f29b5e6d1e23cebb0c6cff7bb7ae536a124b953",
+    "source": "9841cebe49772a7d76f19db2426d84f286f0225e0e7bc8ea44fbebfddb660761"
+  }
+}

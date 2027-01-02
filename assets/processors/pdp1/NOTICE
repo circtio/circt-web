@@ -1,0 +1,12 @@
+DEC PDP-1 — Phosphor figures
+https://github.com/hrvach/fpg1.git at d89023632b475a1338dcf0bbca16fd05cdffb28f
+FPG1 by Hrvoje Čavrak, MIT. The display program and phosphor persistence model are original.
+
+The FPG1 CPU runs an 18-bit program from writable 4K core memory. Device 07 drives the point display. A test-word input sets the horizontal increment. The hardware multiply option, paper tape and typewriter are inactive.
+
+See LICENSE.hardware and retained source headers for upstream terms.
+Original circt.io board, build helpers and demo code use LICENSE.workspace (MIT).
+The simulator adapter and runtime use LICENSE.web and LICENSE.runtime.
+Corresponding sources and modifications are in source.tar.gz, including recipe.py.
+From the extracted processor directory, run python3 rebuild.py ../out --wasm
+or omit --wasm for native. See README.md for tools and guest instructions.

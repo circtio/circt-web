@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import type { Page } from 'playwright';
 
 import { workspaceRoot as repoRoot } from '../../tools/paths';
-import { openSettings, startBrowserTest } from './browser_test_harness';
+import { openSettings, reloadProject, selectProject, startBrowserTest } from './browser_test_harness';
 
 async function switchInterpreterBackend(page: Page) {
   await page.selectOption('#backendSelect', 'interpreter');
@@ -21,15 +21,12 @@ async function switchInterpreterBackend(page: Page) {
 }
 
 async function loadCpuRunner(page: Page) {
-  await page.waitForFunction(() => {
-    const select = document.querySelector('#runnerSelect');
-    if (!(select instanceof HTMLSelectElement)) {
-      return false;
-    }
-    return Array.from(select.options).some((opt) => opt.value === 'cpu');
-  }, null, { timeout: 120000 });
-  await page.selectOption('#runnerSelect', 'cpu');
-  await page.click('#loadRunnerBtn');
+  if (await page.locator('#ioTab[data-runner=cpu]').count()) {
+    await reloadProject(page);
+  } else {
+    await selectProject(page, 'cpu');
+    await openSettings(page);
+  }
   await page.waitForFunction(() => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';
     return !!document.querySelector('#loadRunnerBtn:enabled') && text.includes('CPU8');
@@ -64,7 +61,6 @@ test('8bit cpu runner loads software binaries and renders expected screen output
   });
 
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-  await openSettings(page);
 
   for (const program of programs) {
     const programPath = path.join(repoRoot, String(program.binPath || ''));

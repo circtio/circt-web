@@ -74,6 +74,9 @@ export interface UartTail { length: number; bytes: Uint8Array }
 
 export interface Snapshot {
   processorVariant?: number;
+  /** Immutable panel, video or sample bytes captured with these pins. */
+  retroPanel?: Uint8Array;
+  localMedia?: boolean;
   /** AXI memory through the active NVDLA workload's final output. */
   dlaMemory?: Uint8Array;
   programPCs?: number[];
@@ -86,7 +89,8 @@ export interface Snapshot {
 export type MachineCommand =
   | { type: 'boot' }
   | { type: 'program'; program: MachineProgram }
-  | { type: 'reset'; releaseCycles?: number; variant?: number; digitImage?: Uint8Array }
+  | { type: 'reset'; releaseCycles?: number; variant?: number; digitImage?: Uint8Array; media?: Uint8Array | null }
+  | { type: 'panelInput'; word: number }
   | { type: 'trace'; action: 'start' | 'stop' | 'clear' }
   | { type: 'vcd' }
   | { type: 'input'; bytes: Uint8Array }

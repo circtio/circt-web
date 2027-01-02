@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { GENERATED_RUNNER_PRESETS } from '../../app/components/runner/config/generated_presets';
-import { startBrowserTest } from './browser_test_harness';
+import { startBrowserTest, waitForProjectReady } from './browser_test_harness';
 
 const EXPECTED_RUNNERS = ['cpu', 'mos6502', 'apple2', 'gameboy', 'riscv', 'riscv_linux'] as const;
 const DEFAULT_MEMORY_LENGTH = 768;
@@ -33,18 +33,13 @@ test('bundled presets start on Verilator at Max with tracing off', { timeout: 12
   });
 
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#runnerSelect', { timeout: 20000 });
+  await waitForProjectReady(page);
+  await page.keyboard.press('Control+k');
+  await page.locator('#projectSearch').waitFor();
+  for (const id of EXPECTED_RUNNERS) {
+    await page.locator(`#project-option-${id}`).waitFor();
+  }
 
-  await page.waitForFunction((expected) => {
-    const select = document.querySelector('#runnerSelect');
-    if (!(select instanceof HTMLSelectElement)) {
-      return false;
-    }
-    const available = new Set(Array.from(select.options).map((opt) => opt.value));
-    return expected.every((id) => available.has(id));
-  }, [...EXPECTED_RUNNERS], { timeout: 120000 });
-
-  await page.waitForSelector('#runnerSelect:enabled');
   assert.equal(await page.inputValue('#backendSelect'), 'verilator');
   assert.equal(await page.inputValue('#runSpeed'), 'max');
 

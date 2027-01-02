@@ -21,6 +21,8 @@ export function setRunSpeed(runtime: object, speed: RunSpeed): void {
 }
 
 const refreshHz = 60;
+const recoveryScale = 0.9;
+const burstMs = 6 * 1000 / refreshHz;
 
 function targetHz(speed: RunSpeed, kind: string | null, batch: number) {
   if (speed === 'max') return Infinity;
@@ -40,11 +42,14 @@ export class RunPacer {
   private rate = 0;
   private cycle = 0;
   private deadline = 0;
+  private recovery = 0;
+  private dispatched = 0;
+  delayMs = 0;
 
   reset() { this.rate = 0; }
 
-  budget(speed: RunSpeed, kind: string | null, batch: number, now: number, cycle: number) {
-    const rate = targetHz(speed, kind, batch);
+  budget(speed: RunSpeed, kind: string | null, batch: number, now: number, cycle: number, boardHz?: number) {
+    const rate = boardHz && speed === 'normal' ? boardHz : targetHz(speed, kind, batch);
     if (!Number.isFinite(rate)) {
       this.reset();
       return batch;
@@ -52,14 +57,28 @@ export class RunPacer {
     if (rate !== this.rate || cycle < this.cycle) {
       this.rate = rate;
       this.cycle = cycle;
-      this.deadline = now;
+      this.deadline = this.recovery = this.dispatched = now;
     }
-    const due = this.deadline + (cycle - this.cycle) * 1000 / rate;
-    if (now < due) return 0;
-    // Carry fractional time across refreshes, but discard missed frames
-    // after a stall instead of racing to catch up.
-    const maxLag = Math.max(1000 / rate, 3 * 1000 / refreshHz);
-    this.deadline = now - due >= maxLag ? now : due;
+    const timed = !!boardHz && speed === 'normal';
+    const elapsed = (cycle - this.cycle) * 1000 / rate;
+    const due = this.deadline + elapsed;
+    // Keep the hardware timebase through short periods of contention.
+    // A second deadline limits catch-up to six display intervals up front,
+    // then at most 10 guest ms per 9 wall ms. Charge only committed clocks.
+    const recovery = this.recovery + elapsed * recoveryScale;
+    const next = timed ? Math.max(due, recovery) : due;
+    this.delayMs = Math.max(0, next - now);
+    if (now < next) return 0;
+    if (timed) {
+      // A gap between dispatches means the page stopped making progress.
+      // Cumulative lag while continuously running is a different case.
+      const suspended = now - this.dispatched >= 250;
+      this.deadline = suspended ? now : Math.max(due, now - 500);
+      this.recovery = suspended ? now : Math.max(recovery, now - burstMs * recoveryScale);
+      this.dispatched = now;
+    } else {
+      this.deadline = now - due >= Math.max(1000 / rate, 3 * 1000 / refreshHz) ? now : due;
+    }
     this.cycle = cycle;
     return Math.min(batch, Math.ceil(rate / refreshHz));
   }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ConsoleMessage, Page } from 'playwright';
 
-import { openSettings, startBrowserTest } from './browser_test_harness';
+import { openSettings, selectProject, startBrowserTest, waitForProjectReady } from './browser_test_harness';
 
 type BackendRunnerCase = {
   backendId: 'arcilator' | 'verilator';
@@ -89,11 +89,10 @@ async function runBackendCase(page: Page, scenario: BackendRunnerCase): Promise<
   // selectOption fires change, which can reload the current runner. Wait
   // for that load to finish before selecting a different design.
   await page.selectOption('#backendSelect', scenario.backendId);
-  await page.waitForSelector('#loadRunnerBtn:enabled', { timeout: 120000 });
+  await waitForProjectReady(page);
 
-  await waitForSelectOption(page, '#runnerSelect', scenario.runnerId);
-  await page.selectOption('#runnerSelect', scenario.runnerId);
-  await page.click('#loadRunnerBtn');
+  await selectProject(page, scenario.runnerId);
+  await openSettings(page);
 
   await page.waitForFunction(({ runnerLabel, backendLabel }) => {
     const text = document.querySelector('#runnerStatus')?.textContent || '';

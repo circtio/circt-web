@@ -1,3 +1,4 @@
+import { historicalHz } from '../../processors/historical_timing';
 import { WorkerChannel } from './worker_channel';
 import type { SimulationSource } from './simulation_worker';
 import type {
@@ -7,6 +8,8 @@ import type {
 // Read-only, synchronous inspection of the last accepted hardware boundary.
 // All operations that change the design are ordered commands to the worker.
 export class WorkerSimulator {
+  readonly boardHz?: number;
+  readonly runnerId: string;
   private readonly channel: WorkerChannel<MachineInit, MachineCommand, MachineResult>;
   private readonly slots = new Map<string, number>();
   private readonly clocks = new Map<string, string>();
@@ -17,17 +20,33 @@ export class WorkerSimulator {
   private input: number[] = [];
   private stopped = false;
   private resetEpoch = 0;
+  private panelEpoch = 0;
   finished?: Execution['finished'];
   private advancing?: Promise<MachineResult>;
   get generation() { return this.resetEpoch; }
+  // A pending reset cancels earlier requests immediately. The current
+  // display belongs to the old run until its replacement arrives.
+  get panelGeneration() { return this.panelEpoch; }
   get closed() { return this.stopped; }
   get pendingAdvance() { return this.advancing; }
 
-  constructor(source: SimulationSource, init: MachineInit, failed: (error: Error) => void) {
+  constructor(source: SimulationSource, init: MachineInit, private failed: (error: Error) => void) {
+    this.runnerId = String(init.preset.id);
+    this.boardHz = historicalHz(init.preset.id);
     this.channel = new WorkerChannel('./assets/pkg/simulation_worker.js', source, init, error => {
       this.stopped = true;
-      failed(error);
+      this.failed(error);
     });
+  }
+
+  // A paused archive preview can become the foreground simulator without
+  // reconstructing memory, replaying inputs or issuing a second boot.
+  adopt(id: string, backend: string, failed: (error: Error) => void): MachineMetadata {
+    if (this.stopped || this.advancing || this.runnerId !== id || this.metadata?.backend !== backend) {
+      throw new Error('Cannot open this simulation at the requested hardware boundary.');
+    }
+    this.failed = failed;
+    return this.metadata;
   }
 
   private async execute(command: MachineCommand) {
@@ -36,6 +55,7 @@ export class WorkerSimulator {
     if (this.stopped) throw new Error('Simulation worker closed');
     if (command.type === 'program' && reply.ok || command.type === 'reset' || (command.type === 'trace' && command.action === 'clear')) this.live = '';
     if (reply.snapshot) {
+      if (command.type === 'reset' && !reply.error) this.panelEpoch++;
       this.latest = reply.snapshot;
       if (reply.snapshot.uart) this.uart = reply.snapshot.uart;
       this.live += this.latest.trace.vcd;
@@ -68,6 +88,9 @@ export class WorkerSimulator {
 
   get programPCs() { return this.latest?.programPCs; }
   get processorVariant() { return this.latest?.processorVariant; }
+  get retroPanel() { return this.latest?.retroPanel; }
+  get localMedia() { return this.latest?.localMedia; }
+  async panelInput(word: number) { return (await this.io({ type: 'panelInput', word })).ok; }
   get dlaMemory() { return this.latest?.dlaMemory; }
 
   async loadProgram(program: MachineProgram) {
@@ -78,12 +101,12 @@ export class WorkerSimulator {
     this.finished = undefined;
   }
 
-  async reset(releaseCycles?: number, variant?: number, digitImage?: Uint8Array) {
+  async reset(releaseCycles?: number, variant?: number, digitImage?: Uint8Array, media?: Uint8Array | null) {
     // Invalidate any multipart step immediately, before its outstanding
     // fragment can schedule work behind this reset.
     this.resetEpoch++;
     const result = await this.io({ type: 'reset', releaseCycles, ...(variant == null ? {} : { variant }),
-      ...(digitImage ? { digitImage } : {}) });
+      ...(digitImage ? { digitImage } : {}), ...(media !== undefined ? { media } : {}) });
     if (result.error) throw new Error(result.error);
     this.finished = undefined;
   }

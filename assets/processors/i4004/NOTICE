@@ -1,0 +1,12 @@
+Intel 4004 — Fibonacci on four wires
+https://github.com/argueta-xyz/mcs-4-pynq.git at c9af390d1c1ff37327ebef935976c4a5558399be
+MCS-4 PYNQ by Argueta et al., Mozilla Public License 2.0. See LICENSE.hardware and source headers.
+
+One 4004, one 256-byte 4001 and a 4002 share the multiplexed four-bit bus. The host programs the 4001 through its debug port during reset. No PYNQ AXI peripherals.
+
+See LICENSE.hardware and retained source headers for upstream terms.
+Original circt.io board, build helpers and demo code use LICENSE.workspace (MIT).
+The simulator adapter and runtime use LICENSE.web and LICENSE.runtime.
+Corresponding sources and modifications are in source.tar.gz, including recipe.py.
+From the extracted processor directory, run python3 rebuild.py ../out --wasm
+or omit --wasm for native. See README.md for tools and guest instructions.

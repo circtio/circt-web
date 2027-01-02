@@ -26,11 +26,11 @@ export function bindSimBindings({
     sim.initializeSimulator();
   });
 
-  function finishReset(traceEnabled: boolean) {
+  function finishReset(traceEnabled: boolean, replay = false) {
     sim.resetThroughputSampling?.();
     // Restoring a different Game Boy checkpoint can also move time forward.
     runtime.program?.reset();
-    runtime.overview?.resetActivity();
+    runtime.overview?.resetActivity(replay);
     sim.initializeTrace({ enabled: traceEnabled });
     watch.refreshTable();
     apple2.refreshScreen();
@@ -40,7 +40,9 @@ export function bindSimBindings({
       components.refreshActiveTab();
     }
     apple2.updateSpeakerAudio(0, 0);
-    sim.refreshStatus();
+    // startSimulation immediately publishes Running for a replay. Showing
+    // a blank, paused panel in between causes a second layout and flicker.
+    if (!replay) sim.refreshStatus();
   }
 
   async function restartGameBoy(action: GameBoyAction, run: boolean) {
@@ -74,7 +76,10 @@ export function bindSimBindings({
     }
   });
 
-  async function resetSimulation(variant?: number, digitImage?: Uint8Array) {
+  let panelReset = 0;
+  async function resetSimulation({ variant, digitImage, media, replay }: {
+    variant?: number; digitImage?: Uint8Array; media?: Uint8Array | null; replay?: boolean;
+  } = {}) {
     if (!runtime.sim) {
       return;
     }
@@ -86,35 +91,71 @@ export function bindSimBindings({
       ? runtime.sim.trace_enabled() === true
       : false;
     const target = runtime.sim;
+    // Keep input from entering the worker between reset and display of
+    // the new controls. A release could otherwise lose its matching press.
+    const panel = dom.processorDisplay?.querySelector?.('[data-machine]');
+    // A read-only instrument only needs to block its Run/Replay button.
+    // Making the whole instrument inert invalidates layout and focus for
+    // every displayed value. Pick the same target for Step and Reset too.
+    const lock = panel?.querySelector('input, select, textarea, button:not([data-toggle])')
+      ? panel : panel?.querySelector('[data-toggle]') ?? panel;
+    const request = ++panelReset;
+    if (lock) lock.inert = true;
     try {
-      if (variant == null && apple2.isUiEnabled()) {
+      // A media command (including null for Eject) must reach the board
+      // even when its generic I/O controls are enabled.
+      const useSequence = media === undefined && variant == null && apple2.isUiEnabled();
+      if (useSequence) {
         const reset = apple2.performResetSequence();
         if (target.advance) await reset;
       } else {
         store.setRunningState(false);
-        const reset = variant == null ? target.reset() : target.reset(undefined, variant, digitImage);
+        const reset = media !== undefined ? target.reset(undefined, 0, undefined, media)
+          : variant == null ? target.reset() : target.reset(undefined, variant, digitImage);
         if (target.advance) await reset;
-        if (runtime.sim !== target) return;
+      }
+      // A later Reset also cancels the earlier caller's Replay or Step.
+      if (runtime.sim !== target || request !== panelReset) return;
+      if (!useSequence) {
         store.setCycleState(0);
         store.setUiCyclesPendingState(0);
       }
-      if (runtime.sim !== target) return;
-      finishReset(traceEnabled);
+      finishReset(traceEnabled, replay);
       log('Simulator reset');
       return true;
     } catch (error) {
       if (runtime.sim === target) log('Reset failed: ' + error);
+    } finally {
+      if (lock && request === panelReset) lock.inert = false;
     }
   }
 
   listeners.on(dom.resetBtn, 'click', () => resetSimulation());
+
+  listeners.on(dom.processorDisplay, 'panel-toggle', () => {
+    if (runtime.sim?.panelInput) (state.running ? dom.pauseBtn : dom.runBtn).click();
+  });
+  listeners.on(dom.processorDisplay, 'panel-input', (event: Event) => {
+    if (!(event instanceof CustomEvent) || !runtime.sim?.panelInput) return;
+    const { word, start } = event.detail;
+    void runtime.sim.panelInput(word);
+    if (start && !state.running) dom.runBtn.click();
+  });
+  listeners.on(dom.processorDisplay, 'panel-media', async (event: Event) => {
+    if (!(event instanceof CustomEvent)) return;
+    const { bytes, done } = event.detail;
+    const target = runtime.sim;
+    const ok = !!target?.panelInput && !!await resetSimulation({ media: bytes }) && runtime.sim === target;
+    done(ok);
+    if (ok && !state.running) dom.runBtn.click();
+  });
 
   // Keep drawings local. A shared URL always starts with a bundled image.
   let selection = 0;
   async function selectInput(index: number, href: string, image?: Uint8Array) {
     const request = ++selection;
     const target = runtime.sim;
-    if (await resetSimulation(index, image) && request === selection && target === runtime.sim) {
+    if (await resetSimulation({ variant: index, digitImage: image }) && request === selection && target === runtime.sim) {
       if (location.protocol === 'http:' || location.protocol === 'https:') {
         history.replaceState(history.state, '', href);
       }
@@ -148,19 +189,21 @@ export function bindSimBindings({
     sim.step();
   });
 
-  listeners.on(dom.runBtn, 'click', async () => {
-    if (runtime.sim?.finished && !await resetSimulation()) return;
+  async function runSimulation() {
+    const replay = !!runtime.sim?.finished;
+    const continuous = !!runtime.sim?.boardHz && getRunSpeed(runtime) !== 'slow';
+    if (replay && !await resetSimulation({ replay: continuous })) return;
     startSimulation({
-      runtime, state,
+      runtime, state, replay,
       resetThroughputSampling: sim.resetThroughputSampling,
       setRunningState: store.setRunningState,
       refreshStatus: sim.refreshStatus,
       requestFrame: scheduleFrame,
       runFrame: sim.runFrame
     });
-  });
+  }
 
-  listeners.on(dom.pauseBtn, 'click', () => {
+  function pauseSimulation() {
     runtime.gameboy?.stopClock?.();
     store.setRunningState(false);
     apple2.updateSpeakerAudio(0, 0);
@@ -176,7 +219,12 @@ export function bindSimBindings({
     store.setUiCyclesPendingState(0);
     sim.refreshStatus();
     log('Simulation paused');
-  });
+  }
+
+  // Archive and toolbar share the same clock, trace, reset and replay paths.
+  runtime.transport = { run: runSimulation, pause: pauseSimulation, reset: resetSimulation };
+  listeners.on(dom.runBtn, 'click', runSimulation);
+  listeners.on(dom.pauseBtn, 'click', pauseSimulation);
 
   function refreshTraceMode() {
     // Reflect recording changes in the schematic toolbar even while
@@ -335,6 +383,7 @@ export function bindSimBindings({
   });
 
   return () => {
+    delete runtime.transport;
     listeners.dispose();
   };
 }

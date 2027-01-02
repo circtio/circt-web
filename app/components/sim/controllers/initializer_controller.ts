@@ -226,6 +226,18 @@ export function createSimInitializerController({
       dom.gameboyPanel?.sync(null, false, false);
       const useWorker = !gameBoy && typeof document !== 'undefined';
       const traceEnabled = resolveTraceEnabledOnLoad(preset);
+      const prepared = options.prepared as { worker: WorkerSimulator; cycles: number } | undefined;
+      let metadata;
+      if (prepared) {
+        if (!useWorker || !Number.isSafeInteger(prepared.cycles) || prepared.cycles < 0 ||
+            prepared.worker.peek('cycles') !== (prepared.cycles >>> 0)) {
+          throw new Error('The archive clock does not match this board.');
+        }
+        // Validate before destroying the suspended project. There is no
+        // await between accepting the worker and installing its session.
+        const worker = prepared.worker;
+        metadata = worker.adopt(preset.id, backend, error => handleWorkerFailure(worker, error));
+      }
       runtime.workerFallback = false;
       runtime.workerError = null;
       resetSimulatorSession({
@@ -233,7 +245,7 @@ export function createSimInitializerController({
         state,
         appStore,
         storeActions,
-        createSimulator: useWorker ? () => null : createSimulator,
+        createSimulator: useWorker ? () => prepared?.worker ?? null : createSimulator,
         backend,
         simJson,
         simMeta,
@@ -244,13 +256,16 @@ export function createSimInitializerController({
         setMemoryDumpStatus,
         setMemoryResetVectorInput
       });
-      if (shouldYieldToUi && !gameBoy) {
+      if (shouldYieldToUi && !gameBoy && !prepared) {
         await waitForUiPaint();
         if (!isCurrent()) return false;
       }
 
-      let metadata;
-      if (useWorker) {
+      if (prepared && metadata) {
+        setCycleState(prepared.cycles);
+        Object.assign(state.apple2, metadata.io);
+        for (const message of metadata.log) log(message);
+      } else if (useWorker) {
         const instance = selectedInstance ?? runtime.instance;
         try {
           if (typeof Worker === 'undefined') throw new Error('Web Workers are unavailable.');

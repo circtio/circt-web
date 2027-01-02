@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { reloadProject, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
 
 type TextCarrierElement = Element & {
   dataset?: DOMStringMap;
@@ -34,7 +34,7 @@ test('web app core flows run in a real browser session', { timeout: 180000 }, as
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#executionState', { timeout: 20000 });
 
-  await page.click('#loadRunnerBtn');
+  await reloadProject(page);
   await waitForApple2Startup(page);
   await page.waitForFunction(() => {
     const text = document.querySelector('#simStatus')?.textContent || '';

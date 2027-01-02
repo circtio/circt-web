@@ -7,10 +7,11 @@ import { RUNNER_PRESETS } from '../../app/components/runner/config/presets';
 import { demos } from '../../app/components/overview/lib/catalog';
 import { isProcessor } from '../../app/components/processors/experiments';
 import { optionalAssets, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { isInteractiveHistorical } from './processor_runs';
 
 async function running(page: Page) {
   await page.waitForFunction(() => document.querySelector('#executionState')?.textContent === 'Running'
-    && Number(document.querySelector('#cycleCount')?.textContent) > 0);
+    && Number(document.querySelector('#cycleCount')?.textContent?.replaceAll(',', '')) > 0);
 }
 
 function watchErrors(page: Page) {
@@ -132,7 +133,13 @@ test('hardware demos boot the selected board without external game media and acc
       await page.click('#showDemos');
       await page.click(`a[data-demo="${demo.id}"]`);
       await page.waitForSelector(`#ioTab.active[data-runner="${demo.runner}"] .map-node[data-block="${demo.block}"][aria-pressed="true"]`);
-      if (demo.id === 'barrier') {
+      // Interactive devices keep clocking after the demonstration. Batch
+      // diagnostics still need to report a verified terminal condition.
+      const interactive = isInteractiveHistorical(demo.runner);
+      if (interactive) {
+        await page.waitForSelector('#processorDisplay [data-machine="' + demo.runner + '"]');
+        await running(page);
+      } else if (demo.id === 'barrier') {
         // The chip8 board advances physical pad events before the first
         // monitored clock. Its complete boot is checked in processors.test.
         await page.waitForFunction(() => /[1-9][\d,]* pad events/.test(
@@ -151,7 +158,7 @@ test('hardware demos boot the selected board without external game media and acc
       if (isProcessor(demo.runner)) {
         assert.equal(await page.isVisible('#processorDisplay'), true);
         assert.equal(await page.getAttribute('#executionState', 'data-state'),
-          demo.id === 'barrier' ? 'Running' : 'Complete');
+          demo.id === 'barrier' || interactive ? 'Running' : 'Complete');
         if (demo.id === 'barrier') {
           assert.match(await page.innerText('.activity-plot[data-block=cpu]'), /Pad events|W-stage samples/);
         }

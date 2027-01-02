@@ -100,7 +100,7 @@ test('changing net values keep an opaque background even when the drawing worker
   await checkContrast();
   await openSettings(page);
   await page.selectOption('#themeSelect', 'original');
-  await page.click('#sidebarToggleBtn');
+  await page.click('#closeSettingsBtn');
   await checkContrast();
 });
 
@@ -200,7 +200,7 @@ test('probe the running Apple II, fit its routes and enter the timing hierarchy 
 
   await openSettings(page);
   await page.selectOption('#themeSelect', 'original');
-  await page.click('#sidebarToggleBtn');
+  await page.click('#closeSettingsBtn');
   await page.click('#stepBtn');
   assert.deepEqual(await viewport(), centered);
   await canvas.press('f');

@@ -7,7 +7,7 @@ import type { GameBoySession } from '../../app/components/gameboy/lib/session';
 import type { Locator, Page } from 'playwright';
 import { scenes } from '../../app/components/gameboy/lib/checkpoints';
 import { mediaFallbacks } from '../../tools/bundled_simulators';
-import { openSettings, resolveWebRoot, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { openSettings, resolveWebRoot, selectProject, startBrowserTest, waitForApple2Startup, waitForProjectReady } from './browser_test_harness';
 
 // Source checkouts can lack the default cartridge and its firmware. Keep
 // the complete production check strict, and always exercise the built-in LCD.
@@ -25,8 +25,7 @@ async function loadGameBoy(page: Page, baseUrl: string, direct: boolean | 'lcd' 
   await page.goto(`${baseUrl}/index.html${query}`, { waitUntil: 'domcontentloaded' });
   if (!direct) {
     await waitForApple2Startup(page);
-    await page.selectOption('#runnerSelect', 'gameboy');
-    await page.click('#loadRunnerBtn');
+    await selectProject(page, 'gameboy');
   }
   const panel = page.locator('rhdl-gameboy');
   await panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
@@ -122,8 +121,7 @@ for (const lcd of [false, true]) test(lcd
     const rect = await panel.boundingBox();
     assert.ok(rect && rect.width <= 390 && rect.x >= 0 && rect.x + rect.width <= 390);
     await button('Start').tap();
-    await page.selectOption('#runnerSelect', 'cpu');
-    await page.click('#loadRunnerBtn');
+    await selectProject(page, 'cpu');
     await panel.waitFor({ state: 'hidden' });
     await page.locator('#apple2TextScreen').waitFor({ state: 'visible' });
     assert.deepEqual(errors, []);
@@ -256,7 +254,7 @@ for (const lcd of [false, true]) test(lcd
     await openSettings(page);
     for (const backend of ['arcilator', 'compiler', 'interpreter', 'verilator']) {
       await page.selectOption('#backendSelect', backend);
-      await page.locator('#loadRunnerBtn:enabled').waitFor({ state: 'attached' });
+      await waitForProjectReady(page);
       await panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
       assert.equal((await page.textContent('#backendStatus'))?.split(' (')[0].trim(), `Backend: ${backend}`);
       assert.equal(await panel.locator('select').inputValue(), lcd || backend === 'interpreter' ? 'boot' : 'menu');

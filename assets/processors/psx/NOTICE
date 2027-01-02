@@ -1,0 +1,12 @@
+Sony PlayStation — Prism
+https://github.com/MiSTer-devel/PSX_MiSTer.git at 63e2dd67b9524312af0c26c0ea8280f1ec010e96
+MiSTer PSX, GPL-2.0.
+
+MiSTer’s PSX top runs the R3000, COP2, GPU and controller interface. Host memory supplies uncached boot ROM, main RAM and VRAM. The panel follows the 320×240, 15-bit view at each display start. CD, memory cards, BIOS services and audio playback are outside this demo.
+
+See LICENSE.hardware and retained source headers for upstream terms.
+Original circt.io board, build helpers and demo code use LICENSE.workspace (MIT).
+The simulator adapter and runtime use LICENSE.web and LICENSE.runtime.
+Corresponding sources and modifications are in source.tar.gz, including recipe.py.
+From the extracted processor directory, run python3 rebuild.py ../out --wasm
+or omit --wasm for native. See README.md for tools and guest instructions.

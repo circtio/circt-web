@@ -72,11 +72,13 @@ function parsePositiveInt(raw: Unsafe, fallback: Unsafe) {
 type Slice = (timestamp?: number) => void;
 type Schedule = (run: Slice) => void;
 
-export function queueClockTask(run: Slice) {
+type TaskOptions = { priority: 'user-blocking' };
+
+export function queueClockTask(run: Slice, options?: TaskOptions) {
   const { scheduler } = globalThis as typeof globalThis & {
-    scheduler?: { postTask: (task: Slice) => Promise<void> };
+    scheduler?: { postTask: (task: Slice, options?: TaskOptions) => Promise<void> };
   };
-  if (scheduler?.postTask) void scheduler.postTask(run);
+  if (scheduler?.postTask) void scheduler.postTask(run, options);
   else setTimeout(run, 0);
 }
 
@@ -133,13 +135,20 @@ export function scheduleRunFrame(
 // Autoload runs before the DOM bindings exist. Use the same transition for
 // that path and for a click on Run, with a single scheduled frame.
 export function startSimulation({
-  runtime, state, resetThroughputSampling, setRunningState, refreshStatus, requestFrame, runFrame
+  runtime, state, replay = false, resetThroughputSampling, setRunningState, refreshStatus, requestFrame, runFrame
 }: Unsafe) {
   if (!runtime.sim || state.running) return;
   resetThroughputSampling?.();
   setRunningState(true);
   refreshStatus();
-  scheduleRunFrame(runtime, requestFrame, runFrame);
+  // Autoload leaves time for initial rendering. An explicit replay can
+  // dispatch immediately after reset, even for a run shorter than one frame.
+  let start: Schedule = requestFrame;
+  if (runtime.sim.boardHz && globalThis.document?.hidden === false) {
+    start = replay ? next => queueClockTask(next, { priority: 'user-blocking' })
+      : next => requestFrame(() => queueClockTask(next));
+  }
+  scheduleRunFrame(runtime, start, runFrame);
 }
 
 export function parseStepTickCount(rawValue: Unsafe) {

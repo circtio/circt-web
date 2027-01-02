@@ -1,0 +1,12 @@
+Atari 2600 — Orbit Harvest
+https://github.com/rejunity/tiny-atari-2600.git at 4682d2f60b97fdd8346e5ace65ea7b1bf481d7a5
+tiny-atari-2600 by Renaldas Zioma. The CPU and ALU are by Arlet Ottens. See the retained file headers.
+
+A 6502, TIA, PIA and 128 bytes of RAM drive an NTSC raster. The host samples the TIA palette and maps flat, F8, F6 and F4 cartridges. Other mappers, extra cartridge RAM, paddles and TV overscan are outside this demo.
+
+See LICENSE.hardware and retained source headers for upstream terms.
+Original circt.io board, build helpers and demo code use LICENSE.workspace (MIT).
+The simulator adapter and runtime use LICENSE.web and LICENSE.runtime.
+Corresponding sources and modifications are in source.tar.gz, including recipe.py.
+From the extracted processor directory, run python3 rebuild.py ../out --wasm
+or omit --wasm for native. See README.md for tools and guest instructions.

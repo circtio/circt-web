@@ -276,6 +276,30 @@ test('a running schematic receives untraced samples even below the configured UI
   assert.equal(calls.filter(name => name === 'refreshActiveComponentTab').length, 2);
 });
 
+test('timed hardware samples every reply but batches the closed debug panel until it is opened', async () => {
+  let now = 0;
+  const { controller, runtime, state, calls, frames } = createHarness({ clock: () => now });
+  const pending: Array<() => void> = [];
+  const samples: number[] = [];
+  const overview = { detailsOpen: false, sample: (cycle: number) => samples.push(cycle) };
+  Object.assign(runtime, { overview });
+  Object.assign(runtime.sim, { boardHz: 50000000,
+    advance: ({ count }: { count: number }) => new Promise(resolve => pending.push(() => resolve({ cycles_run: count }))) });
+  setRunSpeed(runtime, 'max');
+  controller.runFrame();
+  for (const t of [0, 17, 33, 101, 118]) {
+    now = t;
+    if (now === 118) overview.detailsOpen = true;
+    pending.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    while (frames.length) frames.shift()!();
+  }
+  state.running = false;
+  assert.deepEqual(samples, [10, 20, 30, 40, 50]);
+  assert.equal(calls.filter(c => c === 'refreshStatus').length, 3);
+  assert.equal(calls.filter(c => c === 'refreshWatchTable').length, 3);
+});
+
 test('Slow publishes each accepted worker result once and switches back to Normal without a reset', async () => {
   let now = 0;
   const { controller, state, runtime, frames, calls } = createHarness({ clock: () => now });

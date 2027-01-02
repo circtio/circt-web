@@ -1,0 +1,12 @@
+Commodore Amiga — Copper Cove
+https://github.com/MiSTer-devel/Minimig-AGA_MiSTer.git at 484b1b9042684a97decaa1f4caea3f916484e580
+MiSTer Minimig-AGA, based on Minimig by Dennis van Weeren and the FX68K by Jorge Cwik, GPLv3 or later. Hardware microcode retained.
+
+PAL Minimig OCS with the FX68K 68000, Agnus, Denise, Paula, both CIAs and the SRAM bridge. Host RAM and a portable colour table replace FPGA memory. The power-on delay counts four scanlines. Copper strobes are clocked together. Boots a bare-metal ROM with no disks or MiSTer host services.
+
+See LICENSE.hardware and retained source headers for upstream terms.
+Original circt.io board, build helpers and demo code use LICENSE.workspace (MIT).
+The simulator adapter and runtime use LICENSE.web and LICENSE.runtime.
+Corresponding sources and modifications are in source.tar.gz, including recipe.py.
+From the extracted processor directory, run python3 rebuild.py ../out --wasm
+or omit --wasm for native. See README.md for tools and guest instructions.
