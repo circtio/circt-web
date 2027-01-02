@@ -4,6 +4,7 @@ import type { ExplorerStateLike } from '../../app/components/explorer/lib/types'
 import { isProcessor } from '../../app/components/processors/experiments';
 import { RUNNER_ORDER, RUNNER_PRESETS } from '../../app/components/runner/config/presets';
 import { startBrowserTest } from './browser_test_harness';
+import { isInteractiveHistorical } from './processor_runs';
 
 type Simulator = Window & { __RHDL_UX_STATE__?: ExplorerStateLike };
 
@@ -49,7 +50,7 @@ for (const runner of RUNNER_ORDER.filter(id => !RUNNER_PRESETS[id].usesManualIr)
     const cold = await capture();
     assert.deepEqual(cold.active, []);
     await page.click('#runBtn');
-    if (isProcessor(runner) && runner !== 'sparc_t1') {
+    if (isProcessor(runner) && runner !== 'sparc_t1' && !isInteractiveHistorical(runner)) {
       // Finite runs can have long gaps between transfers. Check the final
       // result while the controller retains the last observed changes.
       await page.waitForSelector('#executionState[data-state=Complete]', { timeout: 120000 });

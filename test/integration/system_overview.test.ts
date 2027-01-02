@@ -3,11 +3,11 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import type { Page } from 'playwright';
-import { isHistorical } from '../../app/components/processors/history';
 import { RUNNER_PRESETS } from '../../app/components/runner/config/presets';
 import { demos } from '../../app/components/overview/lib/catalog';
 import { isProcessor } from '../../app/components/processors/experiments';
 import { optionalAssets, startBrowserTest, waitForApple2Startup } from './browser_test_harness';
+import { isInteractiveHistorical } from './processor_runs';
 
 async function running(page: Page) {
   await page.waitForFunction(() => document.querySelector('#executionState')?.textContent === 'Running'
@@ -135,8 +135,7 @@ test('hardware demos boot the selected board without external game media and acc
       await page.waitForSelector(`#ioTab.active[data-runner="${demo.runner}"] .map-node[data-block="${demo.block}"][aria-pressed="true"]`);
       // Interactive devices keep clocking after the demonstration. Batch
       // diagnostics still need to report a verified terminal condition.
-      const interactive = isHistorical(demo.runner) &&
-        !['cray1', 'i4004', 'ym2151', 'pdp11'].includes(demo.runner);
+      const interactive = isInteractiveHistorical(demo.runner);
       if (interactive) {
         await page.waitForSelector('#processorDisplay [data-machine="' + demo.runner + '"]');
         await running(page);
