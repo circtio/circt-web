@@ -826,8 +826,8 @@
         "port": "q"
       },
       "to": {
-        "block": "CPU8",
-        "port": "zero_flag_out"
+        "block": "decoder",
+        "port": "zero_flag"
       }
     },
     "pc_next": {
@@ -1092,8 +1092,8 @@
         "port": "pc"
       },
       "to": {
-        "block": "MOS 6502",
-        "port": "reg_pc"
+        "block": "addr_gen",
+        "port": "pc"
       }
     },
     "state": {
@@ -1164,8 +1164,8 @@
         "port": "x"
       },
       "to": {
-        "block": "MOS 6502",
-        "port": "reg_x"
+        "block": "addr_gen",
+        "port": "x_reg"
       }
     },
     "reg_sp": {
@@ -1176,8 +1176,8 @@
         "port": "sp"
       },
       "to": {
-        "block": "MOS 6502",
-        "port": "reg_sp"
+        "block": "addr_gen",
+        "port": "sp"
       }
     },
     "reg_p": {
@@ -1286,8 +1286,8 @@
         "port": "do_out"
       },
       "to": {
-        "block": "Apple II",
-        "port": "d"
+        "block": "disk",
+        "port": "d_in"
       }
     },
     "pc": {
@@ -1744,8 +1744,8 @@
         "port": "ce"
       },
       "to": {
-        "block": "Game Boy",
-        "port": "lcd_ce"
+        "block": "gb_core",
+        "port": "ce"
       }
     },
     "lcd_clkena": {
@@ -1842,8 +1842,8 @@
         "port": "inst_out"
       },
       "to": {
-        "block": "RISC-V",
-        "port": "debug_inst"
+        "block": "decoder",
+        "port": "inst"
       }
     },
     "inst_addr": {

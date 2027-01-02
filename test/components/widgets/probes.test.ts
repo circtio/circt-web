@@ -23,6 +23,17 @@ const aliases: Partial<Record<Demo, Record<string, string>>> = {
   }
 };
 
+test('widget routes preserve gate operations, shared terms and child aliases', () => {
+  assert.equal(wiring.gates.not_out.from.block, 'NOT');
+  assert.equal(wiring.gates.nand_out.from.block, 'NAND');
+  assert.equal(wiring.gates.nor_out.from.block, 'NOR');
+  assert.equal(wiring.adder.propagate_bit.from.block, 'XOR');
+  assert.equal(wiring.adder.propagate_bit.to.block, 'AND');
+  assert.deepEqual(wiring.cpu.acc_out.from, { block: 'acc', port: 'q' });
+  assert.deepEqual(wiring.cpu.acc_out.to, { block: 'alu', port: 'a' });
+  assert.deepEqual(wiring.cpu.zero.to, { block: 'decoder', port: 'zero_flag' });
+});
+
 test('inspector probes match the compiled signal widths and complete Ruby source ranges', () => {
   assert.deepEqual(Object.keys(probes).sort(), [...demos].sort());
   for (const demo of demos) {

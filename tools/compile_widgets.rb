@@ -31,8 +31,9 @@ circuits = {
   hazard: CIRCT::Examples::RISCV::Pipeline::HazardUnit,
   forwarding: CIRCT::Examples::RISCV::Pipeline::ForwardingUnit
 }
-circuits.each do |name, circuit|
-  design = circuit.to_circt_design(fresh: true)
+definitions = circuits.transform_values(&:elaborate)
+definitions.each do |name, definition|
+  design = RHDL::Codegen::CIRCT::Design.from_definition(definition, fresh: true)
   RaisedBoard.typed_ruby!(design.provenance, name)
   model = RHDL::Sim::Native::IR.compiled_model(design, backend: :compiler, target: 'wasm32-unknown-unknown')
   files["#{name}.rhdp"] = model.path
@@ -58,7 +59,7 @@ probes = WidgetProbes.generate
   'probes.json' => probes,
   # The loader validates names without shipping Ruby excerpts to the host page.
   'probe_names.json' => JSON.generate(JSON.parse(probes).transform_values(&:keys)) + "\n",
-  'schematics.json' => WidgetSchematics.generate(probes, circuits, source)
+  'schematics.json' => WidgetSchematics.generate(probes, definitions, source)
 }.each do |name, contents|
   manifest = File.join(destination, name)
   if ARGV.empty?

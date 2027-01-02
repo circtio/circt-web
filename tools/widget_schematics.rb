@@ -7,12 +7,10 @@ require 'circt/examples/mos6502'
 require 'circt/examples/apple2'
 require 'circt/examples/gameboy'
 require 'circt/examples/riscv'
-require 'rhdl/codegen/schematic/schematic'
 
 # Each widget probe shows one connection on the measured net. Resolve the
 # endpoints at build time so the browser never has to load a system netlist.
 module WidgetSchematics
-  IR = RHDL::Codegen::CIRCT::IR
   SYSTEMS = {
     'cpu' => [CIRCT::Examples::CPU8::CPU, 'CPU8'],
     'mos6502' => [CIRCT::Examples::MOS6502::CPU, 'MOS 6502'],
@@ -77,15 +75,19 @@ module WidgetSchematics
       raise "Mismatched schematic for #{name}" unless top.fetch('component_class') == @circuit.name
 
       @graph = Schematic.new(top, @label)
-      @assigns = @circuit.behavior_to_circt_assigns.fetch(:assigns).to_h { |a| [a.target.to_s, a.expr] }
+      # Read the same verified connections used by the live simulator. A
+      # child pin is spelled instance.port in the hierarchy and instance__port
+      # in the flat signal directory. Only direct wires are aliases.
+      hierarchy = JSON.parse(File.read(File.join(dir, "#{name}_hier.json")))
       @drivers = {}
-      @circuit._connection_defs.each do |connection|
-        dest = connection.fetch(:dest)
-        targets = dest.is_a?(Array) && dest.first.is_a?(Array) ? dest : [dest]
-        targets.each { |target| @drivers[pin_name(target)] = pin_name(connection.fetch(:source)) }
+      hierarchy.fetch('instances').each do |child|
+        child.fetch('connections').each do |pin|
+          next unless pin.fetch('direction') == 'in'
+
+          connect("#{child.fetch('name')}__#{pin.fetch('port_name')}", pin.fetch('signal'))
+        end
       end
-      # A direct assignment preserves the signal between named ports.
-      @assigns.each { |target, expr| @drivers[target] = expr.name.to_s if expr.is_a?(IR::Signal) }
+      hierarchy.fetch('assigns').each { |assign| connect(assign.fetch('target'), assign.fetch('expr')) }
       @loads = @drivers.keys.group_by { |target| @drivers.fetch(target) }
     end
 
@@ -97,7 +99,9 @@ module WidgetSchematics
 
       origin = driver(net)
       from = output_pin(origin) || assignment(origin)&.first
-      to = input_pin(net) || downstream_pin(net) || io&.first || consumer(net)
+      to = input_pin(net) || downstream_pin(net)
+      to ||= downstream_pin(origin) if origin != net
+      to ||= io&.first || consumer(net)
       # A child output such as ALU carry may only be observed for debugging.
       # In that case show the assignment inside the child that drives the pin.
       if !to && output_pin(net)
@@ -113,8 +117,10 @@ module WidgetSchematics
 
     private
 
-    def pin_name(pin)
-      Array(pin).join('__')
+    def connect(target, expr)
+      return unless expr.fetch('kind') == 'signal'
+
+      @drivers[target] = expr.fetch('name').gsub('.', '__')
     end
 
     def driver(net)
@@ -138,7 +144,7 @@ module WidgetSchematics
     end
 
     def assignment(net)
-      @graph.endpoints(net, 'assign_target').first || rtl.endpoints(net, 'assign_target').first
+      @graph.endpoints(net, 'assign_target').first
     end
 
     def downstream_pin(net)
@@ -160,61 +166,52 @@ module WidgetSchematics
 
     def consumer(net)
       connections = @graph.endpoints(net, 'assign_source')
-      connections = rtl.endpoints(net, 'assign_source') if connections.empty? && (@assigns.key?(net) || @drivers.key?(net))
       # Select the writeback and store paths exercised by the RISC-V demos.
       preferred = { 'alu_result' => '= rd_data', 'data_page_fault' => '= data_we' }[net]
       chosen = connections.find { |_driver, load| load[:block] == preferred }
       (chosen || connections.first)&.last
     end
-
-    # Lowering inlines locals such as CPU8.indirect_addr and RISC-V.trap_cause.
-    # Render their original Ruby expressions with the same schematic exporter
-    # and live-name filter. Use the probe widths validated against the model,
-    # since schematic assignment edges can have a one-bit placeholder width.
-    def rtl
-      @rtl ||= begin
-        cache = {}
-        assigns = @assigns.map do |target, expr|
-          value = RHDL::Codegen::CIRCT::ModuleView.serialize_runtime_expr(expr, expr_cache: cache)
-          { target: target, expr: value }
-        end
-        hierarchy = RHDL::Codegen::Schematic.deep_stringify_keys(
-          name: @ir.fetch('name'), instance_name: 'top', assigns: assigns
-        )
-        result = RHDL::Codegen::Schematic.bundle(hierarchy: hierarchy, sim_ir: @ir)
-        Schematic.new(RHDL::Codegen::Schematic.deep_stringify_keys(result.fetch(:components).first), @label)
-      end
-    end
   end
 
-  def self.gate(expr)
-    return 'NOT' if expr.is_a?(IR::UnaryOp) && expr.op == :~ && expr.operand.is_a?(IR::Signal)
-    return "N#{gate(expr.operand)}" if expr.is_a?(IR::UnaryOp) && expr.op == :~
+  # Inspect primitive edges before FIRRTL folds shared terms and implements
+  # NOT as XOR with one. The IDs are local to the exact definition compiled
+  # into the widget's execution plan.
+  def self.gate(items, id)
+    primitive = items.fetch(id)
+    operation = primitive.fetch(:name)
+    return operation.to_s.upcase unless operation == :not
 
-    { :^ => 'XOR', :& => 'AND', :| => 'OR' }.fetch(expr.op)
+    input = items.fetch(primitive.fetch(:args).first)
+    input.fetch(:op) == :prim ? "N#{input.fetch(:name).to_s.upcase}" : 'NOT'
   end
 
-  def self.component_route(circuit, net, bits)
-    port = circuit._ports.find { |p| p.name.to_s == net }
+  def self.component_route(definition, net, bits)
+    circuit = definition.klass
+    port = definition.ports[net.to_sym]
     raise "Unknown #{bits}-bit pin #{circuit}.#{net}" unless port && port.width == bits
 
     pin = { block: circuit.name.split('::').last, port: net }
     if [LogicGates, FullAdder].include?(circuit)
-      assigns = circuit.behavior_to_circt_assigns.fetch(:assigns)
-      source = assigns.find { |a| a.target.to_s == net }
-      loads = assigns.select { |a| IR.references_signal?(a.expr, net) }
-      load = loads.find { |a| !source || gate(a.expr) != gate(source.expr) } || loads.first
+      items = definition.items
+      links = definition.body.select { |stmt| stmt[:op] == :connect }
+      source = links.find { |link| link[:dst] == port.id }&.fetch(:src)
+      # An output can be read back within the same logic block. Its
+      # consumers point to the value ID that drives it.
+      loads = links.map { |link| link.fetch(:src) }.select do |id|
+        items.fetch(id).fetch(:args).include?(source || port.id)
+      end
+      load = loads.find { |id| !source || gate(items, id) != gate(items, source) } || loads.first
       return [
-        { block: source ? gate(source.expr) : 'Input', port: net },
-        { block: load ? gate(load.expr) : 'Output', port: net }
+        { block: source ? gate(items, source) : 'Input', port: net },
+        { block: load ? gate(items, load) : 'Output', port: net }
       ]
     end
-    return [{ block: 'Input', port: net }, pin] if port.direction == :in
+    return [{ block: 'Input', port: net }, pin] if definition.items.fetch(port.id).fetch(:op) == :input
 
     [pin, { block: 'Output', port: net }]
   end
 
-  def self.generate(probes, circuits, root)
+  def self.generate(probes, definitions, root)
     routes = JSON.parse(probes).to_h do |demo, pins|
       system = System.new(root, demo) if SYSTEMS.key?(demo)
       entries = pins.to_h do |key, probe|
@@ -225,11 +222,11 @@ module WidgetSchematics
         else
           # Both units have a MEM rd input. Use its forwarding-unit probe.
           model = if demo == 'pipeline'
-                    %i[forwarding hazard].find { |id| circuits.fetch(id)._ports.any? { |pin| pin.name.to_s == net } }
+                    %i[forwarding hazard].find { |id| definitions.fetch(id).ports.key?(net.to_sym) }
                   else
                     demo.to_sym
                   end
-          from, to = component_route(circuits.fetch(model), net, bits)
+          from, to = component_route(definitions.fetch(model), net, bits)
         end
         [key, { net: net, bits: bits, from: from, to: to }]
       end

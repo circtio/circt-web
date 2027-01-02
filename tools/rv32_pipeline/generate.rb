@@ -16,20 +16,19 @@ root = File.expand_path(ARGV.fetch(0) { ENV.fetch('CIRCT_WORKSPACE_ROOT', File.j
 $LOAD_PATH.unshift(File.join(root, 'lib'))
 require 'rhdl'
 require 'rhdl/sim/native/ir/simulator'
-require 'rhdl/codegen/circt/typed_view'
 require 'rhdl/codegen/atomic_file'
 require 'rhdl/codegen/schematic/schematic'
 require 'rhdl/codegen/source/source'
 require File.join(root, 'examples/riscv/hdl/pipeline/cpu')
 
 board = RHDL::Examples::RISCV::Pipeline::CPU
-design = board.to_circt_design(fresh: true)
+design = board.to_circt_design(top_name: 'riscv_pipelined_cpu', fresh: true)
 # The portable plan remains available for the interpreter and the explorer.
 model = RHDL::Sim::Native::IR.compiled_model(design, backend: :compiler, target: 'wasm32-unknown-unknown')
 descriptor = model.manifest.slice('model_id', 'abi', 'sha256', 'target', 'profile', 'mlir_sha256')
 descriptor.merge!(RaisedBoard.typed_ruby!(design.provenance, design.top_name))
 descriptor['path'] = './assets/rv32_pipeline/model.rhdp'
-view = RHDL::Codegen::CIRCT::TypedView.lower(design)
+view = design.flat
 signal = ->(item) { { name: item.name.to_s, width: item.width } }
 info = {
   rhdl_model: descriptor, name: view.name,
@@ -56,7 +55,7 @@ end
 binary = 'riscv_pipeline_verilator.wasm'
 path = File.join(web, 'assets/pkg', binary)
 recipe = Digest::SHA256.new
-recipe << board.to_mlir_hierarchy(top_name: 'riscv_pipelined_cpu')
+recipe << design.mlir
 %w[
   lib/rhdl/cli/tasks/utilities/web_verilator_build.rb
   lib/rhdl/cli/tasks/utilities/web_verilator_signals.rb
@@ -71,7 +70,7 @@ if check
 else
   require 'rhdl/cli/tasks/utilities/web_riscv_verilator_build'
   bytes = Dir.mktmpdir('rv32-wasm-') do |dir|
-    abort "Cannot build #{binary}" unless RHDL::CLI::Tasks::WebRiscvPipelineVerilatorBuild.build(dest_dir: dir)
+    abort "Cannot build #{binary}" unless RHDL::CLI::Tasks::WebRiscvPipelineVerilatorBuild.build(dest_dir: dir, design: design)
     File.binread(File.join(dir, binary))
   end
   files[path] = bytes
