@@ -1,9 +1,9 @@
 // Generated from MiSTer system.v and the raised Ruby CPU by tools/ao486/system/build.py.
 export const ao486SystemModel = {
   path: './assets/pkg/ao486_system.wasm',
-  sha256: '5e3f8f7532eca73de324a99f7e762ea3c9b7afeea75f5f536e776093ba9a5106',
+  sha256: '4b3b9adf800c26af4c3154cf996601eda37a61b1a548a938437cc0a7d25b179a',
   pins: '965eb9c4109d79d11ed5c5beff846ace433813154c50cce0c7755d1e64cad6de',
-  hierarchy: '867ab6da1f54a9e14b9942dfe3c7908894af8b72f58c721cee376390eb6e04fb',
-  provenance: '93696c0fad02328a38a24dc44eeec8dfd75b1662301566132526539215928957',
-  source: 'd36a34c1ae0ad86181a995a36caee077681245f99d898df83cf102eda7e03866'
+  hierarchy: 'c2d8f34b7be836a511f694e48af87ffe4455b0055ef201bd95107a8f7dcf4ff8',
+  provenance: 'ffad75a9e454e45d93102b05f84b1063feec3e0d431698a6fe480361e2d3976a',
+  source: 'bc391c1a3424133ef19410562c6b9d132863c14367372232d2a8ea2398a27747'
 };
